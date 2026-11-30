@@ -17,6 +17,7 @@ use PhpOffice\PhpPresentation\PhpPresentation;
 use PhpOffice\PhpPresentation\Shape\RichText;
 use PhpOffice\PhpPresentation\Shape\Table\Cell;
 use PhpOffice\PhpPresentation\Slide;
+use PhpOffice\PhpPresentation\Slide\Background\Image as SlideBackgroundImage;
 use PhpOffice\PhpPresentation\Style\Alignment;
 use PhpOffice\PhpPresentation\Style\Border;
 use PhpOffice\PhpPresentation\Style\Color;
@@ -432,22 +433,31 @@ class UprPptxExportService
 
     private function buildBidangDividerSlide(Slide $slide, string $namaBidang, int $tahun): void
     {
-        $this->createFilledBox($slide, 0, 0, 340, 100, 'FF0066B3');
-        $this->addLogo($slide, 26, 22, 52);
+        $bgPath = public_path('image/bg-slide-bidang.png');
+        $hasCustomBg = is_file($bgPath) && is_readable($bgPath);
 
-        $center = $slide->createRichTextShape()->setOffsetX(80)->setOffsetY(215)->setWidth(800)->setHeight(90);
+        if ($hasCustomBg) {
+            $bg = new SlideBackgroundImage();
+            $bg->setPath($bgPath);
+            $slide->setBackground($bg);
+        } else {
+            $this->createFilledBox($slide, 0, 0, 340, 100, 'FF0066B3');
+            $this->addLogo($slide, 26, 22, 52);
+
+            $footerBar = $this->createFilledBox($slide, 0, 506, 960, 34, 'FF0066B3');
+            $footerBar->getActiveParagraph()->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+                ->setVertical(Alignment::VERTICAL_CENTER);
+            $footerBar->createTextRun("© {$tahun} Direktorat Jenderal Perbendaharaan — Kanwil DJPb Provinsi Sumatera Utara")
+                ->getFont()->setName('Calibri')->setSize(11)->setColor(new Color('FFFFFFFF'));
+        }
+
+        $center = $slide->createRichTextShape()->setOffsetX(80)->setOffsetY(215)->setWidth(800)->setHeight(96);
         $center->getActiveParagraph()->getAlignment()
             ->setHorizontal(Alignment::HORIZONTAL_CENTER)
             ->setVertical(Alignment::VERTICAL_CENTER);
         $center->createTextRun(strtoupper($namaBidang))->getFont()
-            ->setName('Calibri')->setBold(true)->setSize(44)->setColor(new Color('FF111827'));
-
-        $footerBar = $this->createFilledBox($slide, 0, 506, 960, 34, 'FF0066B3');
-        $footerBar->getActiveParagraph()->getAlignment()
-            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
-            ->setVertical(Alignment::VERTICAL_CENTER);
-        $footerBar->createTextRun("© {$tahun} Direktorat Jenderal Perbendaharaan — Kanwil DJPb Provinsi Sumatera Utara")
-            ->getFont()->setName('Calibri')->setSize(11)->setColor(new Color('FFFFFFFF'));
+            ->setName('Calibri')->setBold(true)->setSize(44)->setColor(new Color('FF00427A'));
     }
 
     private function buildRisikoSlides(
