@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
 use PhpOffice\PhpPresentation\DocumentLayout;
 use PhpOffice\PhpPresentation\IOFactory;
 use PhpOffice\PhpPresentation\PhpPresentation;
+use PhpOffice\PhpPresentation\Shape\Drawing\Gd as DrawingGd;
 use PhpOffice\PhpPresentation\Shape\RichText;
 use PhpOffice\PhpPresentation\Shape\Table\Cell;
 use PhpOffice\PhpPresentation\Slide;
@@ -182,6 +183,9 @@ class UprPptxExportService
                 );
             }
         }
+
+        // Slide penutup "Terima Kasih"
+        $this->buildClosingSlide($presentation->createSlide(), $tahun);
 
         $baseTemp = tempnam(sys_get_temp_dir(), 'pariban_pptx_');
         if ($baseTemp === false) {
@@ -370,13 +374,21 @@ class UprPptxExportService
                 $kode = Risiko::klasifikasi($besaran)['kode'];
                 $bg = self::WARNA_MATRIKS[$kode] ?? 'FFFFFFFF';
 
-                $ids = $matriksSaatIni[$k][$d]->pluck('id')->map(fn ($id) => '#'.$id)->implode(' ');
+                $cellRisks = $matriksSaatIni[$k][$d];
                 $cell = $row->nextCell()->setWidth($colWidths[$d + 1]);
                 $this->styleCell($cell, (string) $besaran, $bg, 'FF111827', 14, true, Alignment::HORIZONTAL_LEFT, 'FF374151', Alignment::VERTICAL_TOP);
-                if ($ids !== '') {
-                    $p = $cell->createParagraph();
-                    $p->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
-                    $p->createTextRun($ids)->getFont()->setName('Calibri')->setBold(true)->setSize(7)->setColor(new Color('FF111827'));
+
+                if ($cellRisks->isNotEmpty()) {
+                    if (extension_loaded('gd')) {
+                        $cellX = 114 + (($d - 1) * 65);
+                        $cellY = 90 + ((5 - $k) * 52);
+                        $this->addMatrixRiskIcons($slide, $cellRisks, $cellX, $cellY);
+                    } else {
+                        $ids = $cellRisks->pluck('id')->map(fn ($id) => '#'.$id)->implode(' ');
+                        $p = $cell->createParagraph();
+                        $p->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                        $p->createTextRun($ids)->getFont()->setName('Calibri')->setBold(true)->setSize(7)->setColor(new Color('FF111827'));
+                    }
                 }
             }
         }
@@ -405,6 +417,9 @@ class UprPptxExportService
             $this->styleCell($lr->nextCell()->setWidth($legWidths[2]), $warna, $hex, 'FF111827', 8, true, Alignment::HORIZONTAL_CENTER, 'FF374151');
         }
 
+        // Legenda Jenis Risiko (Bintang = Downside Risk, Oval = Upside Risk) di kanan tabel legenda
+        $this->addJenisRisikoLegend($slide, 345, 368, 107, 132);
+
         // Tabel Daftar Kejadian Risiko (kanan penuh)
         $daftar = $slide->createTableShape(4);
         $daftar->setOffsetX(460)->setOffsetY(12)->setWidth(486);
@@ -431,33 +446,197 @@ class UprPptxExportService
         }
     }
 
-    private function buildBidangDividerSlide(Slide $slide, string $namaBidang, int $tahun): void
+    private function applyKemenkeuBackground(Slide $slide, int $tahun): bool
     {
-        $bgPath = public_path('image/bg-slide-bidang.png');
-        $hasCustomBg = is_file($bgPath) && is_readable($bgPath);
-
-        if ($hasCustomBg) {
+        $bgPath = public_path('image/image.png');
+        if (is_file($bgPath) && is_readable($bgPath)) {
             $bg = new SlideBackgroundImage();
             $bg->setPath($bgPath);
             $slide->setBackground($bg);
-        } else {
-            $this->createFilledBox($slide, 0, 0, 340, 100, 'FF0066B3');
-            $this->addLogo($slide, 26, 22, 52);
 
-            $footerBar = $this->createFilledBox($slide, 0, 506, 960, 34, 'FF0066B3');
-            $footerBar->getActiveParagraph()->getAlignment()
-                ->setHorizontal(Alignment::HORIZONTAL_LEFT)
-                ->setVertical(Alignment::VERTICAL_CENTER);
-            $footerBar->createTextRun("© {$tahun} Direktorat Jenderal Perbendaharaan — Kanwil DJPb Provinsi Sumatera Utara")
-                ->getFont()->setName('Calibri')->setSize(11)->setColor(new Color('FFFFFFFF'));
+            return true;
         }
 
-        $center = $slide->createRichTextShape()->setOffsetX(80)->setOffsetY(215)->setWidth(800)->setHeight(96);
+        // Fallback tema Kemenkeu/DJPb jika public/image/image.png belum tersedia
+        $this->createFilledBox($slide, 0, 0, 340, 96, 'FF005FAC');
+        $this->createFilledBox($slide, 0, 96, 340, 4, 'FFF59E0B');
+        $this->addLogo($slide, 26, 20, 52);
+
+        $footerBar = $this->createFilledBox($slide, 0, 506, 960, 34, 'FF005FAC');
+        $footerBar->getActiveParagraph()->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+            ->setVertical(Alignment::VERTICAL_CENTER);
+        $footerBar->createTextRun("© {$tahun} Direktorat Jenderal Perbendaharaan — Kanwil DJPb Provinsi Sumatera Utara")
+            ->getFont()->setName('Calibri')->setSize(11)->setColor(new Color('FFFFFFFF'));
+
+        return false;
+    }
+
+    private function buildBidangDividerSlide(Slide $slide, string $namaBidang, int $tahun): void
+    {
+        $this->applyKemenkeuBackground($slide, $tahun);
+
+        // Garis aksen emas tipis di atas judul bidang
+        $this->createFilledBox($slide, 420, 198, 120, 4, 'FFF59E0B');
+
+        $kicker = $slide->createRichTextShape()->setOffsetX(80)->setOffsetY(210)->setWidth(800)->setHeight(28);
+        $kicker->getActiveParagraph()->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+            ->setVertical(Alignment::VERTICAL_CENTER);
+        $kicker->createTextRun('PEMAPARAN PROGRES MITIGASI RISIKO')
+            ->getFont()->setName('Calibri')->setBold(true)->setSize(12)->setColor(new Color('FFB45309'));
+
+        $center = $slide->createRichTextShape()->setOffsetX(80)->setOffsetY(238)->setWidth(800)->setHeight(84);
         $center->getActiveParagraph()->getAlignment()
             ->setHorizontal(Alignment::HORIZONTAL_CENTER)
             ->setVertical(Alignment::VERTICAL_CENTER);
         $center->createTextRun(strtoupper($namaBidang))->getFont()
-            ->setName('Calibri')->setBold(true)->setSize(44)->setColor(new Color('FF00427A'));
+            ->setName('Calibri')->setBold(true)->setSize(42)->setColor(new Color('FF00427A'));
+    }
+
+    private function buildClosingSlide(Slide $slide, int $tahun): void
+    {
+        $this->applyKemenkeuBackground($slide, $tahun);
+
+        $this->createFilledBox($slide, 420, 186, 120, 4, 'FFF59E0B');
+
+        $title = $slide->createRichTextShape()->setOffsetX(80)->setOffsetY(200)->setWidth(800)->setHeight(82);
+        $title->getActiveParagraph()->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+            ->setVertical(Alignment::VERTICAL_CENTER);
+        $title->createTextRun('TERIMA KASIH')->getFont()
+            ->setName('Calibri')->setBold(true)->setSize(46)->setColor(new Color('FF00427A'));
+
+        $sub = $slide->createRichTextShape()->setOffsetX(120)->setOffsetY(284)->setWidth(720)->setHeight(54);
+        $p1 = $sub->getActiveParagraph();
+        $p1->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $p1->setSpacingAfter(4);
+        $p1->createTextRun('Rapat Unit Pemilik Risiko (UPR) · Kanwil DJPb Provinsi Sumatera Utara')
+            ->getFont()->setName('Calibri')->setBold(true)->setSize(14)->setColor(new Color('FF1E293B'));
+
+        $p2 = $sub->createParagraph();
+        $p2->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $p2->createTextRun("PARIBAN — Pemantauan Risiko Berbasis Online · Tahun {$tahun}")
+            ->getFont()->setName('Calibri')->setBold(false)->setSize(11)->setColor(new Color('FF475569'));
+    }
+
+    /**
+     * Menggambar ikon Bintang (Downside Risk) & Oval (Upside Risk) dengan nomor ID risiko di tengahnya
+     * langsung pada sel Matriks 5x5 menggunakan PHP GD agar tajam di PowerPoint.
+     *
+     * @param  Collection<int, Risiko>  $cellRisks
+     */
+    private function addMatrixRiskIcons(Slide $slide, Collection $cellRisks, int $cellX, int $cellY): void
+    {
+        $perRow = 3;
+        $maxShow = 6;
+        $shown = $cellRisks->take($maxShow)->values();
+
+        foreach ($shown as $idx => $r) {
+            /** @var Risiko $r */
+            $isUpside = $r->jenis_risiko === 'upside';
+            $col = $idx % $perRow;
+            $rowIdx = intdiv($idx, $perRow);
+
+            $iconW = $isUpside ? 21 : 20;
+            $iconH = $isUpside ? 16 : 20;
+            $x = $cellX + 2 + ($col * 21);
+            $y = $cellY + ($shown->count() > 3 ? 13 : 27) + ($rowIdx * 18);
+
+            $this->placeRiskBadgeGd($slide, $isUpside, (string) $r->id, $x, $y, $iconW, $iconH);
+        }
+    }
+
+    private function addJenisRisikoLegend(Slide $slide, int $x, int $y, int $w, int $h): void
+    {
+        $hdr = $this->createFilledBox($slide, $x, $y, $w, 22, 'FF005FAC', 'FF374151');
+        $hdr->getActiveParagraph()->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+            ->setVertical(Alignment::VERTICAL_CENTER);
+        $hdr->createTextRun('Jenis Risiko')->getFont()
+            ->setName('Calibri')->setBold(true)->setSize(8.5)->setColor(new Color('FFFFFFFF'));
+
+        $this->createFilledBox($slide, $x, $y + 22, $w, $h - 22, 'FFF8FAFC', 'FF374151');
+
+        if (extension_loaded('gd')) {
+            $this->placeRiskBadgeGd($slide, false, '', $x + 8, $y + 34, 18, 18);
+            $this->placeRiskBadgeGd($slide, true, '', $x + 7, $y + 78, 20, 15);
+        }
+
+        $lblDown = $slide->createRichTextShape()->setOffsetX($x + 28)->setOffsetY($y + 30)->setWidth($w - 32)->setHeight(36);
+        $this->writeLines($lblDown, ['Downside Risk', '(Risiko Negatif)'], 7.5, false, 'FF1E293B');
+
+        $lblUp = $slide->createRichTextShape()->setOffsetX($x + 28)->setOffsetY($y + 72)->setWidth($w - 32)->setHeight(36);
+        $this->writeLines($lblUp, ['Upside Risk', '(Peluang Positif)'], 7.5, false, 'FF1E293B');
+    }
+
+    private function placeRiskBadgeGd(
+        Slide $slide,
+        bool $isUpside,
+        string $label,
+        int $x,
+        int $y,
+        int $displayW,
+        int $displayH
+    ): void {
+        $srcW = $isUpside ? 140 : 128;
+        $srcH = $isUpside ? 104 : 128;
+        $img = imagecreatetruecolor($srcW, $srcH);
+        if ($img === false) {
+            return;
+        }
+
+        imagealphablending($img, false);
+        imagesavealpha($img, true);
+        $transparent = imagecolorallocatealpha($img, 0, 0, 0, 127);
+        imagefilledrectangle($img, 0, 0, $srcW, $srcH, $transparent);
+        imagealphablending($img, true);
+
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $stroke = imagecolorallocate($img, 17, 24, 39);
+        imagesetthickness($img, 4);
+
+        if ($isUpside) {
+            imagefilledellipse($img, (int) ($srcW / 2), (int) ($srcH / 2), $srcW - 10, $srcH - 10, $white);
+            imageellipse($img, (int) ($srcW / 2), (int) ($srcH / 2), $srcW - 10, $srcH - 10, $stroke);
+        } else {
+            $cx = $srcW / 2;
+            $cy = $srcH / 2;
+            $outerR = ($srcW / 2) - 6;
+            $innerR = $outerR * 0.44;
+            $points = [];
+            for ($i = 0; $i < 10; $i++) {
+                $angle = deg2rad(-90 + ($i * 36));
+                $radius = ($i % 2 === 0) ? $outerR : $innerR;
+                $points[] = (int) round($cx + ($radius * cos($angle)));
+                $points[] = (int) round($cy + ($radius * sin($angle)));
+            }
+            imagefilledpolygon($img, $points, $white);
+            imagepolygon($img, $points, $stroke);
+        }
+
+        if ($label !== '') {
+            $font = 5;
+            $tw = imagefontwidth($font) * strlen($label);
+            $th = imagefontheight($font);
+            $tx = (int) round(($srcW - $tw) / 2);
+            $ty = (int) round(($srcH - $th) / 2) + ($isUpside ? 0 : 4);
+            imagestring($img, $font, $tx, $ty, $label, $stroke);
+        }
+
+        $this->logoCounter++;
+        $shape = new DrawingGd();
+        $shape->setName('RiskIcon_'.$this->logoCounter)
+            ->setDescription($isUpside ? 'Upside Risk' : 'Downside Risk')
+            ->setImageResource($img)
+            ->setRenderingFunction(DrawingGd::RENDERING_PNG)
+            ->setMimeType(DrawingGd::MIMETYPE_DEFAULT)
+            ->setWidth($displayW)
+            ->setHeight($displayH)
+            ->setOffsetX($x)
+            ->setOffsetY($y);
+
+        $slide->addShape($shape);
     }
 
     private function buildRisikoSlides(
@@ -838,7 +1017,7 @@ class UprPptxExportService
     private function writeLines(
         RichText $box,
         array $lines,
-        int $fontSize,
+        int|float $fontSize,
         bool $bold,
         string $colorHex
     ): void {
