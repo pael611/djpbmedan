@@ -511,7 +511,7 @@ class UprPptxExportService
         $p1 = $sub->getActiveParagraph();
         $p1->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $p1->setSpacingAfter(4);
-        $p1->createTextRun('Rapat Unit Pemilik Risiko (UPR) · Kanwil DJPb Provinsi Sumatera Utara')
+        $p1->createTextRun('Kanwil DJPb Provinsi Sumatera Utara')
             ->getFont()->setName('Calibri')->setBold(true)->setSize(14)->setColor(new Color('FF1E293B'));
 
         $p2 = $sub->createParagraph();
