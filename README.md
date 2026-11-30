@@ -1,58 +1,51 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
-
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
-
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
 ```
+PARIBAN — Pemantauan Risiko Berbasis OnlineSistem informasi manajemen risiko Unit Pemilik Risiko (UPR) untuk Kantor Wilayah Direktorat Jenderal Perbendaharaan (Kanwil DJPb) Provinsi Sumatera Utara, Kementerian Keuangan Republik Indonesia.Aplikasi ini mendigitalisasi seluruh siklus pemantauan risiko—mulai dari pemetaan matriks 5×5, pengelolaan 10 kejadian risiko baku, pemantauan Indikator Risiko Utama (IRU) dan Loss Event Database (LED), pencatatan rencana & progres mitigasi, mekanisme persetujuan perubahan berjenjang, hingga ekspor otomatis dokumen rapat UPR dalam format PDF dan presentasi PowerPoint (.pptx).Fitur UtamaDashboard Master & Bidang:Matriks Analisis Risiko 5×5 interaktif dengan pembeda visual Downside Risk (ikon bintang) dan Upside Risk (ikon oval).Tabel 10 Daftar Kejadian Risiko baku dengan perbandingan Nilai Awal Tahun (Pxx, dapat diperbarui batch khusus ADMIN) dan nilai kuartal aktif (Qx).Tabel Riwayat IRU 3 Tahun (Y-2, Y-1, Y) lengkap dengan filter otomatis dan cetak Manual IRU PDF.Pemantauan IRU & Kejadian LED/KLB:Evaluasi otomatis status IRU (Aman, Waspada, Awas) untuk polarisasi minimize, maximize, dan stabilize.Saran tinjauan Level Kemungkinan (LK + 1) otomatis saat terdapat IRU Waspada/Awas atau kejadian LED terverifikasi tanpa mengubah LK aktif secara sepihak.Pelacakan Kejadian Luar Biasa (KLB) dengan penanda keterlambatan pelaporan (> 1 hari).Rencana & Progres Mitigasi + Validasi Bukti:Editor rich-text Quill yang disaring di sisi server menggunakan App\Support\RichTextSanitizer (DOMDocument + LIBXML_NONET) untuk mencegah XSS dan XXE.Penyimpanan lampiran bukti pendukung di disk local (privat, di luar public/, validasi MIME & batas 10 MB) dengan otorisasi unduhan per bidang.Antrean validasi bukti dan permintaan perubahan (PermintaanPersetujuan) oleh ADMIN atau SKKI.Ekspor Dokumen Rapat UPR:PDF: Laporan Risiko (A4 landscape per bidang), Dashboard Master, dan Manual IRU (per indikator atau per kejadian risiko).PowerPoint (.pptx): Slide presentasi gabungan Rapat UPR bertema Kemenkeu/DJPb, dilengkapi ikon Bintang/Oval berbasis PHP GD pada matriks 5×5, paginasi otomatis anti-terpotong, latar resmi public/image/image.png, dan slide penutup Terima Kasih.Hak Akses Pengguna (RBAC)PeranCakupan Akses UtamaADMINKendali penuh seluruh bidang, ubah Nilai Awal (Pxx), persetujuan perubahan & validasi bukti, serta ekspor seluruh PDF dan Slide PPTX Rapat UPR.SKKIAkses Dashboard Master lintas bidang, pengelolaan risiko/rekomendasi/IRU/LED langsung, persetujuan perubahan & validasi bukti, serta ekspor PDF Dashboard & Manual IRU.UMUM, PPA_I, PPA_II, PAPKAkses terisolasi pada bidang masing-masing (Dashboard Bidang), tambah risiko/IRU/LED/mitigasi (wajib lampiran bukti privat), dan pengajuan ubah/hapus melalui persetujuan ADMIN/SKKI.Tech StackBackend: PHP ^8.3, Laravel ^13.17Frontend: Blade, Tailwind CSS ^4.0, Vite ^8.0, Quill EditorEkspor Dokumen: barryvdh/laravel-dompdf, phpoffice/phppresentation ^1.2, phpoffice/phpspreadsheet ^3.10.8, ekstensi PHP gdPengujian & Kualitas Kode: PHPUnit ^12.5, Laravel Pint ^1.27Instalasi Lokal (Pengembangan)Pastikan PHP 8.3+ (ekstensi gd, zip, xml, dom, mbstring, pdo), Composer, dan Node.js sudah terpasang.git clone 
+cd djpbmedan
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+git clone 
+cd djpbmedan
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+Atur koneksi basis data pada .env, lalu jalankan migrasi dan build aset:php artisan migrate --seed
+npm run build
+php artisan serve
+php artisan migrate --seed
+npm run build
+php artisan serve
+Pengujian OtomatisSeluruh fitur inti, otorisasi peran, ekspor PDF/PPTX, dan penguatan keamanan diverifikasi melalui PHPUnit (85 test lulus / 428 assertions):php artisan test
+php artisan test
+Keamanan AplikasiMiddleware global SecurityHeaders (X-Frame-Options: SAMEORIGIN, X-Content-Type-Options: nosniff, Referrer-Policy, Permissions-Policy, serta Strict-Transport-Security pada HTTPS produksi).Pemaksaan skema HTTPS pada lingkungan produksi (URL::forceScheme('https')).Pembatasan percobaan login (throttle:login, maksimal 5 percobaan gagal per menit per kombinasi username + IP).Sanitasi HTML rich-text (RichTextSanitizer) dan isolasi berkas bukti pada disk privat (local).Deployment Produksi (VPS Ubuntu)Pastikan berkas aset public/image/Logo.png dan public/image/image.png tersedia, paket unzip terpasang, serta .env produksi menggunakan APP_ENV=production, APP_DEBUG=false, APP_URL=https://..., SESSION_SECURE_COOKIE=true, SESSION_ENCRYPT=true, dan LOG_CHANNEL=daily.cd /var/www/djpbmedan
+git pull origin main
+composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-scripts
+npm ci && npm run build
+php artisan migrate --force
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+sudo chown -R ubuntu:www-data /var/www/djpbmedan
+sudo chown -R www-data:www-data /var/www/djpbmedan/storage /var/www/djpbmedan/bootstrap/cache
+sudo chmod -R 775 /var/www/djpbmedan/storage /var/www/djpbmedan/bootstrap/cache
+chmod 600 /var/www/djpbmedan/.env
 
-## Contributing
+sudo rm -f /var/www/djpbmedan/bootstrap/cache/*.php
+sudo -u www-data php artisan package:discover --ansi
+sudo -u www-data php artisan optimize
+cd /var/www/djpbmedan
+git pull origin main
+composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-scripts
+npm ci && npm run build
+php artisan migrate --force
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+sudo chown -R ubuntu:www-data /var/www/djpbmedan
+sudo chown -R www-data:www-data /var/www/djpbmedan/storage /var/www/djpbmedan/bootstrap/cache
+sudo chmod -R 775 /var/www/djpbmedan/storage /var/www/djpbmedan/bootstrap/cache
+chmod 600 /var/www/djpbmedan/.env
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+sudo rm -f /var/www/djpbmedan/bootstrap/cache/*.php
+sudo -u www-data php artisan package:discover --ansi
+sudo -u www-data php artisan optimize
+Lisensi & KepemilikanAplikasi internal untuk pengelolaan manajemen risiko pada Kanwil DJPb Provinsi Sumatera Utara — Kementerian Keuangan Republik Indonesia.
+```
