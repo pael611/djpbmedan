@@ -458,7 +458,8 @@ class UprPptxExportService
         string $romawiRekomendasi,
         int $tahunRekomendasi
     ): void {
-        // Susun daftar Rencana Mitigasi (parent: 1., 2., ...) & Progress Mitigasi (child: 1.1., 1.2., 2.1., ...)
+        // Susun entri Rencana Mitigasi (1., 2., ...) & Progress Mitigasi (1.1., 1.2., ...)
+        // dengan pemisahan poin/sub-poin yang rapi dari HTML Quill maupun teks panjang di database.
         $rencanaEntries = [];
         $progresEntries = [];
         $nomorRencana = 0;
@@ -468,13 +469,23 @@ class UprPptxExportService
             $nomorRencana++;
             $statusRencana = $this->formatStatusVerifikasi($rencana->status_verifikasi);
             $linesRencana = $this->extractRichTextLines($rencana->deskripsi_rencana);
-            $teksRencana = $linesRencana !== [] ? implode(' ', $linesRencana) : '—';
+            if ($linesRencana === []) {
+                $linesRencana = ['—'];
+            }
 
-            $rencanaEntries[] = [
-                'prefix' => "{$nomorRencana}. ",
-                'text' => $teksRencana,
-                'status' => $statusRencana,
-            ];
+            $totalLinesRencana = count($linesRencana);
+            foreach ($linesRencana as $lineIdx => $lineText) {
+                $isFirst = $lineIdx === 0;
+                $isLast = $lineIdx === ($totalLinesRencana - 1);
+
+                $rencanaEntries[] = [
+                    'prefix' => $isFirst ? "{$nomorRencana}. " : '• ',
+                    'period' => '',
+                    'text' => $lineText,
+                    'status' => $isLast ? $statusRencana : null,
+                    'indent' => ! $isFirst,
+                ];
+            }
 
             $progresRencana = $rencana->progres
                 ->sortBy([
@@ -490,102 +501,172 @@ class UprPptxExportService
                 $nomorProgres++;
                 $statusProgres = $this->formatStatusVerifikasi($progres->status_verifikasi);
                 $linesProgres = $this->extractRichTextLines($progres->deskripsi_progres);
-                $teksProgres = $linesProgres !== [] ? implode(' ', $linesProgres) : '—';
+                if ($linesProgres === []) {
+                    $linesProgres = ['—'];
+                }
 
-                $progresEntries[] = [
-                    'prefix' => "{$nomorRencana}.{$nomorProgres}. ",
-                    'text' => "{$progres->bulan}/{$progres->tahun}: {$teksProgres}",
-                    'status' => $statusProgres,
-                ];
+                $totalLinesProgres = count($linesProgres);
+                foreach ($linesProgres as $lineIdx => $lineText) {
+                    $isFirst = $lineIdx === 0;
+                    $isLast = $lineIdx === ($totalLinesProgres - 1);
+
+                    $progresEntries[] = [
+                        'prefix' => $isFirst ? "{$nomorRencana}.{$nomorProgres}. " : '',
+                        'period' => $isFirst ? "{$progres->bulan}/{$progres->tahun} — " : '',
+                        'text' => $lineText,
+                        'status' => $isLast ? $statusProgres : null,
+                        'indent' => ! $isFirst,
+                    ];
+                }
             }
         }
 
-        // Hitung tinggi dinamis berbasis baris visual agar pas tanpa ruang kosong berlebih & tanpa meluber
-        $charsPerLine = 100;
-        $lineHeightPx = 15;
+        // Dimensi kanvas 16:9 simetris (x=36, w=888; area konten y=188..506 di Slide 1, y=96..506 di slide lanjutan)
+        $cardX = 36;
+        $cardW = 888;
+        $headerBarH = 26;
+        $bottomLimitY = 506;
+        $charsPerLine = 96;   // Konservatif untuk lebar 888px (inset 12px kiri-kanan) pada Calibri 10pt regular
+        $lineHeightPx = 16;
+        $paraGapPx = 4;
         $boxPadPx = 18;
-        $maxCombinedContentHeight = 250; // Total ruang konten Slide 1 (y=216..524 dikurangi 2 tab & gap)
+        $maxCombinedBodyH = 256; // 318px total - (2 * 26px header) - 10px gap antar kartu
 
-        $rencanaLines = max(1, $this->estimateVisualLines($rencanaEntries, $charsPerLine));
-        $progresLines = max(1, $this->estimateVisualLines($progresEntries, $charsPerLine));
-        $rencanaNeededH = max(56, ($rencanaLines * $lineHeightPx) + $boxPadPx);
-        $progresNeededH = max(56, ($progresLines * $lineHeightPx) + $boxPadPx);
-        $muatSatuSlide = ($rencanaNeededH + $progresNeededH) <= $maxCombinedContentHeight;
+        $rencanaBodyEst = $this->estimateBoxHeight($rencanaEntries, $charsPerLine, $lineHeightPx, $paraGapPx, $boxPadPx);
+        $progresBodyEst = $this->estimateBoxHeight($progresEntries, $charsPerLine, $lineHeightPx, $paraGapPx, $boxPadPx);
+        $muatSatuSlide = ($rencanaBodyEst + $progresBodyEst) <= $maxCombinedBodyH;
 
         $slide1 = $presentation->createSlide();
         $this->addRisikoHeader($slide1, $risiko);
-
-        // Kotak kiri: Besaran/Level Risiko Aktual
-        $this->addOrangeTab($slide1, 92, 92, 330, "Besaran/Level Risiko Aktual s.d. {$namaBulanAktual} {$tahunAktual}");
-        $boxAktual = $this->createFilledBox($slide1, 92, 118, 360, 86, 'FFFFFFFF', 'FF111827', true);
-        $boxAktual->createTextRun(
-            "Besaran/Level risiko aktual berada pada level {$risiko->besaran_risiko} ({$risiko->klasifikasi['label']}), ".
-            "dengan Level Kemungkinan {$risiko->level_kemungkinan} dan Level Dampak {$risiko->level_dampak} ".
-            "(TW {$risiko->triwulan}/{$risiko->tahun})."
-        )->getFont()->setName('Calibri')->setBold(true)->setSize(10)->setColor(new Color('FF111827'));
-
-        // Kotak kanan: Rekomendasi Besaran Risiko
-        $this->addOrangeTab($slide1, 515, 92, 355, "Rekomendasi Besaran Risiko Triwulan {$romawiRekomendasi} {$tahunRekomendasi}");
-        $boxRek = $this->createFilledBox($slide1, 515, 118, 375, 86, 'FFFFFFFF', 'FF111827', true);
-        $rek = $risiko->rekomendasiRisiko->first();
-        if ($rek) {
-            $rekLines = [trim((string) $rek->deskripsi_rekomendasi)];
-            if ($rek->rekomendasi_besaran) {
-                $rekLines[] = "Proyeksi: {$rek->rekomendasi_level_kemungkinan} x {$rek->rekomendasi_level_dampak} = {$rek->rekomendasi_besaran} ({$rek->klasifikasiRekomendasi['label']}).";
-            }
-            $this->writeLines($boxRek, $rekLines, 10, true, 'FF111827');
-        } else {
-            $boxRek->createTextRun('Belum ada rekomendasi manual untuk periode yang dipilih.')->getFont()
-                ->setName('Calibri')->setItalic(true)->setSize(10)->setColor(new Color('FF6B7280'));
-        }
+        $this->addRisikoSummaryCards($slide1, $risiko, $namaBulanAktual, $tahunAktual, $romawiRekomendasi, $tahunRekomendasi);
+        $this->addRisikoFooter($slide1, $tahunAktual);
 
         if ($muatSatuSlide) {
-            // Bagi sisa ruang secara proporsional agar kedua box rapi mengisi tinggi slide tanpa celah kosong besar
-            $sisaRuang = $maxCombinedContentHeight - ($rencanaNeededH + $progresNeededH);
-            $extraRencana = (int) floor($sisaRuang * ($rencanaLines / ($rencanaLines + $progresLines)));
+            $sisaRuang = $maxCombinedBodyH - ($rencanaBodyEst + $progresBodyEst);
+            $extraRencana = (int) floor($sisaRuang * ($rencanaBodyEst / max(1, $rencanaBodyEst + $progresBodyEst)));
             $extraProgres = $sisaRuang - $extraRencana;
 
-            $rencanaH = $rencanaNeededH + $extraRencana;
-            $progresH = $progresNeededH + $extraProgres;
+            $rencanaH = $rencanaBodyEst + $extraRencana;
+            $progresH = $progresBodyEst + $extraProgres;
 
-            $this->addOrangeTab($slide1, 92, 214, 280, 'Rencana Mitigasi');
-            $boxRencana = $this->createFilledBox($slide1, 92, 240, 800, $rencanaH, 'FFFFFFFF', 'FF111827', true);
-            $this->writeEntries($boxRencana, $rencanaEntries, 'Belum ada rencana mitigasi.', 10);
+            $this->addSectionCard($slide1, $cardX, 188, $cardW, $headerBarH, $rencanaH, 'FF005FAC', 'Rencana Mitigasi', $rencanaEntries, 'Belum ada rencana mitigasi.', 10);
 
-            $progresTabY = 240 + $rencanaH + 10;
-            $this->addOrangeTab($slide1, 92, $progresTabY, 280, 'Progress Mitigasi Risiko');
-            $boxProgres = $this->createFilledBox($slide1, 92, $progresTabY + 26, 800, $progresH, 'FFFFFFFF', 'FF111827', true);
-            $this->writeEntries($boxProgres, $progresEntries, 'Belum ada progres mitigasi sampai periode ini.', 10);
+            $progresY = 188 + $headerBarH + $rencanaH + 10;
+            $this->addSectionCard($slide1, $cardX, $progresY, $cardW, $headerBarH, $progresH, 'FF0F766E', 'Progress Mitigasi Risiko', $progresEntries, 'Belum ada progres mitigasi sampai periode ini.', 10);
 
             return;
         }
 
-        // Mode multi-slide: Rencana Mitigasi mendapat ruang penuh di bawah Slide 1 (maks 17 baris visual)
-        $rencanaChunks = $this->paginateEntries($rencanaEntries, 17, 25, $charsPerLine);
-        $this->addOrangeTab($slide1, 92, 214, 280, 'Rencana Mitigasi');
-        $boxRencana = $this->createFilledBox($slide1, 92, 240, 800, 284, 'FFFFFFFF', 'FF111827', true);
-        $this->writeEntries($boxRencana, $rencanaChunks[0] ?? [], 'Belum ada rencana mitigasi.', 10);
+        // Mode hybrid: jika Rencana Mitigasi ringkas (<= 132px), tempatkan di bagian atas Slide 1
+        // dan langsung mulai Progress Mitigasi di bawahnya agar Slide 1 tetap padat, informatif, dan seimbang.
+        if ($rencanaBodyEst <= 132) {
+            $rencanaH = max(56, min(136, $rencanaBodyEst + 6));
+            $this->addSectionCard($slide1, $cardX, 188, $cardW, $headerBarH, $rencanaH, 'FF005FAC', 'Rencana Mitigasi', $rencanaEntries, 'Belum ada rencana mitigasi.', 10);
+
+            $progresY = 188 + $headerBarH + $rencanaH + 10;
+            $progresBody1H = max(70, $bottomLimitY - ($progresY + $headerBarH));
+            $contBodyH = $bottomLimitY - (96 + $headerBarH); // 384px
+
+            $progresChunks = $this->paginateEntriesByHeight(
+                $progresEntries,
+                $progresBody1H,
+                $contBodyH,
+                $charsPerLine,
+                $lineHeightPx,
+                $paraGapPx,
+                $boxPadPx
+            );
+            if ($progresChunks === []) {
+                $progresChunks = [[]];
+            }
+
+            $totalProgresPages = count($progresChunks);
+            $titleFirst = $totalProgresPages > 1 ? "Progress Mitigasi Risiko (Bagian 1/{$totalProgresPages})" : 'Progress Mitigasi Risiko';
+            $this->addSectionCard($slide1, $cardX, $progresY, $cardW, $headerBarH, $progresBody1H, 'FF0F766E', $titleFirst, $progresChunks[0], 'Belum ada progres mitigasi sampai periode ini.', 10);
+
+            for ($idx = 1; $idx < $totalProgresPages; $idx++) {
+                $contSlide = $presentation->createSlide();
+                $this->addRisikoHeader($contSlide, $risiko);
+                $this->addRisikoFooter($contSlide, $tahunAktual);
+                $pageNum = $idx + 1;
+                $this->addSectionCard(
+                    $contSlide,
+                    $cardX,
+                    96,
+                    $cardW,
+                    $headerBarH,
+                    $contBodyH,
+                    'FF0F766E',
+                    "Progress Mitigasi Risiko (Lanjutan — Bagian {$pageNum}/{$totalProgresPages})",
+                    $progresChunks[$idx],
+                    'Belum ada progres mitigasi sampai periode ini.',
+                    10
+                );
+            }
+
+            return;
+        }
+
+        // Mode multi-slide penuh: Rencana Mitigasi panjang menempati Slide 1 bawah + slide lanjutan jika perlu
+        $rencanaBody1H = $bottomLimitY - (188 + $headerBarH); // 292px
+        $contBodyH = $bottomLimitY - (96 + $headerBarH);      // 384px
+
+        $rencanaChunks = $this->paginateEntriesByHeight(
+            $rencanaEntries,
+            $rencanaBody1H,
+            $contBodyH,
+            $charsPerLine,
+            $lineHeightPx,
+            $paraGapPx,
+            $boxPadPx
+        );
+        $totalRencanaPages = max(1, count($rencanaChunks));
+        $rencanaTitle1 = $totalRencanaPages > 1 ? "Rencana Mitigasi (Bagian 1/{$totalRencanaPages})" : 'Rencana Mitigasi';
+        $this->addSectionCard($slide1, $cardX, 188, $cardW, $headerBarH, $rencanaBody1H, 'FF005FAC', $rencanaTitle1, $rencanaChunks[0] ?? [], 'Belum ada rencana mitigasi.', 10);
 
         for ($i = 1; $i < count($rencanaChunks); $i++) {
             $contSlide = $presentation->createSlide();
             $this->addRisikoHeader($contSlide, $risiko);
-            $this->addOrangeTab($contSlide, 92, 92, 300, 'Rencana Mitigasi (Lanjutan)');
-            $boxCont = $this->createFilledBox($contSlide, 92, 118, 800, 406, 'FFFFFFFF', 'FF111827', true);
-            $this->writeEntries($boxCont, $rencanaChunks[$i], 'Belum ada rencana mitigasi.', 10);
+            $this->addRisikoFooter($contSlide, $tahunAktual);
+            $pageNum = $i + 1;
+            $this->addSectionCard(
+                $contSlide,
+                $cardX,
+                96,
+                $cardW,
+                $headerBarH,
+                $contBodyH,
+                'FF005FAC',
+                "Rencana Mitigasi (Lanjutan — Bagian {$pageNum}/{$totalRencanaPages})",
+                $rencanaChunks[$i],
+                'Belum ada rencana mitigasi.',
+                10
+            );
         }
 
-        // Progress Mitigasi Risiko mendapat slide tersendiri (maks 25 baris visual per slide)
-        $progresChunks = $this->paginateEntries($progresEntries, 25, 25, $charsPerLine);
+        // Progress Mitigasi Risiko mendapat slide tersendiri
+        $progresChunks = $this->paginateEntriesByHeight(
+            $progresEntries,
+            $contBodyH,
+            $contBodyH,
+            $charsPerLine,
+            $lineHeightPx,
+            $paraGapPx,
+            $boxPadPx
+        );
         if ($progresChunks === []) {
             $progresChunks = [[]];
         }
+        $totalProgresPages = count($progresChunks);
         foreach ($progresChunks as $idx => $chunk) {
             $contSlide = $presentation->createSlide();
             $this->addRisikoHeader($contSlide, $risiko);
-            $tabTitle = $idx === 0 ? 'Progress Mitigasi Risiko' : 'Progress Mitigasi Risiko (Lanjutan)';
-            $this->addOrangeTab($contSlide, 92, 92, 320, $tabTitle);
-            $boxProgres = $this->createFilledBox($contSlide, 92, 118, 800, 406, 'FFFFFFFF', 'FF111827', true);
-            $this->writeEntries($boxProgres, $chunk, 'Belum ada progres mitigasi sampai periode ini.', 10);
+            $this->addRisikoFooter($contSlide, $tahunAktual);
+            $pageNum = $idx + 1;
+            $tabTitle = $totalProgresPages > 1
+                ? ($idx === 0 ? "Progress Mitigasi Risiko (Bagian 1/{$totalProgresPages})" : "Progress Mitigasi Risiko (Lanjutan — Bagian {$pageNum}/{$totalProgresPages})")
+                : 'Progress Mitigasi Risiko';
+            $this->addSectionCard($contSlide, $cardX, 96, $cardW, $headerBarH, $contBodyH, 'FF0F766E', $tabTitle, $chunk, 'Belum ada progres mitigasi sampai periode ini.', 10);
         }
     }
 
@@ -596,28 +677,132 @@ class UprPptxExportService
 
     private function addRisikoHeader(Slide $slide, Risiko $risiko): void
     {
-        $header = $this->createFilledBox($slide, 92, 14, 800, 68, 'FF5B9BD5', 'FF41719C');
-        $this->writeLines($header, [
-            'Sasaran  : '.trim((string) $risiko->sasaran),
-            'Risiko     : '.trim((string) $risiko->kejadian_risiko),
-        ], 12, true, 'FFFFFFFF');
+        // Header eksekutif Navy Kemenkeu dengan aksen emas tipis di atas
+        $this->createFilledBox($slide, 36, 14, 888, 4, 'FFF59E0B');
 
-        $badge = $this->createFilledBox($slide, 780, 28, 96, 36, 'FF7E9046', 'FFFFFFFF');
+        $header = $this->createFilledBox($slide, 36, 18, 888, 64, 'FF00427A', null, true);
+        $header->setInsetLeft(14)->setInsetRight(140)->setInsetTop(6)->setInsetBottom(6);
+
+        $p1 = $header->getActiveParagraph();
+        $p1->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $p1->setSpacingAfter(2);
+        $p1->createTextRun('Sasaran  : ')->getFont()->setName('Calibri')->setBold(true)->setSize(10)->setColor(new Color('FFBAE6FD'));
+        $p1->createTextRun(trim((string) $risiko->sasaran))->getFont()->setName('Calibri')->setBold(false)->setSize(10)->setColor(new Color('FFFFFFFF'));
+
+        $p2 = $header->createParagraph();
+        $p2->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $p2->createTextRun('Risiko     : ')->getFont()->setName('Calibri')->setBold(true)->setSize(11)->setColor(new Color('FFBAE6FD'));
+        $p2->createTextRun(trim((string) $risiko->kejadian_risiko))->getFont()->setName('Calibri')->setBold(true)->setSize(11)->setColor(new Color('FFFFFFFF'));
+
+        // Pill Bidang di sisi kanan header (tidak bertabrakan dengan teks)
+        $badge = $this->createFilledBox($slide, 796, 33, 114, 34, 'FF005FAC', 'FF93C5FD');
         $badge->getActiveParagraph()->getAlignment()
             ->setHorizontal(Alignment::HORIZONTAL_CENTER)
             ->setVertical(Alignment::VERTICAL_CENTER);
         $badge->createTextRun($risiko->bidang->nama ?? $risiko->bidang->kode ?? 'UPR')
-            ->getFont()->setName('Calibri')->setBold(true)->setSize(11)->setColor(new Color('FFFFFFFF'));
+            ->getFont()->setName('Calibri')->setBold(true)->setSize(10)->setColor(new Color('FFFFFFFF'));
     }
 
-    private function addOrangeTab(Slide $slide, int $x, int $y, int $w, string $title): void
-    {
-        $tab = $this->createFilledBox($slide, $x, $y, $w, 26, 'FFFF9900');
-        $tab->getActiveParagraph()->getAlignment()
+    private function addRisikoSummaryCards(
+        Slide $slide,
+        Risiko $risiko,
+        string $namaBulanAktual,
+        int $tahunAktual,
+        string $romawiRekomendasi,
+        int $tahunRekomendasi
+    ): void {
+        // Kartu kiri: Besaran/Level Risiko Aktual
+        $this->createFilledBox($slide, 36, 92, 5, 84, 'FF005FAC');
+        $cardLeft = $this->createFilledBox($slide, 41, 92, 431, 84, 'FFF8FAFC', 'FFCBD5E1', true);
+        $cardLeft->setInsetLeft(12)->setInsetRight(12)->setInsetTop(7)->setInsetBottom(7);
+
+        $pL1 = $cardLeft->getActiveParagraph();
+        $pL1->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $pL1->setSpacingAfter(4);
+        $pL1->createTextRun("BESARAN / LEVEL RISIKO AKTUAL S.D. ".strtoupper($namaBulanAktual)." {$tahunAktual}")
+            ->getFont()->setName('Calibri')->setBold(true)->setSize(9)->setColor(new Color('FF005FAC'));
+
+        $pL2 = $cardLeft->createParagraph();
+        $pL2->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $pL2->setSpacingAfter(3);
+        $pL2->createTextRun("Level {$risiko->besaran_risiko} ({$risiko->klasifikasi['label']})")
+            ->getFont()->setName('Calibri')->setBold(true)->setSize(13)->setColor(new Color('FF0F172A'));
+
+        $pL3 = $cardLeft->createParagraph();
+        $pL3->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $pL3->createTextRun("Level Kemungkinan {$risiko->level_kemungkinan} · Level Dampak {$risiko->level_dampak} · Periode TW {$risiko->triwulan}/{$risiko->tahun}")
+            ->getFont()->setName('Calibri')->setBold(false)->setSize(9.5)->setColor(new Color('FF475569'));
+
+        // Kartu kanan: Rekomendasi Besaran Risiko
+        $this->createFilledBox($slide, 488, 92, 5, 84, 'FFD97706');
+        $cardRight = $this->createFilledBox($slide, 493, 92, 431, 84, 'FFF8FAFC', 'FFCBD5E1', true);
+        $cardRight->setInsetLeft(12)->setInsetRight(12)->setInsetTop(7)->setInsetBottom(7);
+
+        $pR1 = $cardRight->getActiveParagraph();
+        $pR1->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $pR1->setSpacingAfter(4);
+        $pR1->createTextRun("REKOMENDASI BESARAN RISIKO TRIWULAN {$romawiRekomendasi} {$tahunRekomendasi}")
+            ->getFont()->setName('Calibri')->setBold(true)->setSize(9)->setColor(new Color('FFB45309'));
+
+        $rek = $risiko->rekomendasiRisiko->first();
+        if ($rek) {
+            $pR2 = $cardRight->createParagraph();
+            $pR2->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $pR2->setSpacingAfter(3);
+            $pR2->createTextRun(trim((string) $rek->deskripsi_rekomendasi))
+                ->getFont()->setName('Calibri')->setBold(false)->setSize(9.5)->setColor(new Color('FF1E293B'));
+
+            if ($rek->rekomendasi_besaran) {
+                $pR3 = $cardRight->createParagraph();
+                $pR3->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                $pR3->createTextRun("Proyeksi: LK {$rek->rekomendasi_level_kemungkinan} × LD {$rek->rekomendasi_level_dampak} = {$rek->rekomendasi_besaran} ({$rek->klasifikasiRekomendasi['label']})")
+                    ->getFont()->setName('Calibri')->setBold(true)->setSize(9.5)->setColor(new Color('FF0F172A'));
+            }
+        } else {
+            $pR2 = $cardRight->createParagraph();
+            $pR2->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $pR2->createTextRun('Belum ada rekomendasi manual untuk periode yang dipilih.')
+                ->getFont()->setName('Calibri')->setItalic(true)->setSize(9.5)->setColor(new Color('FF64748B'));
+        }
+    }
+
+    /**
+     * @param  array<int, array{prefix: string, period: string, text: string, status: ?string, indent: bool}>  $entries
+     */
+    private function addSectionCard(
+        Slide $slide,
+        int $x,
+        int $y,
+        int $w,
+        int $headerH,
+        int $bodyH,
+        string $headerBgHex,
+        string $title,
+        array $entries,
+        string $emptyText,
+        int $fontSize
+    ): void {
+        $bar = $this->createFilledBox($slide, $x, $y, $w, $headerH, $headerBgHex);
+        $bar->setInsetLeft(12)->setInsetRight(12)->setInsetTop(3)->setInsetBottom(3);
+        $bar->getActiveParagraph()->getAlignment()
             ->setHorizontal(Alignment::HORIZONTAL_LEFT)
             ->setVertical(Alignment::VERTICAL_CENTER);
-        $tab->createTextRun($title)->getFont()
-            ->setName('Calibri')->setBold(true)->setSize(11)->setColor(new Color('FF111827'));
+        $bar->createTextRun($title)->getFont()
+            ->setName('Calibri')->setBold(true)->setSize(10.5)->setColor(new Color('FFFFFFFF'));
+
+        $body = $this->createFilledBox($slide, $x, $y + $headerH, $w, $bodyH, 'FFFFFFFF', 'FFCBD5E1', true);
+        $body->setInsetLeft(12)->setInsetRight(12)->setInsetTop(7)->setInsetBottom(7);
+        $this->writeEntries($body, $entries, $emptyText, $fontSize);
+    }
+
+    private function addRisikoFooter(Slide $slide, int $tahun): void
+    {
+        $footer = $slide->createRichTextShape()->setOffsetX(36)->setOffsetY(514)->setWidth(888)->setHeight(18);
+        $footer->getActiveParagraph()->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+            ->setVertical(Alignment::VERTICAL_CENTER);
+        $footer->createTextRun("PARIBAN · Pemantauan Risiko Berbasis Online — Kanwil DJPb Provinsi Sumatera Utara ({$tahun})")
+            ->getFont()->setName('Calibri')->setSize(8.5)->setColor(new Color('FF64748B'));
     }
 
     private function addLogo(Slide $slide, int $x, int $y, int $height): void
@@ -650,39 +835,54 @@ class UprPptxExportService
         foreach ($lines as $idx => $line) {
             $p = $idx === 0 ? $box->getActiveParagraph() : $box->createParagraph();
             $p->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $p->setSpacingAfter(3);
             $p->createTextRun($line)->getFont()
                 ->setName('Calibri')->setBold($bold)->setSize($fontSize)->setColor(new Color($colorHex));
         }
     }
 
     /**
-     * Memperkirakan total baris visual agar teks panjang otomatis dibagi ke slide berikutnya.
+     * Memperkirakan tinggi piksel total yang dibutuhkan daftar entri termasuk spasi antar-paragraf.
      *
-     * @param  array<int, array{prefix: string, text: string, status: ?string}>  $entries
+     * @param  array<int, array{prefix: string, period: string, text: string, status: ?string, indent: bool}>  $entries
      */
-    private function estimateVisualLines(array $entries, int $charsPerLine): int
-    {
-        $total = 0;
-        foreach ($entries as $entry) {
-            $full = $entry['prefix'].$entry['text'].(! empty($entry['status']) ? " ({$entry['status']})" : '');
-            $total += max(1, (int) ceil(mb_strlen($full) / $charsPerLine));
+    private function estimateBoxHeight(
+        array $entries,
+        int $charsPerLine,
+        int $lineHeightPx,
+        int $paraGapPx,
+        int $boxPadPx
+    ): int {
+        if ($entries === []) {
+            return 56;
         }
 
-        return $total;
+        $totalPx = $boxPadPx;
+        foreach ($entries as $entry) {
+            $effChars = $entry['indent'] ? max(65, $charsPerLine - 6) : $charsPerLine;
+            $full = $entry['prefix'].$entry['period'].$entry['text'].(! empty($entry['status']) ? " ({$entry['status']})" : '');
+            $lines = max(1, (int) ceil(mb_strlen($full) / $effChars));
+            $totalPx += ($lines * $lineHeightPx) + $paraGapPx;
+        }
+
+        return max(56, $totalPx);
     }
 
     /**
-     * Membagi daftar entri ke beberapa halaman berdasarkan kapasitas baris visual.
-     * Paragraf tunggal yang melebihi kapasitas satu box dipecah rapi pada batas kata.
+     * Membagi daftar entri ke beberapa slide berdasarkan tinggi piksel kartu yang tersedia.
+     * Paragraf tunggal yang sangat panjang dipecah rapi pada batas kata tanpa terpotong di bawah kartu.
      *
-     * @param  array<int, array{prefix: string, text: string, status: ?string}>  $entries
-     * @return array<int, array<int, array{prefix: string, text: string, status: ?string}>>
+     * @param  array<int, array{prefix: string, period: string, text: string, status: ?string, indent: bool}>  $entries
+     * @return array<int, array<int, array{prefix: string, period: string, text: string, status: ?string, indent: bool}>>
      */
-    private function paginateEntries(
+    private function paginateEntriesByHeight(
         array $entries,
-        int $firstPageMaxLines,
-        int $nextPageMaxLines,
-        int $charsPerLine
+        int $firstBoxHeightPx,
+        int $nextBoxHeightPx,
+        int $charsPerLine,
+        int $lineHeightPx,
+        int $paraGapPx,
+        int $boxPadPx
     ): array {
         if ($entries === []) {
             return [];
@@ -690,47 +890,79 @@ class UprPptxExportService
 
         $pages = [];
         $currentPage = [];
-        $usedLines = 0;
-        $maxLines = $firstPageMaxLines;
+        $usedPx = $boxPadPx;
+        $maxPx = $firstBoxHeightPx;
 
         foreach ($entries as $entry) {
             $prefix = $entry['prefix'];
+            $period = $entry['period'];
             $text = $entry['text'];
             $status = $entry['status'];
+            $indent = $entry['indent'];
+            $effChars = $indent ? max(65, $charsPerLine - 6) : $charsPerLine;
             $statusLen = $status ? mb_strlen(" ({$status})") : 0;
 
             while ($text !== '') {
-                $availableLines = $maxLines - $usedLines;
-                $neededLines = max(1, (int) ceil((mb_strlen($prefix) + mb_strlen($text) + $statusLen) / $charsPerLine));
+                $availPx = $maxPx - $usedPx;
+                $leadLen = mb_strlen($prefix) + mb_strlen($period);
+                $neededLines = max(1, (int) ceil(($leadLen + mb_strlen($text) + $statusLen) / $effChars));
+                $neededPx = ($neededLines * $lineHeightPx) + $paraGapPx;
 
-                if ($neededLines <= $availableLines) {
-                    $currentPage[] = ['prefix' => $prefix, 'text' => $text, 'status' => $status];
-                    $usedLines += $neededLines;
+                if ($neededPx <= $availPx) {
+                    $currentPage[] = [
+                        'prefix' => $prefix,
+                        'period' => $period,
+                        'text' => $text,
+                        'status' => $status,
+                        'indent' => $indent,
+                    ];
+                    $usedPx += $neededPx;
                     break;
                 }
 
-                if ($usedLines > 0 && $neededLines <= $nextPageMaxLines) {
+                // Pindahkan ke slide baru jika kartu saat ini sudah terisi dan entri muat utuh di slide penuh
+                $nextAvailPx = $nextBoxHeightPx - $boxPadPx;
+                if ($currentPage !== [] && $neededPx <= $nextAvailPx) {
                     $pages[] = $currentPage;
                     $currentPage = [];
-                    $usedLines = 0;
-                    $maxLines = $nextPageMaxLines;
+                    $usedPx = $boxPadPx;
+                    $maxPx = $nextBoxHeightPx;
 
                     continue;
                 }
 
-                $maxChars = max(60, ($availableLines * $charsPerLine) - mb_strlen($prefix) - 4);
-                $wrapped = wordwrap($text, $maxChars, "
-", true);
-                $parts = explode("
-", $wrapped, 2);
+                // Jika sisa ruang di kartu saat ini kurang dari 2 baris, buka slide baru sebelum memecah teks
+                $availLines = (int) floor(($availPx - $paraGapPx) / $lineHeightPx);
+                if ($availLines < 2 && $currentPage !== []) {
+                    $pages[] = $currentPage;
+                    $currentPage = [];
+                    $usedPx = $boxPadPx;
+                    $maxPx = $nextBoxHeightPx;
 
-                $currentPage[] = ['prefix' => $prefix, 'text' => trim($parts[0]), 'status' => null];
+                    continue;
+                }
+
+                $usableLines = max(1, $availLines);
+                $maxChars = max(55, ($usableLines * $effChars) - $leadLen - 6);
+                $wrapped = wordwrap($text, $maxChars, "\n", true);
+                $parts = explode("\n", $wrapped, 2);
+
+                $currentPage[] = [
+                    'prefix' => $prefix,
+                    'period' => $period,
+                    'text' => trim($parts[0]),
+                    'status' => null,
+                    'indent' => $indent,
+                ];
                 $pages[] = $currentPage;
                 $currentPage = [];
-                $usedLines = 0;
-                $maxLines = $nextPageMaxLines;
+                $usedPx = $boxPadPx;
+                $maxPx = $nextBoxHeightPx;
 
                 $prefix = '';
+                $period = '';
+                $indent = true;
+                $effChars = max(65, $charsPerLine - 6);
                 $text = isset($parts[1]) ? trim($parts[1]) : '';
             }
         }
@@ -743,10 +975,10 @@ class UprPptxExportService
     }
 
     /**
-     * Menulis daftar berhierarki (1., 2. untuk Rencana; 1.1., 1.2., 2.1. untuk Progres)
-     * beserta status validasi bukti dalam warna muted.
+     * Menulis daftar berhierarki (1., 2. untuk Rencana; 1.1., 1.2. untuk Progres)
+     * dengan tipografi regular bersih, indentasi sub-poin, dan jarak antar-paragraf.
      *
-     * @param  array<int, array{prefix: string, text: string, status: ?string}>  $entries
+     * @param  array<int, array{prefix: string, period: string, text: string, status: ?string, indent: bool}>  $entries
      */
     private function writeEntries(
         RichText $box,
@@ -756,59 +988,101 @@ class UprPptxExportService
     ): void {
         if ($entries === []) {
             $box->createTextRun($emptyText)->getFont()
-                ->setName('Calibri')->setItalic(true)->setSize($fontSize)->setColor(new Color('FF6B7280'));
+                ->setName('Calibri')->setItalic(true)->setSize($fontSize)->setColor(new Color('FF64748B'));
 
             return;
         }
 
         foreach ($entries as $idx => $entry) {
             $p = $idx === 0 ? $box->getActiveParagraph() : $box->createParagraph();
-            $p->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $p->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+                ->setMarginLeft($entry['indent'] ? 18 : 0);
+            $p->setSpacingAfter(4);
 
             if ($entry['prefix'] !== '') {
                 $p->createTextRun($entry['prefix'])->getFont()
                     ->setName('Calibri')->setBold(true)->setSize($fontSize)->setColor(new Color('FF005FAC'));
             }
 
+            if ($entry['period'] !== '') {
+                $p->createTextRun($entry['period'])->getFont()
+                    ->setName('Calibri')->setBold(true)->setSize($fontSize)->setColor(new Color('FF0F172A'));
+            }
+
             $p->createTextRun($entry['text'])->getFont()
-                ->setName('Calibri')->setBold(true)->setSize($fontSize)->setColor(new Color('FF111827'));
+                ->setName('Calibri')->setBold(false)->setSize($fontSize)->setColor(new Color('FF1E293B'));
 
             if (! empty($entry['status'])) {
                 $p->createTextRun(" ({$entry['status']})")->getFont()
-                    ->setName('Calibri')->setBold(false)->setItalic(true)->setSize(max(9, $fontSize - 1))->setColor(new Color('FF6B7280'));
+                    ->setName('Calibri')->setBold(false)->setItalic(true)->setSize(max(9, $fontSize - 1))->setColor(new Color('FF64748B'));
             }
         }
     }
 
     /**
-     * Mengonversi HTML hasil Quill (ol/ul/li/p) menjadi baris teks bersih untuk slide PowerPoint.
+     * Mengonversi HTML hasil Quill (ol/ul/li/p/br) menjadi baris poin bersih tanpa menggabungkan kata antar-tag,
+     * serta memecah daftar bernomor sebaris berpemisah titik koma/titik dua (;2., :13., dst.) menjadi sub-poin terpisah.
      *
      * @return array<int, string>
      */
     private function extractRichTextLines(string $html): array
     {
+        $normalized = str_replace("\u{00A0}", ' ', $html);
+
         $dom = new DOMDocument('1.0', 'UTF-8');
         $prev = libxml_use_internal_errors(true);
-        $dom->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'.$html.'</body></html>', LIBXML_NONET | LIBXML_HTML_NODEFDTD);
+        $dom->loadHTML(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'.$normalized.'</body></html>',
+            LIBXML_NONET | LIBXML_HTML_NODEFDTD
+        );
         libxml_clear_errors();
         libxml_use_internal_errors($prev);
 
-        $lines = [];
+        $rawLines = [];
         $listItems = $dom->getElementsByTagName('li');
         if ($listItems->length > 0) {
             foreach ($listItems as $li) {
-                $text = trim(preg_replace('/\s+/', ' ', $li->textContent) ?? '');
+                $text = $this->cleanTextSegment($li->textContent);
                 if ($text !== '') {
-                    $lines[] = $text;
+                    $rawLines[] = $text;
                 }
             }
-
-            return $lines;
+        } else {
+            $withBreaks = preg_replace('/<\s*br\s*\/?>/i', "\n", $normalized) ?? $normalized;
+            $withBreaks = preg_replace('/<\/\s*(p|div|li|h[1-6]|tr)\s*>/i', "\n", $withBreaks) ?? $withBreaks;
+            $plain = html_entity_decode(strip_tags($withBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            foreach (preg_split('/\R+/', $plain) ?: [] as $segment) {
+                $text = $this->cleanTextSegment($segment);
+                if ($text !== '') {
+                    $rawLines[] = $text;
+                }
+            }
         }
 
-        $plain = trim(preg_replace('/\s+/', ' ', strip_tags($html)) ?? '');
+        // Pecah poin bernomor sebaris (mis. ";2.Telah...", ":13.Telah...") maupun pemisah ";" antar kalimat panjang
+        $lines = [];
+        foreach ($rawLines as $line) {
+            $subParts = preg_split('/\s*[;:]\s*(?=\d+\.\s*\S)|\s*;\s*(?=Telah\b|Melaksanakan\b|Melakukan\b)/i', $line) ?: [$line];
+            foreach ($subParts as $part) {
+                $cleaned = $this->cleanTextSegment($part);
+                if ($cleaned === '') {
+                    continue;
+                }
+                // Tambahkan spasi setelah nomor jika menempel (mis. "1.Telah" -> "1. Telah")
+                $cleaned = preg_replace('/^(\d+\.)(?=\S)/', '$1 ', $cleaned) ?? $cleaned;
+                $lines[] = $cleaned;
+            }
+        }
 
-        return $plain !== '' ? [$plain] : [];
+        return $lines;
+    }
+
+    private function cleanTextSegment(string $text): string
+    {
+        $text = str_replace("\u{00A0}", ' ', $text);
+
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
     }
 
     private function createFilledBox(
