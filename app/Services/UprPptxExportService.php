@@ -647,8 +647,6 @@ class UprPptxExportService
         string $romawiRekomendasi,
         int $tahunRekomendasi
     ): void {
-        // Susun entri Rencana Mitigasi (1., 2., ...) & Progress Mitigasi (1.1., 1.2., ...)
-        // dengan pemisahan poin/sub-poin yang rapi dari HTML Quill maupun teks panjang di database.
         $rencanaEntries = [];
         $progresEntries = [];
         $nomorRencana = 0;
