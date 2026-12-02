@@ -166,8 +166,10 @@ class UprPptxExportTest extends TestCase
             $name = $zip->getNameIndex($i);
             if (is_string($name) && str_starts_with($name, 'ppt/slides/slide') && str_ends_with($name, '.xml')) {
                 $xml = $zip->getFromIndex($i);
-                if (is_string($xml)) {
-                    $text .= ' '.strip_tags($xml);
+                if (is_string($xml) && preg_match_all('/<a:t[^>]*>(.*?)<\/a:t>/s', $xml, $matches)) {
+                    foreach ($matches[1] as $run) {
+                        $text .= ' '.str_replace(['<![CDATA[', ']]>'], '', $run);
+                    }
                 }
             }
         }
