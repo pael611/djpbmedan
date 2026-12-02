@@ -90,7 +90,8 @@ class UprPptxExportService
         $bulanAktual = $bulan ?? ($triwulan ? min(12, $triwulan * 3) : now()->month);
         $tahunAktual = $tahun;
         $triwulanEfektif = $kuartalAktif;
-        $triwulanRekomendasi = min(4, $kuartalAktif + 1);
+        $triwulanRekomendasi = $kuartalAktif === 4 ? 1 : $kuartalAktif + 1;
+        $tahunRekomendasi = $kuartalAktif === 4 ? $tahun + 1 : $tahun;
 
         $namaBulanRapat = self::BULAN[$bulanRapat] ?? 'Oktober';
         $namaBulanAktual = self::BULAN[$bulanAktual] ?? 'September';
@@ -162,7 +163,7 @@ class UprPptxExportService
                             ->orderBy('id');
                     },
                     'rekomendasiRisiko' => fn (HasMany $q) => $q
-                        ->where('tahun', $tahun)
+                        ->where('tahun', $tahunRekomendasi)
                         ->where('triwulan', $triwulanRekomendasi)
                         ->orderByDesc('id'),
                 ])
@@ -181,8 +182,8 @@ class UprPptxExportService
                     $risiko,
                     $namaBulanAktual,
                     $tahunAktual,
-                    self::ROMAWI[$triwulanRekomendasi] ?? 'IV',
-                    $tahun
+                    self::ROMAWI[$triwulanRekomendasi] ?? 'I',
+                    $tahunRekomendasi
                 );
             }
         }

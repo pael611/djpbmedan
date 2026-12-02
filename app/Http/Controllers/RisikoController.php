@@ -140,10 +140,17 @@ class RisikoController extends Controller
             ? min(5, (int) $levelKemungkinanSebelumnya + 1)
             : null;
 
+        $triwulanBasisRekomendasi = $request->filled('triwulan') ? $triwulanEvaluasi : (int) $risiko->triwulan;
+        $tahunBasisRekomendasi = $request->filled('tahun') ? $tahunEvaluasi : (int) $risiko->tahun;
+        $triwulanRekomendasiBerikutnya = $triwulanBasisRekomendasi === 4 ? 1 : $triwulanBasisRekomendasi + 1;
+        $tahunRekomendasiBerikutnya = $triwulanBasisRekomendasi === 4 ? $tahunBasisRekomendasi + 1 : $tahunBasisRekomendasi;
+
         return view('risiko.show', compact(
             'risiko',
             'triwulanEvaluasi',
             'tahunEvaluasi',
+            'triwulanRekomendasiBerikutnya',
+            'tahunRekomendasiBerikutnya',
             'awalPeriode',
             'akhirPeriode',
             'rekomendasiSebelumnya',

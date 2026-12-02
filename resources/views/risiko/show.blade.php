@@ -511,11 +511,11 @@
         @if (auth()->user()->isPrivileged())
             <form method="POST" action="{{ route('rekomendasi.store', $risiko) }}" class="mt-4 grid gap-3 text-sm md:grid-cols-4">
                 @csrf
-                <input type="hidden" name="triwulan" value="{{ $triwulanEvaluasi }}">
-                <input type="hidden" name="tahun" value="{{ $tahunEvaluasi }}">
+                <input type="hidden" name="triwulan" value="{{ $triwulanRekomendasiBerikutnya }}">
+                <input type="hidden" name="tahun" value="{{ $tahunRekomendasiBerikutnya }}">
                 <div class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 md:col-span-2">
-                    <div class="text-xs text-slate-500">Periode Evaluasi</div>
-                    <div class="font-medium text-slate-900">Triwulan {{ ['I', 'II', 'III', 'IV'][$triwulanEvaluasi - 1] }} / {{ $tahunEvaluasi }}</div>
+                    <div class="text-xs text-slate-500">Periode Rekomendasi Berikutnya</div>
+                    <div class="font-medium text-slate-900">Triwulan {{ ['I', 'II', 'III', 'IV'][$triwulanRekomendasiBerikutnya - 1] }} / {{ $tahunRekomendasiBerikutnya }}</div>
                 </div>
                 <label class="block">Level kemungkinan (opsional)
                     <select name="rekomendasi_level_kemungkinan" class="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5">

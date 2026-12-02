@@ -157,6 +157,79 @@ class UprPptxExportTest extends TestCase
         $this->assertStringNotContainsString('Sasaran Triwulan Empat Unik', $q3Text);
     }
 
+    public function test_recommendation_quarter_rolls_over_from_q4_to_q1_next_year_in_detail_and_pptx(): void
+    {
+        $this->travelTo('2026-12-02 10:00:00');
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Rollover',
+            'username' => 'admin-rollover',
+            'email' => 'admin-rollover@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        // Risiko TW 4 / 2026 -> otomatis meminta & mengekspor rekomendasi TW 1 / 2027
+        $risikoQ4 = Risiko::factory()->create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran dan belanja yang berkualitas',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[1],
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'triwulan' => 4,
+            'tahun' => 2026,
+        ]);
+        $risikoQ4->rekomendasiRisiko()->create([
+            'triwulan' => 1,
+            'tahun' => 2027,
+            'deskripsi_rekomendasi' => 'Rekomendasi lintas tahun Triwulan I 2027.',
+            'rekomendasi_level_kemungkinan' => 2,
+            'rekomendasi_level_dampak' => 4,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('risiko.show', $risikoQ4))
+            ->assertOk()
+            ->assertSee('Triwulan I / 2027')
+            ->assertSee('name="triwulan" value="1"', false)
+            ->assertSee('name="tahun" value="2027"', false);
+
+        $pptxQ4 = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2026,
+            'triwulan' => 4,
+        ]))->assertOk();
+
+        $textQ4 = $this->extractPptxText($pptxQ4->getFile()->getPathname());
+        $this->assertStringContainsString('REKOMENDASI BESARAN RISIKO TRIWULAN I 2027', $textQ4);
+        $this->assertStringContainsString('Rekomendasi lintas tahun Triwulan I 2027.', $textQ4);
+
+        // Risiko TW 1 / 2027 -> otomatis meminta & mengekspor rekomendasi TW 2 / 2027
+        $risikoQ1 = Risiko::factory()->create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran dan belanja yang berkualitas',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[1],
+            'level_kemungkinan' => 2,
+            'level_dampak' => 4,
+            'triwulan' => 1,
+            'tahun' => 2027,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('risiko.show', $risikoQ1))
+            ->assertOk()
+            ->assertSee('Triwulan II / 2027')
+            ->assertSee('name="triwulan" value="2"', false)
+            ->assertSee('name="tahun" value="2027"', false);
+
+        $pptxQ1 = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2027,
+            'triwulan' => 1,
+        ]))->assertOk();
+
+        $textQ1 = $this->extractPptxText($pptxQ1->getFile()->getPathname());
+        $this->assertStringContainsString('REKOMENDASI BESARAN RISIKO TRIWULAN II 2027', $textQ1);
+    }
+
     private function extractPptxText(string $path): string
     {
         $zip = new \ZipArchive();
