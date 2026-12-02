@@ -30,7 +30,8 @@ class Risiko extends Model
         9 => 'Rumah dinas masih dikuasai oleh pihak lain yang tidak berhak',
         10 => 'Kebocoran data dan informasi bersifat konfidensial/rahasia',
     ];
-/** Pasangan baku Sasaran Organisasi untuk masing-masing 10 Kejadian Risiko. */
+
+    /** Pasangan baku Sasaran Organisasi untuk masing-masing 10 Kejadian Risiko. */
     public const SASARAN_PER_KEJADIAN = [
         self::DAFTAR_KEJADIAN_RISIKO[1] => 'Penganggaran dan belanja yang berkualitas',
         self::DAFTAR_KEJADIAN_RISIKO[2] => 'Dukungan manajemen yang efektif',
@@ -44,6 +45,20 @@ class Risiko extends Model
         self::DAFTAR_KEJADIAN_RISIKO[10] => 'Pengelolaan keuangan yang akuntabel, BMN yang produktif serta teknologi dan informasi yang andal',
     ];
 
+    /** Pasangan baku kode Bidang untuk masing-masing 10 Kejadian Risiko. */
+    public const BIDANG_PER_KEJADIAN = [
+        self::DAFTAR_KEJADIAN_RISIKO[1] => 'PPA_I',
+        self::DAFTAR_KEJADIAN_RISIKO[2] => 'PPA_I',
+        self::DAFTAR_KEJADIAN_RISIKO[3] => 'PAPK',
+        self::DAFTAR_KEJADIAN_RISIKO[4] => 'PPA_II',
+        self::DAFTAR_KEJADIAN_RISIKO[5] => 'SKKI',
+        self::DAFTAR_KEJADIAN_RISIKO[6] => 'SKKI',
+        self::DAFTAR_KEJADIAN_RISIKO[7] => 'SKKI',
+        self::DAFTAR_KEJADIAN_RISIKO[8] => 'SKKI',
+        self::DAFTAR_KEJADIAN_RISIKO[9] => 'UMUM',
+        self::DAFTAR_KEJADIAN_RISIKO[10] => 'SKKI',
+    ];
+
     public static function sasaranUntuk(?string $kejadianRisiko): ?string
     {
         if ($kejadianRisiko === null || $kejadianRisiko === '') {
@@ -52,6 +67,16 @@ class Risiko extends Model
 
         return self::SASARAN_PER_KEJADIAN[$kejadianRisiko] ?? null;
     }
+
+    public static function bidangKodeUntuk(?string $kejadianRisiko): ?string
+    {
+        if ($kejadianRisiko === null || $kejadianRisiko === '') {
+            return null;
+        }
+
+        return self::BIDANG_PER_KEJADIAN[$kejadianRisiko] ?? null;
+    }
+
     public const KATEGORI_RISIKO = [
         'Kebijakan' => 1,
         'Reputasi' => 2,

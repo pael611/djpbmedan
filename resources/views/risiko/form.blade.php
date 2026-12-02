@@ -5,6 +5,7 @@
         $selectedKejadian = old('kejadian_risiko', $risiko->kejadian_risiko);
         $daftarKejadian = \App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO;
         $sasaranTerpilih = \App\Models\Risiko::sasaranUntuk($selectedKejadian) ?? old('sasaran', $risiko->sasaran);
+        $kodeBidangPengguna = auth()->user()->bidang?->kode ?? '';
         $tahunForm = old('tahun', $risiko->tahun ?? now()->year);
 
         $labelKemungkinan = [
@@ -55,7 +56,7 @@
                         <label for="bidang_id" class="mb-1 block text-sm font-medium text-slate-700">Bidang</label>
                         <select id="bidang_id" name="bidang_id" class="{{ $inputClass }}" required>
                             @foreach ($bidangList as $b)
-                                <option value="{{ $b->id }}" @selected(old('bidang_id', $risiko->bidang_id) == $b->id)>{{ $b->nama }}
+                                <option value="{{ $b->id }}" data-kode="{{ $b->kode }}" @selected(old('bidang_id', $risiko->bidang_id) == $b->id)>{{ $b->nama }}
                                 </option>
                             @endforeach
                         </select>
@@ -65,10 +66,12 @@
                 <div>
                     <label for="kejadian_risiko" class="mb-1 block text-sm font-medium text-slate-700">Kejadian
                         Risiko</label>
-                    <select id="kejadian_risiko" name="kejadian_risiko" required class="{{ $inputClass }}">
+                    <select id="kejadian_risiko" name="kejadian_risiko" required
+                        data-user-bidang="{{ $kodeBidangPengguna }}" class="{{ $inputClass }}">
                         <option value="">-- Pilih Kejadian Risiko --</option>
                         @foreach ($daftarKejadian as $nomor => $namaKejadian)
                             <option value="{{ $namaKejadian }}"
+                                data-bidang="{{ \App\Models\Risiko::bidangKodeUntuk($namaKejadian) }}"
                                 data-sasaran="{{ \App\Models\Risiko::sasaranUntuk($namaKejadian) }}"
                                 @selected($selectedKejadian === $namaKejadian)>
                                 {{ $nomor }}. {{ $namaKejadian }}
@@ -86,7 +89,7 @@
                     <textarea id="sasaran" name="sasaran" rows="2" required readonly
                         placeholder="Otomatis terisi sesuai Kejadian Risiko yang dipilih…"
                         class="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-[#005FAC] focus:outline-none">{{ $sasaranTerpilih }}</textarea>
-                    <p class="mt-1 text-xs text-slate-500">Sasaran organisasi terisi otomatis mengikuti pasangan baku Kejadian Risiko yang dipilih.</p>
+                    <p class="mt-1 text-xs text-slate-500">Hanya menampilkan kejadian risiko milik bidang terpilih; sasaran organisasi terisi otomatis.</p>
                 </div>
 
                 <div>
@@ -251,6 +254,7 @@
             });
         }
 
+        const bidangEl = document.getElementById('bidang_id');
         const kejadianEl = document.getElementById('kejadian_risiko');
         const sasaranEl = document.getElementById('sasaran');
 
@@ -258,16 +262,48 @@
             if (!kejadianEl || !sasaranEl) return;
             const selectedOption = kejadianEl.options[kejadianEl.selectedIndex];
             const mapped = selectedOption ? (selectedOption.dataset.sasaran || '') : '';
-            if (mapped) {
-                sasaranEl.value = mapped;
-            } else if (!kejadianEl.value) {
-                sasaranEl.value = '';
-            }
+            sasaranEl.value = mapped || '';
         }
 
+        function filterKejadianByBidang() {
+            if (!kejadianEl) return;
+
+            const activeBidangKode = bidangEl
+                ? (bidangEl.options[bidangEl.selectedIndex]?.dataset.kode || '')
+                : (kejadianEl.dataset.userBidang || '');
+
+            const itemOptions = Array.from(kejadianEl.options).filter(opt => opt.dataset.bidang);
+            const hasMatchingBidang = activeBidangKode !== '' && itemOptions.some(opt => opt.dataset.bidang === activeBidangKode);
+
+            let visibleOptions = [];
+            itemOptions.forEach(opt => {
+                const visible = !hasMatchingBidang || opt.dataset.bidang === activeBidangKode;
+                opt.hidden = !visible;
+                opt.disabled = !visible;
+                if (visible) {
+                    visibleOptions.push(opt);
+                }
+            });
+
+            const currentOption = kejadianEl.options[kejadianEl.selectedIndex];
+            if (currentOption && currentOption.dataset.bidang && currentOption.disabled) {
+                kejadianEl.value = '';
+            }
+
+            // Jika bidang hanya memiliki 1 kejadian risiko baku (UMUM, PPA_II, PAPK), pilih otomatis
+            if (kejadianEl.value === '' && visibleOptions.length === 1) {
+                kejadianEl.value = visibleOptions[0].value;
+            }
+
+            syncSasaran();
+        }
+
+        if (bidangEl) {
+            bidangEl.addEventListener('change', filterKejadianByBidang);
+        }
         if (kejadianEl) {
             kejadianEl.addEventListener('change', syncSasaran);
-            syncSasaran();
+            filterKejadianByBidang();
         }
     </script>
 @endsection

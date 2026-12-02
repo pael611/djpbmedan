@@ -198,7 +198,7 @@ class MasterDashboardAndManualIruTest extends TestCase
 
     public function test_risiko_store_and_update_automatically_assign_paired_sasaran(): void
     {
-        $bidang = Bidang::create(['kode' => 'PPA1', 'nama' => 'PPA I']);
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'PPA I']);
         $admin = User::create([
             'name' => 'Admin Pairing',
             'username' => 'admin-pairing',
@@ -245,7 +245,7 @@ class MasterDashboardAndManualIruTest extends TestCase
         );
     }
 
-    public function test_risiko_form_embeds_paired_sasaran_for_all_ten_risk_events(): void
+    public function test_risiko_form_embeds_paired_bidang_and_sasaran_for_all_ten_risk_events(): void
     {
         $bidang = Bidang::create(['kode' => 'UMUM', 'nama' => 'Umum']);
         $admin = User::create([
@@ -259,8 +259,9 @@ class MasterDashboardAndManualIruTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('risiko.create'))->assertOk();
 
-        foreach (Risiko::SASARAN_PER_KEJADIAN as $sasaran) {
-            $response->assertSee('data-sasaran="'.$sasaran.'"', false);
+        foreach (Risiko::DAFTAR_KEJADIAN_RISIKO as $kejadian) {
+            $response->assertSee('data-bidang="'.Risiko::bidangKodeUntuk($kejadian).'"', false);
+            $response->assertSee('data-sasaran="'.Risiko::sasaranUntuk($kejadian).'"', false);
         }
     }
 }
