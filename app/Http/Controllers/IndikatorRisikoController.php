@@ -14,7 +14,7 @@ class IndikatorRisikoController extends Controller
 {
     public function store(Request $request, Risiko $risiko): RedirectResponse
     {
-        abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
+        abort_unless($request->user()->isAdministrator(), 403);
 
         $risiko->indikatorIru()->create($this->validatedData($request, $risiko));
 
@@ -23,30 +23,18 @@ class IndikatorRisikoController extends Controller
 
     public function update(Request $request, IndikatorRisiko $indikatorRisiko): RedirectResponse
     {
+        abort_unless($request->user()->isAdministrator(), 403);
         $risiko = $indikatorRisiko->risiko;
-        abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
         $data = $this->validatedData($request, $risiko, $indikatorRisiko);
 
-        if ($request->user()->isPrivileged()) {
-            $indikatorRisiko->update($data);
+        $indikatorRisiko->update($data);
 
-            return back()->with('success', 'Indikator IRU diperbarui.');
-        }
-
-        $this->requestChange($request, $indikatorRisiko, 'indikator', 'update', $data);
-
-        return back()->with('success', 'Perubahan indikator IRU diajukan untuk persetujuan Admin atau SKKI.');
+        return back()->with('success', 'Indikator IRU diperbarui.');
     }
 
     public function destroy(Request $request, IndikatorRisiko $indikatorRisiko): RedirectResponse
     {
-        abort_unless($indikatorRisiko->risiko->bolehDiaksesOleh($request->user()), 403);
-
-        if (! $request->user()->isPrivileged()) {
-            $this->requestChange($request, $indikatorRisiko, 'indikator', 'delete');
-
-            return back()->with('success', 'Penghapusan indikator IRU diajukan untuk persetujuan Admin atau SKKI.');
-        }
+        abort_unless($request->user()->isAdministrator(), 403);
 
         $indikatorRisiko->delete();
 

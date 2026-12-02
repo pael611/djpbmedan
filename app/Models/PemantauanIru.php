@@ -23,6 +23,7 @@ class PemantauanIru extends Model
         'jenis_pegawai_perbaikan',
         'jumlah_pegawai_perbaikan',
         'catatan_evaluasi',
+        'bukti_path',
     ];
 
     protected function casts(): array

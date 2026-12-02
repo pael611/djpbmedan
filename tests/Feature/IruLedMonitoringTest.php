@@ -16,12 +16,12 @@ class IruLedMonitoringTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_create_indicator_with_ordered_minimize_thresholds(): void
+    public function test_admin_can_create_indicator_with_ordered_minimize_thresholds(): void
     {
         $risiko = Risiko::factory()->create();
-        $user = $this->userFor($risiko->bidang);
+        $admin = $this->adminUser();
 
-        $this->actingAs($user)
+        $this->actingAs($admin)
             ->post(route('indikator-iru.store', $risiko), $this->minimizeIndicatorData())
             ->assertRedirect();
 
@@ -39,7 +39,7 @@ class IruLedMonitoringTest extends TestCase
     public function test_indicator_rejects_thresholds_in_wrong_order(array $changes): void
     {
         $risiko = Risiko::factory()->create();
-        $user = $this->userFor($risiko->bidang);
+        $user = $this->adminUser();
         $data = array_replace($this->minimizeIndicatorData(), $changes);
 
         $this->actingAs($user)
@@ -77,7 +77,7 @@ class IruLedMonitoringTest extends TestCase
     public function test_indicator_rejects_thresholds_with_more_than_four_decimal_places(): void
     {
         $risiko = Risiko::factory()->create();
-        $user = $this->userFor($risiko->bidang);
+        $user = $this->adminUser();
         $data = $this->minimizeIndicatorData();
         $data['batas_aman'] = '10.12345';
 
@@ -89,21 +89,87 @@ class IruLedMonitoringTest extends TestCase
         $this->assertDatabaseCount('indikator_risiko', 0);
     }
 
-    public function test_user_cannot_create_indicator_for_another_field(): void
+    public function test_non_admin_users_cannot_manage_iru_indicators(): void
     {
         $risiko = Risiko::factory()->create();
-        $user = $this->userFor(Bidang::factory()->create());
+        $fieldUser = $this->userFor($risiko->bidang);
+        $skki = User::create([
+            'name' => 'SKKI',
+            'username' => 'skki-no-iru',
+            'email' => 'skki-no-iru@example.test',
+            'password' => 'password',
+            'role' => 'SKKI',
+        ]);
+        $existing = $risiko->indikatorIru()->create($this->minimizeIndicatorData());
 
-        $this->actingAs($user)
-            ->post(route('indikator-iru.store', $risiko), $this->minimizeIndicatorData())
-            ->assertForbidden();
+        foreach ([$fieldUser, $skki] as $actor) {
+            $this->actingAs($actor)
+                ->get(route('risiko.show', $risiko))
+                ->assertOk()
+                ->assertDontSee('+ Tambah Indikator IRU');
 
-        $this->assertDatabaseCount('indikator_risiko', 0);
+            $this->actingAs($actor)
+                ->post(route('indikator-iru.store', $risiko), array_replace($this->minimizeIndicatorData(), [
+                    'nama_indikator' => 'Indikator baru '.$actor->role,
+                ]))
+                ->assertForbidden();
+
+            $this->actingAs($actor)
+                ->put(route('indikator-iru.update', $existing), $this->minimizeIndicatorData())
+                ->assertForbidden();
+
+            $this->actingAs($actor)
+                ->delete(route('indikator-iru.destroy', $existing))
+                ->assertForbidden();
+        }
+
+        $this->assertDatabaseCount('indikator_risiko', 1);
+    }
+
+    public function test_non_admin_must_attach_evidence_when_recording_actual_iru_value(): void
+    {
+        $this->travelTo('2026-06-15 12:00:00');
+        Storage::fake('local');
+        $risiko = Risiko::factory()->create();
+        $fieldUser = $this->userFor($risiko->bidang);
+        $otherFieldUser = $this->userFor(Bidang::factory()->create());
+        $indikator = $risiko->indikatorIru()->create($this->minimizeIndicatorData());
+
+        // Tanpa upload bukti -> ditolak
+        $this->actingAs($fieldUser)
+            ->from(route('risiko.show', $risiko))
+            ->post(route('pemantauan-iru.store', $indikator), [
+                'triwulan' => 2,
+                'tahun' => 2026,
+                'tanggal_pengukuran' => '2026-05-01',
+                'nilai_aktual' => 8,
+            ])
+            ->assertSessionHasErrors('bukti_iru');
+        $this->assertDatabaseCount('pemantauan_iru', 0);
+
+        // Dengan upload bukti -> berhasil & bukti privat hanya bisa diunduh bidang sendiri / privileged
+        $this->actingAs($fieldUser)
+            ->post(route('pemantauan-iru.store', $indikator), [
+                'triwulan' => 2,
+                'tahun' => 2026,
+                'tanggal_pengukuran' => '2026-05-01',
+                'nilai_aktual' => 8,
+                'bukti_iru' => UploadedFile::fake()->create('bukti-iru.pdf', 20, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $measurement = $indikator->pemantauanIru()->firstOrFail();
+        $this->assertNotNull($measurement->bukti_path);
+        Storage::disk('local')->assertExists($measurement->bukti_path);
+
+        $this->actingAs($fieldUser)->get(route('pemantauan-iru.evidence', $measurement))->assertOk();
+        $this->actingAs($otherFieldUser)->get(route('pemantauan-iru.evidence', $measurement))->assertForbidden();
     }
 
     public function test_waspada_iru_suggests_reviewing_likelihood_without_changing_risk(): void
     {
         $this->travelTo('2026-06-15 12:00:00');
+        Storage::fake('local');
         $risiko = Risiko::factory()->create(['level_kemungkinan' => 2]);
         $user = $this->userFor($risiko->bidang);
         $indikator = $risiko->indikatorIru()->create($this->minimizeIndicatorData());
@@ -117,6 +183,7 @@ class IruLedMonitoringTest extends TestCase
                 'jenis_pegawai_perbaikan' => 'Analis pelayanan',
                 'jumlah_pegawai_perbaikan' => 3,
                 'catatan_evaluasi' => 'Waktu layanan membaik.',
+                'bukti_iru' => UploadedFile::fake()->create('bukti-waspada.pdf', 20, 'application/pdf'),
             ])
             ->assertRedirect();
 
@@ -441,6 +508,7 @@ class IruLedMonitoringTest extends TestCase
 
     public function test_field_user_change_to_actual_iru_value_requires_supervisor_approval(): void
     {
+        Storage::fake('local');
         $risiko = Risiko::factory()->create();
         $user = $this->userFor($risiko->bidang);
         $indikator = $risiko->indikatorIru()->create($this->minimizeIndicatorData());
@@ -460,6 +528,7 @@ class IruLedMonitoringTest extends TestCase
                 'jenis_pegawai_perbaikan' => 'Analis layanan',
                 'jumlah_pegawai_perbaikan' => 3,
                 'catatan_evaluasi' => 'Waktu penyelesaian membaik.',
+                'bukti_iru' => UploadedFile::fake()->create('koreksi-iru.pdf', 20, 'application/pdf'),
             ])
             ->assertRedirect()
             ->assertSessionHas('success', 'Perubahan nilai aktual IRU diajukan untuk persetujuan Admin atau SKKI.');
@@ -848,11 +917,13 @@ class IruLedMonitoringTest extends TestCase
             'diverifikasi_oleh' => $supervisor->id,
         ]);
 
+        Storage::fake('local');
         $this->put(route('pemantauan-iru.update', $measurement), [
             'triwulan' => 2,
             'tahun' => 2026,
             'tanggal_pengukuran' => '2026-05-01',
             'nilai_aktual' => 9,
+            'bukti_iru' => UploadedFile::fake()->create('skki-iru.pdf', 20, 'application/pdf'),
         ])->assertRedirect();
 
         $this->assertSame('9.0000', $measurement->fresh()->nilai_aktual);
@@ -895,6 +966,17 @@ class IruLedMonitoringTest extends TestCase
         $this->actingAs($admin)
             ->get(route('kejadian-led.evidence', $event))
             ->assertOk();
+    }
+
+    private function adminUser(): User
+    {
+        return User::create([
+            'name' => 'Admin IRU',
+            'username' => fake()->unique()->userName(),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
     }
 
     private function userFor(Bidang $bidang): User

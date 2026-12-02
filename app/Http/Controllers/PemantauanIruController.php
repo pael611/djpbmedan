@@ -7,6 +7,7 @@ use App\Models\PemantauanIru;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator as ValidatorInstance;
@@ -18,9 +19,15 @@ class PemantauanIruController extends Controller
         $risiko = $indikatorRisiko->risiko;
         abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
 
-        $data = $this->validatedData($request, $indikatorRisiko);
+        $requireEvidence = ! $request->user()->isAdministrator();
+        $data = $this->validatedData($request, $indikatorRisiko, null, $requireEvidence);
         $data['user_id'] = $request->user()->id;
-        unset($data['triwulan'], $data['tahun']);
+
+        if ($request->hasFile('bukti_iru')) {
+            $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
+        }
+
+        unset($data['triwulan'], $data['tahun'], $data['bukti_iru']);
         $indikatorRisiko->pemantauanIru()->create($data);
 
         return back()->with('success', 'Nilai aktual IRU berhasil dicatat.');
@@ -30,11 +37,23 @@ class PemantauanIruController extends Controller
     {
         $indikatorRisiko = $pemantauanIru->indikatorRisiko;
         abort_unless($indikatorRisiko->risiko->bolehDiaksesOleh($request->user()), 403);
-        $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru);
+
+        $requireEvidence = ! $request->user()->isAdministrator();
+        $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru, $requireEvidence);
         unset($data['triwulan'], $data['tahun']);
 
+        if ($request->hasFile('bukti_iru')) {
+            $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
+        }
+        unset($data['bukti_iru']);
+
         if ($request->user()->isPrivileged()) {
+            $buktiPathLama = $pemantauanIru->bukti_path;
             $pemantauanIru->update($data);
+
+            if (isset($data['bukti_path']) && $buktiPathLama && $buktiPathLama !== $data['bukti_path']) {
+                Storage::disk('local')->delete($buktiPathLama);
+            }
 
             return back()->with('success', 'Nilai aktual IRU diperbarui.');
         }
@@ -57,9 +76,25 @@ class PemantauanIruController extends Controller
             return back()->with('success', 'Penghapusan nilai aktual diajukan untuk persetujuan Admin atau SKKI.');
         }
 
+        $buktiPath = $pemantauanIru->bukti_path;
         $pemantauanIru->delete();
 
+        if ($buktiPath) {
+            Storage::disk('local')->delete($buktiPath);
+        }
+
         return back()->with('success', 'Nilai aktual IRU dihapus.');
+    }
+
+    public function evidence(Request $request, PemantauanIru $pemantauanIru)
+    {
+        abort_unless(
+            $pemantauanIru->indikatorRisiko->risiko->bolehDiaksesOleh($request->user()),
+            403
+        );
+        abort_unless($pemantauanIru->bukti_path, 404);
+
+        return Storage::disk('local')->download($pemantauanIru->bukti_path);
     }
 
     /**
@@ -68,7 +103,8 @@ class PemantauanIruController extends Controller
     private function validatedData(
         Request $request,
         IndikatorRisiko $indikatorRisiko,
-        ?PemantauanIru $pemantauanIru = null
+        ?PemantauanIru $pemantauanIru = null,
+        bool $requireEvidence = false
     ): array {
         $uniqueDate = Rule::unique('pemantauan_iru')
             ->where(fn ($query) => $query->where('indikator_risiko_id', $indikatorRisiko->id));
@@ -95,6 +131,13 @@ class PemantauanIruController extends Controller
             'jenis_pegawai_perbaikan' => ['nullable', 'string', 'max:150'],
             'jumlah_pegawai_perbaikan' => ['nullable', 'integer', 'between:1,65535'],
             'catatan_evaluasi' => ['nullable', 'string'],
+            'bukti_iru' => [
+                Rule::requiredIf($requireEvidence),
+                'nullable',
+                'file',
+                'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
+                'max:10240',
+            ],
         ]);
 
         $validator->after(function (ValidatorInstance $validator) use ($request): void {

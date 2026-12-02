@@ -147,6 +147,7 @@
             @endif
         </div>
 
+        @if (auth()->user()->isAdministrator())
         <details class="mt-4">
             <summary class="cursor-pointer text-sm font-medium text-sky-800">+ Tambah Indikator IRU</summary>
             <form method="POST" action="{{ route('indikator-iru.store', $risiko) }}" data-iru-form
@@ -215,6 +216,11 @@
                 </div>
             </form>
         </details>
+        @else
+            <p class="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
+                Penambahan dan perubahan indikator IRU hanya dapat dilakukan oleh Admin. Anda dapat mengisi nilai aktual disertai lampiran bukti pendukung.
+            </p>
+        @endif
 
         <div class="mt-4 space-y-4">
             @forelse ($risiko->indikatorIru as $indikator)
@@ -242,11 +248,13 @@
                         <div class="flex flex-wrap items-center gap-3 text-xs">
                             <a href="{{ route('indikator-iru.manual-pdf', ['indikatorRisiko' => $indikator, 'tahun' => $tahunEvaluasi]) }}"
                                class="font-medium text-blue-700 hover:underline">Cetak PDF</a>
-                            <form method="POST" action="{{ route('indikator-iru.destroy', $indikator) }}"
-                                  onsubmit="return confirm('Hapus indikator IRU ini?')">
-                                @csrf @method('DELETE')
-                                <button class="font-medium text-red-700 hover:underline">{{ auth()->user()->isPrivileged() ? 'Hapus' : 'Ajukan Hapus' }}</button>
-                            </form>
+                            @if (auth()->user()->isAdministrator())
+                                <form method="POST" action="{{ route('indikator-iru.destroy', $indikator) }}"
+                                      onsubmit="return confirm('Hapus indikator IRU ini?')">
+                                    @csrf @method('DELETE')
+                                    <button class="font-medium text-red-700 hover:underline">Hapus</button>
+                                </form>
+                            @endif
                         </div>
                     </div>
 
@@ -260,9 +268,10 @@
                         · PJ: {{ $indikator->penanggung_jawab ?: '—' }}
                     </p>
 
+                    @if (auth()->user()->isAdministrator())
                     <div class="mt-3 flex flex-wrap gap-4 border-t border-slate-100 pt-3">
                         <details class="w-full">
-                            <summary class="cursor-pointer text-xs font-medium text-sky-800">{{ auth()->user()->isPrivileged() ? 'Ubah indikator' : 'Ajukan perubahan indikator' }}</summary>
+                            <summary class="cursor-pointer text-xs font-medium text-sky-800">Ubah indikator</summary>
                             <form method="POST" action="{{ route('indikator-iru.update', $indikator) }}" data-iru-form
                                   class="mt-2 grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm md:grid-cols-3">
                                 @csrf @method('PUT')
@@ -306,6 +315,7 @@
                             </form>
                         </details>
                     </div>
+                    @endif
 
                     @if ($indikator->pemantauanIru->isNotEmpty())
                         <div class="mt-3 space-y-2 border-t border-slate-100 pt-3">
@@ -317,11 +327,16 @@
                                         <span class="font-medium text-slate-900">
                                             {{ $pengukuran->tanggal_pengukuran->format('d/m/Y') }} — {{ $pengukuran->nilai_aktual }} ({{ $statusPengukuran }})
                                         </span>
-                                        <form method="POST" action="{{ route('pemantauan-iru.destroy', $pengukuran) }}"
-                                              onsubmit="return confirm('Hapus nilai aktual ini?')">
-                                            @csrf @method('DELETE')
-                                            <button class="text-red-700 hover:underline">{{ auth()->user()->isPrivileged() ? 'Hapus' : 'Ajukan Hapus' }}</button>
-                                        </form>
+                                        <div class="flex items-center gap-3">
+                                            @if ($pengukuran->bukti_path)
+                                                <a class="font-medium text-blue-700 hover:underline" href="{{ route('pemantauan-iru.evidence', $pengukuran) }}">Lihat Bukti</a>
+                                            @endif
+                                            <form method="POST" action="{{ route('pemantauan-iru.destroy', $pengukuran) }}"
+                                                  onsubmit="return confirm('Hapus nilai aktual ini?')">
+                                                @csrf @method('DELETE')
+                                                <button class="text-red-700 hover:underline">{{ auth()->user()->isPrivileged() ? 'Hapus' : 'Ajukan Hapus' }}</button>
+                                            </form>
+                                        </div>
                                     </div>
                                     @if ($pengukuran->jenis_pegawai_perbaikan || $pengukuran->jumlah_pegawai_perbaikan)
                                         <p class="mt-1 text-slate-600">Perbaikan: {{ $pengukuran->jenis_pegawai_perbaikan ?: '—' }} ({{ $pengukuran->jumlah_pegawai_perbaikan ?? '—' }} pegawai)</p>
@@ -331,7 +346,7 @@
                                     @endif
                                     <details class="mt-2">
                                         <summary class="cursor-pointer font-medium text-sky-800">{{ auth()->user()->isPrivileged() ? 'Ubah nilai' : 'Ajukan perubahan nilai' }}</summary>
-                                        <form method="POST" action="{{ route('pemantauan-iru.update', $pengukuran) }}" class="mt-2 grid gap-2 md:grid-cols-4">
+                                        <form method="POST" action="{{ route('pemantauan-iru.update', $pengukuran) }}" enctype="multipart/form-data" class="mt-2 grid gap-2 md:grid-cols-4">
                                             @csrf @method('PUT')
                                             <input type="hidden" name="triwulan" value="{{ $pengukuran->tanggal_pengukuran->quarter }}">
                                             <input type="hidden" name="tahun" value="{{ $pengukuran->tanggal_pengukuran->year }}">
@@ -341,6 +356,7 @@
                                             <label class="block">Jumlah pegawai<input type="number" name="jumlah_pegawai_perbaikan" min="1" max="65535" value="{{ $pengukuran->jumlah_pegawai_perbaikan }}" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
                                             <label class="block md:col-span-2">Catatan<textarea name="catatan" rows="1" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan }}</textarea></label>
                                             <label class="block md:col-span-2">Evaluasi perbaikan<textarea name="catatan_evaluasi" rows="1" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan_evaluasi }}</textarea></label>
+                                            <label class="block md:col-span-4">Bukti pendukung {{ auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)' }}<input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" @required(! auth()->user()->isAdministrator()) class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
                                             <div class="md:col-span-4"><button class="rounded bg-slate-900 px-3 py-1 text-white">Simpan</button></div>
                                         </form>
                                     </details>
@@ -351,7 +367,7 @@
 
                     <details class="mt-3">
                         <summary class="cursor-pointer text-xs font-medium text-sky-800">+ Catat Nilai Aktual</summary>
-                        <form method="POST" action="{{ route('pemantauan-iru.store', $indikator) }}" class="mt-2 grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm md:grid-cols-4">
+                        <form method="POST" action="{{ route('pemantauan-iru.store', $indikator) }}" enctype="multipart/form-data" class="mt-2 grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm md:grid-cols-4">
                             @csrf
                             <input type="hidden" name="triwulan" value="{{ $triwulanEvaluasi }}">
                             <input type="hidden" name="tahun" value="{{ $tahunEvaluasi }}">
@@ -361,6 +377,7 @@
                             <label class="block">Jumlah pegawai<input type="number" name="jumlah_pegawai_perbaikan" min="1" max="65535" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"></label>
                             <label class="block md:col-span-2">Catatan<textarea name="catatan" rows="2" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"></textarea></label>
                             <label class="block md:col-span-2">Evaluasi setelah perbaikan<textarea name="catatan_evaluasi" rows="2" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"></textarea></label>
+                            <label class="block md:col-span-4">Bukti pendukung {{ auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)' }}<input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" @required(! auth()->user()->isAdministrator()) class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"></label>
                             <div class="md:col-span-4"><button class="rounded-md bg-slate-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-slate-700">Simpan Nilai</button></div>
                         </form>
                     </details>

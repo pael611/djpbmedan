@@ -81,6 +81,8 @@ Route::middleware('auth')->group(function () {
         ->name('pemantauan-iru.update');
     Route::delete('/pemantauan-iru/{pemantauanIru}', [PemantauanIruController::class, 'destroy'])
         ->name('pemantauan-iru.destroy');
+    Route::get('/pemantauan-iru/{pemantauanIru}/bukti', [PemantauanIruController::class, 'evidence'])
+        ->name('pemantauan-iru.evidence');
     Route::post('/risiko/{risiko}/led', [KejadianLedController::class, 'store'])
         ->name('kejadian-led.store');
     Route::put('/kejadian-led/{kejadianLed}', [KejadianLedController::class, 'update'])

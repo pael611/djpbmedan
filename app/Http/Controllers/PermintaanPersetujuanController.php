@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\KejadianLed;
+use App\Models\PemantauanIru;
 use App\Models\PermintaanPersetujuan;
 use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
@@ -59,7 +60,7 @@ class PermintaanPersetujuanController extends Controller
         $publicFilesLama = [];
         $localFileSubjectLama = null;
         $publicFileSubjectLama = null;
-        if ($subject instanceof KejadianLed && $subject->bukti_path) {
+        if (($subject instanceof KejadianLed || $subject instanceof PemantauanIru) && $subject->bukti_path) {
             $localFileSubjectLama = $subject->bukti_path;
             $localFilesLama[] = $subject->bukti_path;
         } elseif ($subject instanceof RencanaMitigasi) {
@@ -136,7 +137,7 @@ class PermintaanPersetujuanController extends Controller
             Storage::disk('local')->delete($localFilesLama);
             Storage::disk('public')->delete($publicFilesLama);
         } elseif ($permintaanPersetujuan->action === 'update') {
-            if ($subject instanceof KejadianLed && $localFileSubjectLama
+            if (($subject instanceof KejadianLed || $subject instanceof PemantauanIru) && $localFileSubjectLama
                 && $subject->fresh()?->bukti_path !== $localFileSubjectLama) {
                 Storage::disk('local')->delete($localFileSubjectLama);
             } elseif ($subject instanceof RencanaMitigasi && $localFileSubjectLama
