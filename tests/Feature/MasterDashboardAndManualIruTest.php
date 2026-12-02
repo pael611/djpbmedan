@@ -195,4 +195,72 @@ class MasterDashboardAndManualIruTest extends TestCase
         $byEvent->assertOk();
         $this->assertStringStartsWith('%PDF', $byEvent->getContent());
     }
+
+    public function test_risiko_store_and_update_automatically_assign_paired_sasaran(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA1', 'nama' => 'PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Pairing',
+            'username' => 'admin-pairing',
+            'email' => 'admin-pairing@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $kejadian1 = Risiko::DAFTAR_KEJADIAN_RISIKO[1];
+        $kejadian9 = Risiko::DAFTAR_KEJADIAN_RISIKO[9];
+
+        $this->actingAs($admin)
+            ->post(route('risiko.store'), [
+                'bidang_id' => $bidang->id,
+                'kejadian_risiko' => $kejadian1,
+                'sasaran' => 'Isian manual yang harus ditimpa pasangan baku',
+                'jenis_risiko' => 'downside',
+                'level_kemungkinan' => 3,
+                'level_dampak' => 4,
+                'triwulan' => 1,
+                'tahun' => 2026,
+            ])
+            ->assertRedirect();
+
+        $risiko = Risiko::query()->firstOrFail();
+        $this->assertSame('Penganggaran dan belanja yang berkualitas', $risiko->sasaran);
+
+        $this->actingAs($admin)
+            ->put(route('risiko.update', $risiko), [
+                'bidang_id' => $bidang->id,
+                'kejadian_risiko' => $kejadian9,
+                'jenis_risiko' => 'downside',
+                'level_kemungkinan' => 3,
+                'level_dampak' => 4,
+                'triwulan' => 1,
+                'tahun' => 2026,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(
+            'Pengelolaan keuangan yang akuntabel, BMN yang produktif serta teknologi dan informasi yang andal',
+            $risiko->fresh()->sasaran
+        );
+    }
+
+    public function test_risiko_form_embeds_paired_sasaran_for_all_ten_risk_events(): void
+    {
+        $bidang = Bidang::create(['kode' => 'UMUM', 'nama' => 'Umum']);
+        $admin = User::create([
+            'name' => 'Admin Form',
+            'username' => 'admin-form-pair',
+            'email' => 'admin-form-pair@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('risiko.create'))->assertOk();
+
+        foreach (Risiko::SASARAN_PER_KEJADIAN as $sasaran) {
+            $response->assertSee('data-sasaran="'.$sasaran.'"', false);
+        }
+    }
 }

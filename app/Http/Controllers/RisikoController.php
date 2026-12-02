@@ -22,7 +22,7 @@ class RisikoController extends Controller
     private function aturan(Request $request): array
     {
         $rules = [
-            'sasaran' => ['required', 'string'],
+            'sasaran' => ['nullable', 'string'],
             'kejadian_risiko' => ['required', 'string', Rule::in(Risiko::DAFTAR_KEJADIAN_RISIKO)],
             'jenis_risiko' => ['required', Rule::in(array_keys(Risiko::JENIS_RISIKO))],
             'level_kemungkinan' => ['required', 'integer', 'between:1,5'],
@@ -67,6 +67,7 @@ class RisikoController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate($this->aturan($request));
+        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
         $nilaiAwalTahun = $data['nilai_awal_tahun'] ?? null;
         unset($data['nilai_awal_tahun']);
 
@@ -176,6 +177,7 @@ class RisikoController extends Controller
         abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
 
         $data = $request->validate($this->aturan($request));
+        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
         $nilaiAwalTahun = $data['nilai_awal_tahun'] ?? null;
         unset($data['nilai_awal_tahun']);
 

@@ -4,6 +4,7 @@
     @php
         $selectedKejadian = old('kejadian_risiko', $risiko->kejadian_risiko);
         $daftarKejadian = \App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO;
+        $sasaranTerpilih = \App\Models\Risiko::sasaranUntuk($selectedKejadian) ?? old('sasaran', $risiko->sasaran);
         $tahunForm = old('tahun', $risiko->tahun ?? now()->year);
 
         $labelKemungkinan = [
@@ -67,7 +68,9 @@
                     <select id="kejadian_risiko" name="kejadian_risiko" required class="{{ $inputClass }}">
                         <option value="">-- Pilih Kejadian Risiko --</option>
                         @foreach ($daftarKejadian as $nomor => $namaKejadian)
-                            <option value="{{ $namaKejadian }}" @selected($selectedKejadian === $namaKejadian)>
+                            <option value="{{ $namaKejadian }}"
+                                data-sasaran="{{ \App\Models\Risiko::sasaranUntuk($namaKejadian) }}"
+                                @selected($selectedKejadian === $namaKejadian)>
                                 {{ $nomor }}. {{ $namaKejadian }}
                             </option>
                         @endforeach
@@ -80,8 +83,10 @@
 
                 <div>
                     <label for="sasaran" class="mb-1 block text-sm font-medium text-slate-700">Sasaran Organisasi</label>
-                    <textarea id="sasaran" name="sasaran" rows="2" required
-                        placeholder="Tuliskan sasaran organisasi yang terdampak…" class="{{ $inputClass }}">{{ old('sasaran', $risiko->sasaran) }}</textarea>
+                    <textarea id="sasaran" name="sasaran" rows="2" required readonly
+                        placeholder="Otomatis terisi sesuai Kejadian Risiko yang dipilih…"
+                        class="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-[#005FAC] focus:outline-none">{{ $sasaranTerpilih }}</textarea>
+                    <p class="mt-1 text-xs text-slate-500">Sasaran organisasi terisi otomatis mengikuti pasangan baku Kejadian Risiko yang dipilih.</p>
                 </div>
 
                 <div>
@@ -244,6 +249,25 @@
                     labelPxx.textContent = 'P' + val.slice(-2);
                 }
             });
+        }
+
+        const kejadianEl = document.getElementById('kejadian_risiko');
+        const sasaranEl = document.getElementById('sasaran');
+
+        function syncSasaran() {
+            if (!kejadianEl || !sasaranEl) return;
+            const selectedOption = kejadianEl.options[kejadianEl.selectedIndex];
+            const mapped = selectedOption ? (selectedOption.dataset.sasaran || '') : '';
+            if (mapped) {
+                sasaranEl.value = mapped;
+            } else if (!kejadianEl.value) {
+                sasaranEl.value = '';
+            }
+        }
+
+        if (kejadianEl) {
+            kejadianEl.addEventListener('change', syncSasaran);
+            syncSasaran();
         }
     </script>
 @endsection
