@@ -221,6 +221,7 @@ class IruLedMonitoringTest extends TestCase
                 'tahun' => 2026,
                 'tanggal_pengukuran' => '2026-03-31',
                 'nilai_aktual' => 15,
+                'bukti_iru' => UploadedFile::fake()->create('bukti.pdf', 20, 'application/pdf'),
             ])
             ->assertSessionHasErrors('tanggal_pengukuran');
 

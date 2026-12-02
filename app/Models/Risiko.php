@@ -30,7 +30,28 @@ class Risiko extends Model
         9 => 'Rumah dinas masih dikuasai oleh pihak lain yang tidak berhak',
         10 => 'Kebocoran data dan informasi bersifat konfidensial/rahasia',
     ];
+/** Pasangan baku Sasaran Organisasi untuk masing-masing 10 Kejadian Risiko. */
+    public const SASARAN_PER_KEJADIAN = [
+        self::DAFTAR_KEJADIAN_RISIKO[1] => 'Penganggaran dan belanja yang berkualitas',
+        self::DAFTAR_KEJADIAN_RISIKO[2] => 'Dukungan manajemen yang efektif',
+        self::DAFTAR_KEJADIAN_RISIKO[3] => 'Pelaksanaan anggaran yang optimal',
+        self::DAFTAR_KEJADIAN_RISIKO[4] => 'Pelaksanaan anggaran yang optimal',
+        self::DAFTAR_KEJADIAN_RISIKO[5] => 'Organisasi dan SDM yang agile serta pengawasan dan pengendalian internal yang efektif',
+        self::DAFTAR_KEJADIAN_RISIKO[6] => 'Organisasi dan SDM yang agile serta pengawasan dan pengendalian internal yang efektif',
+        self::DAFTAR_KEJADIAN_RISIKO[7] => 'Organisasi dan SDM yang agile serta pengawasan dan pengendalian internal yang efektif',
+        self::DAFTAR_KEJADIAN_RISIKO[8] => 'Organisasi dan SDM yang agile serta pengawasan dan pengendalian internal yang efektif',
+        self::DAFTAR_KEJADIAN_RISIKO[9] => 'Pengelolaan keuangan yang akuntabel, BMN yang produktif serta teknologi dan informasi yang andal',
+        self::DAFTAR_KEJADIAN_RISIKO[10] => 'Pengelolaan keuangan yang akuntabel, BMN yang produktif serta teknologi dan informasi yang andal',
+    ];
 
+    public static function sasaranUntuk(?string $kejadianRisiko): ?string
+    {
+        if ($kejadianRisiko === null || $kejadianRisiko === '') {
+            return null;
+        }
+
+        return self::SASARAN_PER_KEJADIAN[$kejadianRisiko] ?? null;
+    }
     public const KATEGORI_RISIKO = [
         'Kebijakan' => 1,
         'Reputasi' => 2,
