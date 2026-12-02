@@ -103,4 +103,76 @@ class UprPptxExportTest extends TestCase
         $this->get(route('dashboard.export-pptx'))
             ->assertRedirect(route('login'));
     }
+
+    public function test_pptx_export_defaults_to_system_quarter_and_supports_optional_quarter_filter(): void
+    {
+        $this->travelTo('2026-12-02 10:00:00'); // Triwulan IV
+
+        $bidang = Bidang::create(['kode' => 'UMUM', 'nama' => 'Umum']);
+        $admin = User::create([
+            'name' => 'Admin Quarter',
+            'username' => 'admin-quarter-pptx',
+            'email' => 'admin-quarter-pptx@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        Risiko::factory()->create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Sasaran Triwulan Tiga Unik',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[9],
+            'level_kemungkinan' => 2,
+            'level_dampak' => 3,
+            'triwulan' => 3,
+            'tahun' => 2026,
+        ]);
+
+        Risiko::factory()->create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Sasaran Triwulan Empat Unik',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[9],
+            'level_kemungkinan' => 3,
+            'level_dampak' => 5,
+            'triwulan' => 4,
+            'tahun' => 2026,
+        ]);
+
+        // 1. Default export (tanpa parameter triwulan/bulan) -> hanya mengekspor TW 4 (waktu sistem)
+        $defaultResponse = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2026,
+        ]))->assertOk();
+
+        $defaultText = $this->extractPptxText($defaultResponse->getFile()->getPathname());
+        $this->assertStringContainsString('Sasaran Triwulan Empat Unik', $defaultText);
+        $this->assertStringNotContainsString('Sasaran Triwulan Tiga Unik', $defaultText);
+
+        // 2. Optional choice triwulan=3 -> hanya mengekspor TW 3
+        $q3Response = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2026,
+            'triwulan' => 3,
+        ]))->assertOk();
+
+        $q3Text = $this->extractPptxText($q3Response->getFile()->getPathname());
+        $this->assertStringContainsString('Sasaran Triwulan Tiga Unik', $q3Text);
+        $this->assertStringNotContainsString('Sasaran Triwulan Empat Unik', $q3Text);
+    }
+
+    private function extractPptxText(string $path): string
+    {
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path) === true);
+        $text = '';
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if (is_string($name) && str_starts_with($name, 'ppt/slides/slide') && str_ends_with($name, '.xml')) {
+                $xml = $zip->getFromIndex($i);
+                if (is_string($xml)) {
+                    $text .= ' '.strip_tags($xml);
+                }
+            }
+        }
+        $zip->close();
+
+        return $text;
+    }
 }

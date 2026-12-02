@@ -84,11 +84,12 @@ class UprPptxExportService
     ): string {
         $this->logoCounter = 0;
 
-        $bulanRapat = $bulan ?? now()->month;
-        $bulanAktual = $bulan ?? ($triwulan ? $triwulan * 3 : 12);
+        // Default ke triwulan & bulan waktu sistem kecuali Admin memilih filter triwulan/bulan tertentu
+        $kuartalAktif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : now()->quarter);
+        $bulanRapat = $bulan ?? ($triwulan ? min(12, $triwulan * 3) : now()->month);
+        $bulanAktual = $bulan ?? ($triwulan ? min(12, $triwulan * 3) : now()->month);
         $tahunAktual = $tahun;
-        $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
-        $kuartalAktif = $triwulanEfektif ?? now()->quarter;
+        $triwulanEfektif = $kuartalAktif;
         $triwulanRekomendasi = min(4, $kuartalAktif + 1);
 
         $namaBulanRapat = self::BULAN[$bulanRapat] ?? 'Oktober';
@@ -140,6 +141,7 @@ class UprPptxExportService
             $risikoBidang = Risiko::query()
                 ->where('bidang_id', $bidang->id)
                 ->where('tahun', $tahun)
+                ->where('triwulan', $kuartalAktif)
                 ->with([
                     'bidang:id,kode,nama',
                     'rencana' => fn (HasMany $q) => $q
@@ -161,7 +163,8 @@ class UprPptxExportService
                     },
                     'rekomendasiRisiko' => fn (HasMany $q) => $q
                         ->where('tahun', $tahun)
-                        ->orderByDesc('triwulan'),
+                        ->where('triwulan', $triwulanRekomendasi)
+                        ->orderByDesc('id'),
                 ])
                 ->orderByPriority()
                 ->get();
