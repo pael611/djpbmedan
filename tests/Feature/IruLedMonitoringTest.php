@@ -187,7 +187,19 @@ class IruLedMonitoringTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->get(route('risiko.show', [
+        $measurement = $indikator->pemantauanIru()->firstOrFail();
+        $admin = User::create([
+            'name' => 'Admin IRU',
+            'username' => 'admin-waspada-verify',
+            'email' => 'admin-waspada-verify@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $this->actingAs($admin)->post(route('pemantauan-iru.verify', $measurement), [
+            'status_verifikasi' => 'approved',
+        ])->assertRedirect();
+
+        $this->actingAs($user)->get(route('risiko.show', [
             'risiko' => $risiko,
             'triwulan' => 2,
             'tahun' => 2026,
@@ -309,9 +321,9 @@ class IruLedMonitoringTest extends TestCase
         $this->actingAs($admin)
             ->get(route('persetujuan.index'))
             ->assertOk()
-            ->assertSee('Lihat bukti kejadian')
-            ->assertSee('Bukti sah')
-            ->assertSee('Tolak bukti');
+            ->assertSee('Lihat Bukti Kejadian')
+            ->assertSee('Setuju')
+            ->assertSee('Tolak');
 
         $this->actingAs($admin)
             ->post(route('kejadian-led.verify', $event), [
@@ -437,6 +449,7 @@ class IruLedMonitoringTest extends TestCase
         $risiko = Risiko::factory()->create(['kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[1]]);
         $user = $this->userFor($risiko->bidang);
 
+        // Sesuai aturan QA terbaru, PIC bidang tidak diperbolehkan mengubah master kejadian risiko
         $this->actingAs($user)
             ->put(route('risiko.update', $risiko), [
                 'sasaran' => $risiko->sasaran,
@@ -449,26 +462,9 @@ class IruLedMonitoringTest extends TestCase
                 'kategori_risiko' => $risiko->kategori_risiko,
                 'bobot_area_dampak' => $risiko->bobot_area_dampak,
             ])
-            ->assertRedirect(route('risiko.show', $risiko))
-            ->assertSessionHas('success', 'Perubahan risiko diajukan dan menunggu persetujuan Admin atau SKKI.');
+            ->assertForbidden();
 
         $this->assertSame(Risiko::DAFTAR_KEJADIAN_RISIKO[1], $risiko->fresh()->kejadian_risiko);
-        $request = PermintaanPersetujuan::query()->firstOrFail();
-        $supervisor = User::create([
-            'name' => 'Supervisor',
-            'username' => 'supervisor-risk-edit',
-            'email' => 'supervisor-risk-edit@example.test',
-            'password' => 'password',
-            'role' => 'SKKI',
-        ]);
-
-        $this->actingAs($supervisor)
-            ->get(route('persetujuan.index'))
-            ->assertOk()
-            ->assertSee(Risiko::DAFTAR_KEJADIAN_RISIKO[2]);
-
-        $this->post(route('persetujuan.approve', $request))->assertRedirect();
-        $this->assertSame(Risiko::DAFTAR_KEJADIAN_RISIKO[2], $risiko->fresh()->kejadian_risiko);
     }
 
     public function test_field_user_recommendation_edits_and_deletes_require_approval(): void
@@ -609,7 +605,7 @@ class IruLedMonitoringTest extends TestCase
             ->get(route('persetujuan.index'))
             ->assertOk()
             ->assertSee('Rencana baru.')
-            ->assertSee('Lihat bukti rencana');
+            ->assertSee('Lihat Bukti Rencana');
         $this->post(route('rencana.verify', $rencana), [
             'status_verifikasi' => 'approved',
             'catatan_verifikasi' => 'Bukti sesuai.',

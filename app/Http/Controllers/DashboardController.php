@@ -43,7 +43,7 @@ class DashboardController extends Controller
         $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
         $kuartalAktif = $triwulanEfektif ?? now()->quarter;
         $labelAwalTahun = 'P'.substr((string) $tahun, -2);
-        $labelKuartal = $bulan ? substr(self::DAFTAR_BULAN[$bulan], 0, 3) : 'Q'.$kuartalAktif;
+        $labelKuartal = 'Q'.$kuartalAktif;
 
         $risiko = Risiko::with([
             'bidang',

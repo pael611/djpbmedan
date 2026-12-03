@@ -19,15 +19,15 @@ class RisikoTypeTest extends TestCase
     {
         $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
         $user = User::create([
-            'name' => 'Pengguna Bidang',
-            'username' => 'pengguna-bidang',
-            'email' => 'pengguna-bidang@example.test',
+            'name' => 'Admin Risiko',
+            'username' => 'admin-risk-type',
+            'email' => 'admin-risk-type@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
 
         $response = $this->actingAs($user)->post(route('risiko.store'), [
+            'bidang_id' => $bidang->id,
             'sasaran' => 'Meningkatkan kepatuhan',
             'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[8],
             'jenis_risiko' => $riskType,
@@ -55,13 +55,12 @@ class RisikoTypeTest extends TestCase
     public function test_risk_type_can_be_changed_when_a_risk_is_updated(): void
     {
         $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
-        $user = User::create([
-            'name' => 'Pengguna Bidang',
-            'username' => 'pengguna-bidang',
-            'email' => 'pengguna-bidang@example.test',
+        $admin = User::create([
+            'name' => 'Admin',
+            'username' => 'admin-risk-type-update',
+            'email' => 'admin-risk-type-update@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
         $risiko = $bidang->risiko()->create([
             'sasaran' => 'Meningkatkan kepatuhan',
@@ -72,8 +71,9 @@ class RisikoTypeTest extends TestCase
             'tahun' => 2026,
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($admin)
             ->put(route('risiko.update', $risiko), [
+                'bidang_id' => $bidang->id,
                 'sasaran' => 'Meningkatkan kepatuhan',
                 'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[8],
                 'jenis_risiko' => 'upside',
@@ -83,23 +83,6 @@ class RisikoTypeTest extends TestCase
                 'tahun' => 2026,
             ])
             ->assertRedirect(route('risiko.show', $risiko));
-
-        $this->assertDatabaseHas('risiko', [
-            'id' => $risiko->id,
-            'jenis_risiko' => 'downside',
-        ]);
-        $admin = User::create([
-            'name' => 'Admin',
-            'username' => 'admin-risk-type-approval',
-            'email' => 'admin-risk-type-approval@example.test',
-            'password' => 'password',
-            'role' => 'ADMIN',
-        ]);
-        $request = PermintaanPersetujuan::query()->firstOrFail();
-
-        $this->actingAs($admin)
-            ->post(route('persetujuan.approve', $request))
-            ->assertRedirect();
 
         $this->assertDatabaseHas('risiko', [
             'id' => $risiko->id,
@@ -115,17 +98,17 @@ class RisikoTypeTest extends TestCase
     {
         $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
         $user = User::create([
-            'name' => 'Pengguna Bidang',
-            'username' => 'pengguna-bidang',
-            'email' => 'pengguna-bidang@example.test',
+            'name' => 'Admin Invalid Type',
+            'username' => 'admin-invalid-type',
+            'email' => 'admin-invalid-type@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
 
         $this->actingAs($user)
             ->from(route('risiko.create'))
             ->post(route('risiko.store'), [
+                'bidang_id' => $bidang->id,
                 'sasaran' => 'Meningkatkan kepatuhan',
                 'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[2],
                 'jenis_risiko' => $riskType,
@@ -151,12 +134,11 @@ class RisikoTypeTest extends TestCase
     {
         $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
         $user = User::create([
-            'name' => 'Pengguna Bidang',
-            'username' => 'pengguna-bidang',
-            'email' => 'pengguna-bidang@example.test',
+            'name' => 'Admin Form',
+            'username' => 'admin-form-type',
+            'email' => 'admin-form-type@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
 
         $this->actingAs($user)

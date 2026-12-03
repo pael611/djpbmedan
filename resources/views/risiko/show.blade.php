@@ -578,6 +578,31 @@
                                 </div>
                             </form>
                         </details>
+                    @else
+                        <details class="mt-3 border-t border-slate-100 pt-2.5">
+                            <summary class="inline-flex cursor-pointer text-xs font-semibold text-[#005FAC] hover:underline">{{ auth()->user()->isPrivileged() ? 'Ubah rencana' : 'Ajukan perubahan rencana' }}</summary>
+                            <form method="POST" action="{{ route('rencana.update', $rencana) }}" enctype="multipart/form-data"
+                                  data-quill-form class="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                                @csrf @method('PUT')
+                                <div class="min-w-0">
+                                    <div class="overflow-hidden rounded-lg bg-white">
+                                        <div data-quill-editor data-quill-name="deskripsi_rencana"
+                                             data-quill-label="Deskripsi rencana mitigasi"
+                                             data-quill-initial="{{ base64_encode($rencana->deskripsi_rencana) }}"
+                                             data-quill-placeholder="Tuliskan rencana mitigasi…"
+                                             class="min-h-[88px] [&_.ql-editor]:min-h-[88px]"></div>
+                                    </div>
+                                    <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi rencana mitigasi wajib diisi.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                           @required(! auth()->user()->isPrivileged()) class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                                    <button type="submit" class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#004b8a]">
+                                        {{ auth()->user()->isPrivileged() ? 'Simpan' : 'Ajukan Ubah' }}
+                                    </button>
+                                </div>
+                            </form>
+                        </details>
                     @endif
 
                     {{-- Daftar Progres Mitigasi Bulanan --}}

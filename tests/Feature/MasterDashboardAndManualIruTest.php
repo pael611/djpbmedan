@@ -127,18 +127,18 @@ class MasterDashboardAndManualIruTest extends TestCase
     public function test_risiko_store_rejects_free_text_outside_ten_enum_options(): void
     {
         $bidang = Bidang::create(['kode' => 'UMUM', 'nama' => 'Umum']);
-        $user = User::create([
-            'name' => 'User Umum',
-            'username' => 'umum-enum',
-            'email' => 'umum-enum@example.test',
+        $admin = User::create([
+            'name' => 'Admin Enum',
+            'username' => 'admin-enum',
+            'email' => 'admin-enum@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($admin)
             ->from(route('risiko.create'))
             ->post(route('risiko.store'), [
+                'bidang_id' => $bidang->id,
                 'sasaran' => 'Meningkatkan tata kelola',
                 'kejadian_risiko' => 'Kejadian bebas tidak terdaftar',
                 'jenis_risiko' => 'downside',
