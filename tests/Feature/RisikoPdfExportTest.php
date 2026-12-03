@@ -138,16 +138,19 @@ class RisikoPdfExportTest extends TestCase
             ->assertDontSee('alert(3)', false);
         $this->assertSame(4, preg_match_all('/<div\b[^>]*\bdata-quill-editor\b/', $show->getContent()));
 
+        $this->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('<strong>Rencana terformat</strong>', false)
+            ->assertSee('<em>Progres terformat</em>', false);
+
+        $rencana->update(['status_verifikasi' => 'approved']);
+        $rencana->progres()->update(['status_verifikasi' => 'approved']);
+
         $this->get(route('risiko.laporan', ['tahun' => 2026]))
             ->assertOk()
             ->assertSee('<ol', false)
             ->assertSee('<ul', false)
             ->assertDontSee('&lt;ol&gt;', false);
-
-        $this->get(route('persetujuan.index'))
-            ->assertOk()
-            ->assertSee('<strong>Rencana terformat</strong>', false)
-            ->assertSee('<em>Progres terformat</em>', false);
 
         $pdf = $this->get(route('risiko.export-pdf', [
             'bidang' => 'SKKI',
