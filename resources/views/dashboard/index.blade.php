@@ -12,6 +12,10 @@
         $isAdmin = auth()->user()->isAdministrator();
         $sedangEditAwal = $isAdmin && ($errors->has('nilai_awal_batch') || $errors->has('nilai_awal_batch.*'));
 
+        $jumlahTinggi = $risiko->filter(fn($r) => (int) $r->besaran_risiko >= 16)->count();
+        $jumlahSedang = $risiko->filter(fn($r) => (int) $r->besaran_risiko >= 12 && (int) $r->besaran_risiko <= 15)->count();
+        $jumlahRendah = $risiko->filter(fn($r) => (int) $r->besaran_risiko <= 11)->count();
+
         $warnaSel = [
             'merah' => 'background-color: #DC2626; color: #FFFFFF;',
             'oranye' => 'background-color: #F59E0B; color: #111827;',
@@ -21,19 +25,15 @@
         ];
     @endphp
 
-    <div class="space-y-6">
-        {{-- Header & Filter --}}
-        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
+    <div class="space-y-5">
+        {{-- Header --}}
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold text-[#005FAC]">Peta Risiko Kanwil</h1>
-                <p class="mt-0.5 text-sm text-slate-500">Periode {{ $labelPeriodeMatriks }} · Total {{ $risiko->count() }}
-                    risiko terpetakan</p>
+                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Peta Risiko Kanwil</h1>
+                <p class="mt-0.5 text-sm text-slate-500">Periode {{ $labelPeriodeMatriks }} · {{ $risiko->count() }} risiko terpetakan</p>
             </div>
-            <div class="flex flex-wrap items-end gap-3">
-                <div class="[&>form]:mb-0">
-                    @include('partials.filter')
-                </div>
-                @if ($isAdmin)
+            @if ($isAdmin)
+                <div class="flex flex-wrap items-center gap-2">
                     <a href="{{ route(
                         'dashboard.export-pdf',
                         array_filter([
@@ -43,7 +43,7 @@
                             'bidang_id' => request('bidang_id'),
                         ]),
                     ) }}"
-                        class="rounded-md bg-[#005FAC] px-4 py-2 text-xs font-semibold text-white hover:bg-[#004b8a]">
+                        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                         Export PDF
                     </a>
                     <a href="{{ route(
@@ -55,30 +55,61 @@
                             'bidang_id' => request('bidang_id'),
                         ]),
                     ) }}"
-                        class="rounded-md bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700">
+                        class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#005FAC] px-3.5 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
                         Export Slide PPT
                     </a>
-                @endif
+                </div>
+            @endif
+        </div>
+
+        {{-- Bar Filter --}}
+        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            @include('partials.filter')
+        </div>
+
+        {{-- Ringkasan Angka Cepat (bersih tanpa badge) --}}
+        <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-4 sm:divide-y-0">
+            <div class="px-4 py-3">
+                <p class="text-xs font-medium text-slate-500">Total Risiko</p>
+                <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $risiko->count() }}</p>
+            </div>
+            <div class="px-4 py-3">
+                <p class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <span class="h-2 w-2 rounded-full bg-red-600"></span> Tinggi / Sangat Tinggi
+                </p>
+                <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $jumlahTinggi }}</p>
+            </div>
+            <div class="px-4 py-3">
+                <p class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <span class="h-2 w-2 rounded-full bg-amber-400"></span> Sedang
+                </p>
+                <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $jumlahSedang }}</p>
+            </div>
+            <div class="px-4 py-3">
+                <p class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <span class="h-2 w-2 rounded-full bg-emerald-600"></span> Rendah / Sangat Rendah
+                </p>
+                <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $jumlahRendah }}</p>
             </div>
         </div>
 
         <div class="ringkasan-dashboard">
             {{-- 1 & 2. Matriks 5x5 + Tabel Daftar Kejadian Risiko --}}
-            <div class="grid items-start gap-6 lg:grid-cols-12">
+            <div class="grid items-start gap-5 lg:grid-cols-12">
                 {{-- 1. Matriks 5x5 --}}
-                <div class="min-w-0 space-y-4 lg:col-span-6">
+                <div class="min-w-0 space-y-3 lg:col-span-6">
                     @include('partials.matriks', [
                         'matriks' => $matriksSaatIni,
                         'judul' => 'Matriks Analisis Risiko 5×5 — ' . $labelPeriodeMatriks,
                     ])
-                    <div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-3">
                         <img src="{{ asset('image/legenda.png') }}" alt="Legenda Matriks Risiko"
-                            class="w-full max-w-md rounded-md">
+                            class="w-full max-w-md rounded">
                     </div>
                 </div>
 
                 {{-- 2. Tabel Daftar Kejadian Risiko (4 Kolom: No, Kejadian Risiko, Pxx, Qx) --}}
-                <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-6"
+                <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6"
                     data-nilai-awal-section data-edit-mode="{{ $sedangEditAwal ? 'true' : 'false' }}">
                     @if ($isAdmin)
                         <form method="POST" action="{{ route('dashboard.nilai-awal.update') }}" data-nilai-awal-form>
@@ -89,42 +120,39 @@
 
                     <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-lg font-bold text-[#005FAC]">Daftar Kejadian Risiko</h2>
+                            <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko</h2>
                             <p class="mt-0.5 text-xs text-slate-500">
-                                <strong>{{ $labelAwalTahun }}</strong>: nilai awal tahun {{ $tahun }}
-                                · <strong>{{ $labelKuartal }}</strong>: nilai risiko Kuartal
-                                {{ $kuartalAktif }}/{{ $tahun }}.
+                                <strong>{{ $labelAwalTahun }}</strong> = nilai awal {{ $tahun }}
+                                · <strong>{{ $labelKuartal }}</strong> = nilai Kuartal {{ $kuartalAktif }}/{{ $tahun }}
                             </p>
                         </div>
 
                         @if ($isAdmin)
                             <div class="flex items-center gap-2">
                                 <button type="button" data-btn-edit-awal
-                                    class="{{ $sedangEditAwal ? 'hidden' : '' }} rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                    class="{{ $sedangEditAwal ? 'hidden' : '' }} rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
                                     Update {{ $labelAwalTahun }}
                                 </button>
                                 <button type="submit" data-btn-save-awal
-                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} rounded-lg bg-[#005FAC] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
                                     Simpan
                                 </button>
                                 <button type="button" data-btn-cancel-awal
-                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
                                     Batalkan
                                 </button>
                             </div>
                         @endif
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <div class="overflow-x-auto rounded-lg border border-slate-200">
                         <table class="w-full border-collapse text-sm">
                             <thead>
-                                <tr class="bg-[#3B9AB8] text-white">
-                                    <th class="w-10 border border-white px-2.5 py-2 text-center font-semibold">No</th>
-                                    <th class="border border-white px-3 py-2 text-left font-semibold">Kejadian Risiko</th>
-                                    <th class="w-24 border border-white px-2.5 py-2 text-center font-semibold">
-                                        {{ $labelAwalTahun }}</th>
-                                    <th class="w-16 border border-white px-2.5 py-2 text-center font-semibold">
-                                        {{ $labelKuartal }}</th>
+                                <tr class="bg-[#005FAC] text-white">
+                                    <th class="w-10 border-b border-r border-white/20 px-2.5 py-2 text-center text-xs font-semibold">No</th>
+                                    <th class="border-b border-r border-white/20 px-3 py-2 text-left text-xs font-semibold">Kejadian Risiko</th>
+                                    <th class="w-20 border-b border-r border-white/20 px-2.5 py-2 text-center text-xs font-semibold">{{ $labelAwalTahun }}</th>
+                                    <th class="w-16 border-b border-white/20 px-2.5 py-2 text-center text-xs font-semibold">{{ $labelKuartal }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -145,22 +173,21 @@
                                             : 'background-color: #F8FAFC; color: #475569;';
                                     @endphp
                                     <tr>
-                                        <td class="border border-white px-2.5 py-2 text-center font-semibold"
+                                        <td class="border-b border-r border-white px-2.5 py-2 text-center text-xs font-semibold"
                                             style="{{ $styleBaris }}">
                                             {{ $item['no'] }}
                                         </td>
-                                        <td class="border border-white px-3 py-2 font-medium leading-snug"
+                                        <td class="border-b border-r border-white px-3 py-2 text-xs font-medium leading-snug sm:text-sm"
                                             style="{{ $styleBaris }}">
                                             @if ($item['risiko_id'])
-                                                <a href="{{ route('risiko.show', $item['risiko_id']) }}"
-                                                    class="hover:underline">
+                                                <a href="{{ route('risiko.show', $item['risiko_id']) }}" class="hover:underline">
                                                     {{ $item['kejadian_risiko'] }}
                                                 </a>
                                             @else
                                                 {{ $item['kejadian_risiko'] }}
                                             @endif
                                         </td>
-                                        <td class="border border-white px-2 py-2 text-center font-bold"
+                                        <td class="border-b border-r border-white px-2 py-2 text-center text-sm font-bold"
                                             style="{{ $styleAwal }}">
                                             <span data-awal-display class="{{ $sedangEditAwal ? 'hidden' : '' }}">
                                                 {{ $item['nilai_awal'] ?? '—' }}
@@ -173,10 +200,10 @@
                                                     placeholder="1-25"
                                                     aria-label="Nilai {{ $labelAwalTahun }} untuk {{ $item['kejadian_risiko'] }}"
                                                     @disabled(!$sedangEditAwal)
-                                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} w-16 rounded border border-slate-400 bg-white px-1.5 py-1 text-center text-sm font-semibold text-slate-900">
+                                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} w-14 rounded border border-slate-400 bg-white px-1.5 py-1 text-center text-sm font-semibold text-slate-900">
                                             @endif
                                         </td>
-                                        <td class="border border-white px-2.5 py-2 text-center font-bold"
+                                        <td class="border-b border-white px-2.5 py-2 text-center text-sm font-bold"
                                             style="{{ $styleKuartal }}">
                                             {{ $item['nilai_kuartal'] ?? '—' }}
                                         </td>
@@ -194,12 +221,11 @@
         </div>
 
         {{-- 3. Tabel Data Riwayat IRU (Y-2, Y-1, Y) berdasarkan filter Kejadian Risiko --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <div class="mb-4 flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
-                    <h2 class="text-lg font-bold text-[#005FAC]">Riwayat Indikator Risiko Utama (IRU)</h2>
-                    <p class="mt-0.5 text-xs text-slate-500">Pilih kejadian risiko untuk melihat riwayat BM, BA, BB, dan
-                        nilai aktual 3 tahun terakhir.</p>
+                    <h2 class="text-base font-bold text-[#005FAC]">Riwayat Indikator Risiko Utama (IRU)</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Pilih kejadian risiko untuk melihat riwayat BM, BA, BB, dan nilai aktual 3 tahun terakhir.</p>
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
                     <form method="GET" action="{{ route('dashboard.index') }}" class="min-w-0">
@@ -216,7 +242,7 @@
                         <label class="block text-xs font-medium text-slate-600">
                             <span class="mb-1 block">Kejadian Risiko</span>
                             <select name="kejadian_risiko" onchange="this.form.requestSubmit()"
-                                class="w-full max-w-md rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-[#00A2E9] focus:outline-none">
+                                class="h-9 w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                                 @foreach (\App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian)
                                     <option value="{{ $namaKejadian }}" @selected($kejadianTerpilih === $namaKejadian)>
                                         {{ $nomor }}. {{ $namaKejadian }}
@@ -234,19 +260,19 @@
                             'bidang_id' => request('bidang_id'),
                         ]),
                     ) }}"
-                        class="rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
+                        class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
                         Cetak PDF Manual IRU
                     </a>
                 </div>
             </div>
 
-            <div class="space-y-5">
+            <div class="space-y-4">
                 @forelse ($indikatorRiwayat as $indikator)
                     @php($riwayat = $indikator->riwayatTriwulanan($tahun))
                     <div class="rounded-lg border border-slate-200 p-4">
                         <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <h3 class="font-semibold text-slate-900">{{ $indikator->nama_indikator }}</h3>
+                                <h3 class="text-sm font-semibold text-slate-900">{{ $indikator->nama_indikator }}</h3>
                                 <p class="mt-0.5 text-xs text-slate-500">
                                     {{ $indikator->risiko->bidang->nama ?? '—' }}
                                     · {{ ucfirst($indikator->polarisasi) }}
@@ -256,9 +282,10 @@
                             </div>
                             <div class="flex items-center gap-3 text-xs">
                                 <a href="{{ route('risiko.show', $indikator->risiko_id) }}"
-                                    class="font-medium text-slate-700 hover:underline">
+                                    class="font-medium text-slate-600 hover:text-slate-900 hover:underline">
                                     Detail Risiko
                                 </a>
+                                <span class="text-slate-300">|</span>
                                 <a href="{{ route('indikator-iru.manual-pdf', ['indikatorRisiko' => $indikator, 'tahun' => $tahun]) }}"
                                     class="font-semibold text-[#005FAC] hover:underline">
                                     Cetak PDF
@@ -267,70 +294,54 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full border-collapse border border-slate-300 text-center text-xs">
+                            <table class="w-full border-collapse border border-slate-200 text-center text-xs">
                                 <thead>
-                                    <tr class="bg-slate-200 font-semibold text-slate-800">
-                                        <th rowspan="2" class="border border-slate-300 px-3 py-2 text-left">Periode
-                                        </th>
-                                        <th colspan="4" class="border border-slate-300 px-2 py-1.5">
-                                            {{ 'Y-2 (' . ($tahun - 2) . ')' }}</th>
-                                        <th colspan="4" class="border border-slate-300 px-2 py-1.5">
-                                            {{ 'Y-1 (' . ($tahun - 1) . ')' }}</th>
-                                        <th colspan="3" class="border border-slate-300 px-2 py-1.5">
-                                            {{ 'Y (' . $tahun . ')' }}</th>
+                                    <tr class="bg-slate-100 font-semibold text-slate-800">
+                                        <th rowspan="2" class="border border-slate-200 px-3 py-2 text-left">Periode</th>
+                                        <th colspan="4" class="border border-slate-200 px-2 py-1.5">{{ 'Y-2 (' . ($tahun - 2) . ')' }}</th>
+                                        <th colspan="4" class="border border-slate-200 px-2 py-1.5">{{ 'Y-1 (' . ($tahun - 1) . ')' }}</th>
+                                        <th colspan="3" class="border border-slate-200 px-2 py-1.5">{{ 'Y (' . $tahun . ')' }}</th>
                                     </tr>
-                                    <tr class="bg-slate-100 font-semibold text-slate-700">
-                                        <th class="border border-slate-300 px-2 py-1.5">BM</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BA</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BB</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">Aktual</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BM</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BA</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BB</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">Aktual</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BM</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BA</th>
-                                        <th class="border border-slate-300 px-2 py-1.5">BB</th>
+                                    <tr class="bg-slate-50 font-semibold text-slate-600">
+                                        <th class="border border-slate-200 px-2 py-1.5">BM</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BA</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BB</th>
+                                        <th class="border border-slate-200 px-2 py-1.5 text-[#005FAC]">Aktual</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BM</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BA</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BB</th>
+                                        <th class="border border-slate-200 px-2 py-1.5 text-[#005FAC]">Aktual</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BM</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BA</th>
+                                        <th class="border border-slate-200 px-2 py-1.5">BB</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($riwayat as $baris)
-                                        <tr>
-                                            <td
-                                                class="border border-slate-300 px-3 py-2 text-left font-medium text-slate-800">
-                                                {{ $baris['label'] }}</td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y_minus_2']['bm'] }}
-                                            </td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y_minus_2']['ba'] }}
-                                            </td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y_minus_2']['bb'] }}
-                                            </td>
-                                            <td class="border border-slate-300 px-2 py-2 font-semibold text-[#005FAC]">
-                                                {{ $baris['y_minus_2']['aktual'] }}</td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y_minus_1']['bm'] }}
-                                            </td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y_minus_1']['ba'] }}
-                                            </td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y_minus_1']['bb'] }}
-                                            </td>
-                                            <td class="border border-slate-300 px-2 py-2 font-semibold text-[#005FAC]">
-                                                {{ $baris['y_minus_1']['aktual'] }}</td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y']['bm'] }}</td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y']['ba'] }}</td>
-                                            <td class="border border-slate-300 px-2 py-2">{{ $baris['y']['bb'] }}</td>
+                                        <tr class="even:bg-slate-50/50">
+                                            <td class="border border-slate-200 px-3 py-2 text-left font-medium text-slate-800">{{ $baris['label'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y_minus_2']['bm'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y_minus_2']['ba'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y_minus_2']['bb'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2 font-semibold text-[#005FAC]">{{ $baris['y_minus_2']['aktual'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y_minus_1']['bm'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y_minus_1']['ba'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y_minus_1']['bb'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2 font-semibold text-[#005FAC]">{{ $baris['y_minus_1']['aktual'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y']['bm'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y']['ba'] }}</td>
+                                            <td class="border border-slate-200 px-2 py-2">{{ $baris['y']['bb'] }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
                         <p class="mt-2 text-xs text-slate-500">
-                            Keterangan: Batas Aman (BM), Batas Atas (BA), Batas Bawah (BB). Untuk IRU stabilize, BM berisi
-                            batas aman (A) dan batas aman (B).
+                            Keterangan: BM = Batas Aman, BA = Batas Atas, BB = Batas Bawah. Untuk polarisasi Stabilize, BM menampilkan rentang batas aman (A &amp; B).
                         </p>
                     </div>
                 @empty
-                    <p
-                        class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
+                    <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
                         Belum ada data indikator IRU untuk kejadian risiko <strong>"{{ $kejadianTerpilih }}"</strong>.
                     </p>
                 @endforelse

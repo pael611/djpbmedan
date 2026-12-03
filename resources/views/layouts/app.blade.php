@@ -4,37 +4,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Sistem Pemantauan Risiko (UPR)')</title>
+    <title>@yield('title', 'PARIBAN — Pemantauan Risiko Berbasis Online')</title>
     {{-- Tailwind via CDN untuk kemudahan. Ganti dengan @vite(...) bila memakai build Tailwind. --}}
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+    <style>
+        /* Haluskan tampilan editor Quill & details agar menyatu dengan tema PARIBAN */
+        .ql-toolbar.ql-snow {
+            border-color: #cbd5e1;
+            border-top-left-radius: 0.5rem;
+            border-top-right-radius: 0.5rem;
+            background-color: #f8fafc;
+        }
+        .ql-container.ql-snow {
+            border-color: #cbd5e1;
+            border-bottom-left-radius: 0.5rem;
+            border-bottom-right-radius: 0.5rem;
+            font-size: 0.875rem;
+            color: #0f172a;
+        }
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+    </style>
 </head>
 
-<body class="min-h-screen bg-slate-50 text-slate-800">
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
     @auth
         {{-- Top Navbar --}}
         <nav class="sticky top-0 z-30 border-t-4 border-[#FAB715] bg-[#005FAC] text-white shadow-sm">
-            <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5">
+            <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
                 {{-- Brand & Tombol Burger (Mobile) --}}
                 <div class="flex items-center gap-3">
                     <button type="button" id="mobile-menu-open" aria-label="Buka menu navigasi"
                         aria-controls="mobile-sidebar" aria-expanded="false"
-                        class="inline-flex items-center justify-center rounded-md p-2 text-white/90 transition hover:bg-white/10 hover:text-[#FAB715] focus:outline-none focus:ring-2 focus:ring-[#FAB715] lg:hidden">
-                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                        class="inline-flex items-center justify-center rounded-lg p-2 text-white/90 transition hover:bg-white/10 hover:text-[#FAB715] focus:outline-none focus:ring-2 focus:ring-[#FAB715] lg:hidden">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
                             aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                         </svg>
                     </button>
 
-                    <a href="{{ route('home') }}" class="flex items-center gap-2.5 font-bold">
+                    <a href="{{ route('home') }}" class="flex items-center gap-2.5">
                         <img src="{{ asset('image/Logo.png') }}" alt="Logo PARIBAN" class="h-9 w-9 shrink-0 object-contain">
-                        <span class="leading-tight">
-                            PARIBAN <span class="text-[#FAB715]">&vert;</span>
-                            <span class="hidden sm:inline">Pemantauan Risiko Berbasis Online</span>
-                            <span class="block text-xs font-normal text-white/85 sm:hidden">Pemantauan Risiko Online</span>
-                        </span>
+                        <div class="leading-tight">
+                            <span class="block text-base font-bold tracking-tight text-white">
+                                PARIBAN
+                                <span class="ml-1 hidden font-normal text-white/75 sm:inline">| Pemantauan Risiko</span>
+                            </span>
+                            <span class="block text-[11px] font-normal text-white/75">Kanwil DJPb Sumatera Utara</span>
+                        </div>
                     </a>
                 </div>
 
@@ -42,40 +66,40 @@
                 <div class="hidden lg:flex lg:items-center lg:gap-1">
                     @if (auth()->user()->isPrivileged())
                         <a href="{{ route('dashboard.index') }}"
-                            class="rounded-md px-2.5 py-1.5 text-sm transition {{ request()->routeIs('dashboard.index') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-[#FAB715]' }}">
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('dashboard.index') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                             Dashboard Master
                         </a>
                         <a href="{{ route('persetujuan.index') }}"
-                            class="rounded-md px-2.5 py-1.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-[#FAB715]' }}">
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                             Persetujuan &amp; Validasi
                         </a>
                     @endif
                     @if (auth()->user()->bidang_id)
                         <a href="{{ route('dashboard.bidang') }}"
-                            class="rounded-md px-2.5 py-1.5 text-sm transition {{ request()->routeIs('dashboard.bidang') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-[#FAB715]' }}">
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('dashboard.bidang') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                             Dashboard Bidang
                         </a>
                     @endif
                     <a href="{{ route('risiko.index') }}"
-                        class="rounded-md px-2.5 py-1.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-[#FAB715]' }}">
+                        class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         Kejadian Risiko
                     </a>
                     <a href="{{ route('risiko.laporan') }}"
-                        class="rounded-md px-2.5 py-1.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-[#FAB715]' }}">
+                        class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         Laporan Mitigasi
                     </a>
                 </div>
 
                 {{-- Info User & Logout Desktop (>= lg) --}}
                 <div class="hidden lg:flex lg:items-center lg:gap-3 lg:text-sm">
-                    <span class="text-right">
-                        {{ auth()->user()->name }}
-                        <span class="text-white/70">({{ auth()->user()->role }})</span>
-                    </span>
+                    <div class="border-r border-white/20 pr-3 text-right leading-tight">
+                        <div class="font-medium text-white">{{ auth()->user()->name }}</div>
+                        <div class="text-[11px] text-white/75">{{ auth()->user()->role }}</div>
+                    </div>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit"
-                            class="rounded-md bg-[#FAB715] px-3 py-1.5 font-semibold text-slate-900 transition hover:bg-[#e6a300]">
+                            class="rounded-lg bg-[#FAB715] px-3.5 py-1.5 text-sm font-semibold text-slate-900 transition hover:bg-[#e6a300] focus:outline-none focus:ring-2 focus:ring-white/40">
                             Keluar
                         </button>
                     </form>
@@ -101,7 +125,7 @@
                     </div>
                 </a>
                 <button type="button" id="mobile-menu-close" aria-label="Tutup menu navigasi"
-                    class="rounded-md p-1.5 text-white/80 transition hover:bg-white/10 hover:text-[#FAB715]">
+                    class="rounded-lg p-1.5 text-white/80 transition hover:bg-white/10 hover:text-[#FAB715]">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -111,10 +135,8 @@
 
             {{-- Info Pengguna di Sidebar --}}
             <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
-                <p class="truncate text-sm font-semibold text-slate-800">{{ auth()->user()->name }}</p>
-                <span class="mt-1 inline-block rounded bg-[#005FAC]/10 px-2 py-0.5 text-xs font-medium text-[#005FAC]">
-                    {{ auth()->user()->role }}
-                </span>
+                <p class="truncate text-sm font-semibold text-slate-900">{{ auth()->user()->name }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">Peran: {{ auth()->user()->role }}</p>
             </div>
 
             {{-- Daftar Menu Navigasi Vertikal --}}
@@ -150,7 +172,7 @@
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit"
-                        class="w-full rounded-lg bg-[#FAB715] px-4 py-2 text-center text-sm font-semibold text-slate-900 shadow-xs transition hover:bg-[#e6a300]">
+                        class="w-full rounded-lg bg-[#FAB715] px-4 py-2 text-center text-sm font-semibold text-slate-900 transition hover:bg-[#e6a300]">
                         Keluar
                     </button>
                 </form>
@@ -158,20 +180,33 @@
         </aside>
     @endauth
 
-    <main class="mx-auto max-w-7xl px-4 py-6">
+    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         @if (session('success'))
-            <div class="mb-4 rounded border border-green-300 bg-green-100 px-4 py-2 text-green-800">
-                {{ session('success') }}
+            <div role="status"
+                class="mb-5 flex items-start gap-2.5 rounded-lg border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-900">
+                <svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                    stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+                <span>{{ session('success') }}</span>
             </div>
         @endif
         @if (session('error'))
-            <div class="mb-4 rounded border border-red-300 bg-red-100 px-4 py-2 text-red-800">
-                {{ session('error') }}
+            <div role="alert"
+                class="mb-5 flex items-start gap-2.5 rounded-lg border border-red-200 border-l-4 border-l-red-600 bg-red-50/80 px-4 py-3 text-sm text-red-900">
+                <svg class="mt-0.5 h-4 w-4 shrink-0 text-red-600" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                    stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                </svg>
+                <span>{{ session('error') }}</span>
             </div>
         @endif
         @if ($errors->any() && auth()->check())
-            <div class="mb-4 rounded border border-red-300 bg-red-100 px-4 py-2 text-red-800">
-                <ul class="ml-5 list-disc">
+            <div role="alert"
+                class="mb-5 rounded-lg border border-red-200 border-l-4 border-l-red-600 bg-red-50/80 px-4 py-3 text-sm text-red-900">
+                <p class="font-semibold">Mohon periksa kembali isian berikut:</p>
+                <ul class="mt-1 ml-5 list-disc space-y-0.5">
                     @foreach ($errors->all() as $e)
                         <li>{{ $e }}</li>
                     @endforeach

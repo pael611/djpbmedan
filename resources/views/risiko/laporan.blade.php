@@ -9,19 +9,18 @@
             'rejected' => 'Ditolak',
         ];
         $richTextClass =
-            'rich-text-content break-words [&_p]:mb-1 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:pl-0.5 [&_a]:break-all [&_a]:text-blue-700 [&_a]:underline [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic';
+            'rich-text-content break-words [&_p]:mb-1 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:pl-0.5 [&_a]:break-all [&_a]:text-[#005FAC] [&_a]:underline [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic';
     @endphp
 
     <div class="space-y-5">
         {{-- Header --}}
-        <div class="border-b border-slate-200 pb-3">
-            <h1 class="text-2xl font-bold text-[#005FAC]">Laporan Progres Mitigasi — {{ $tahun }}</h1>
-            <p class="mt-0.5 text-sm text-slate-500">Klik nomor ID risiko untuk membuka halaman detail, atau klik "Lihat
-                selengkapnya" pada uraian yang panjang.</p>
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi — {{ $tahun }}</h1>
+            <p class="mt-0.5 text-sm text-slate-500">Klik nomor ID risiko untuk membuka detail, atau klik "Lihat selengkapnya" pada uraian panjang.</p>
         </div>
 
         {{-- Filter --}}
-        <div class="[&>form]:mb-0">
+        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
             @include('partials.filter')
         </div>
 
@@ -46,13 +45,13 @@
                 $bidangPdf = request('bidang', request('bidang_id', ''));
             @endphp
             <form method="GET" action="{{ route('risiko.export-pdf') }}"
-                class="rounded-xl border border-slate-200 bg-white p-4">
-                <h2 class="mb-3 text-sm font-bold text-slate-900">Export PDF Laporan Risiko</h2>
+                class="rounded-xl border border-[#005FAC]/20 bg-[#005FAC]/[0.03] p-4">
+                <h2 class="mb-3 text-sm font-bold text-[#005FAC]">Export PDF Laporan Risiko</h2>
                 <div class="flex flex-wrap items-end gap-3 text-sm">
                     <div>
                         <label for="bidang-pdf" class="mb-1 block text-xs font-medium text-slate-600">Bidang</label>
                         <select id="bidang-pdf" name="bidang" required
-                            class="rounded-md border border-slate-300 px-2.5 py-1.5">
+                            class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                             <option value="">Pilih bidang</option>
                             @foreach ($bidangList as $bidang)
                                 <option value="{{ $bidang->kode }}" @selected($bidangPdf === $bidang->kode)>
@@ -62,10 +61,9 @@
                         </select>
                     </div>
                     <div>
-                        <label for="bulan-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Aktual sampai
-                            bulan</label>
+                        <label for="bulan-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Aktual sampai bulan</label>
                         <select id="bulan-aktual-pdf" name="bulan_aktual" required
-                            class="rounded-md border border-slate-300 px-2.5 py-1.5">
+                            class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                             @foreach ($bulanPdf as $nomorBulan => $namaBulan)
                                 <option value="{{ $namaBulan }}" @selected(request('bulan_aktual', $bulanPdf[now()->month]) === $namaBulan)>
                                     {{ $namaBulan }}
@@ -74,17 +72,15 @@
                         </select>
                     </div>
                     <div>
-                        <label for="tahun-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun
-                            aktual</label>
+                        <label for="tahun-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun aktual</label>
                         <input id="tahun-aktual-pdf" type="number" name="tahun_aktual" min="2020" max="2100"
                             value="{{ request('tahun_aktual', now()->year) }}" required
-                            class="w-24 rounded-md border border-slate-300 px-2.5 py-1.5">
+                            class="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                     </div>
                     <div>
-                        <label for="triwulan-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Triwulan
-                            rekomendasi</label>
+                        <label for="triwulan-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Triwulan rekomendasi</label>
                         <select id="triwulan-rekomendasi-pdf" name="triwulan_rekomendasi" required
-                            class="rounded-md border border-slate-300 px-2.5 py-1.5">
+                            class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                             @foreach ($triwulanPdf as $nomorTriwulan => $namaTriwulan)
                                 <option value="{{ $namaTriwulan }}" @selected(request('triwulan_rekomendasi', $triwulanPdf[(int) ceil(now()->month / 3) - 1]) === $namaTriwulan)>
                                     Triwulan {{ $namaTriwulan }}
@@ -93,14 +89,13 @@
                         </select>
                     </div>
                     <div>
-                        <label for="tahun-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun
-                            rekomendasi</label>
+                        <label for="tahun-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun rekomendasi</label>
                         <input id="tahun-rekomendasi-pdf" type="number" name="tahun_rekomendasi" min="2020"
                             max="2100" value="{{ request('tahun_rekomendasi', now()->year) }}" required
-                            class="w-24 rounded-md border border-slate-300 px-2.5 py-1.5">
+                            class="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                     </div>
                     <button type="submit"
-                        class="rounded-md bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#004b8a]">
+                        class="h-9 rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
                         Export PDF
                     </button>
                 </div>
@@ -113,17 +108,17 @@
                 <table class="w-full border-collapse text-left text-sm">
                     <thead class="bg-[#005FAC] text-xs font-semibold text-white">
                         <tr>
-                            <th class="border border-slate-300/30 px-3 py-2.5 text-center">ID</th>
-                            <th class="border border-slate-300/30 px-3 py-2.5">Bidang</th>
-                            <th class="min-w-[170px] border border-slate-300/30 px-3 py-2.5">Sasaran</th>
-                            <th class="min-w-[200px] border border-slate-300/30 px-3 py-2.5">Kejadian Risiko</th>
-                            <th class="whitespace-nowrap border border-slate-300/30 px-3 py-2.5">Besaran</th>
-                            <th class="whitespace-nowrap border border-slate-300/30 px-3 py-2.5">Kategori · Bobot</th>
-                            <th class="min-w-[180px] border border-slate-300/30 px-3 py-2.5">Rekomendasi</th>
-                            <th class="min-w-[220px] border border-slate-300/30 px-3 py-2.5">Rencana Mitigasi</th>
-                            <th class="whitespace-nowrap border border-slate-300/30 px-3 py-2.5">Periode</th>
-                            <th class="min-w-[240px] border border-slate-300/30 px-3 py-2.5">Progres</th>
-                            <th class="whitespace-nowrap border border-slate-300/30 px-3 py-2.5 text-center">Bukti</th>
+                            <th class="border border-white/20 px-3 py-2.5 text-center">ID</th>
+                            <th class="border border-white/20 px-3 py-2.5">Bidang</th>
+                            <th class="min-w-[170px] border border-white/20 px-3 py-2.5">Sasaran</th>
+                            <th class="min-w-[200px] border border-white/20 px-3 py-2.5">Kejadian Risiko</th>
+                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Besaran</th>
+                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Kategori · Bobot</th>
+                            <th class="min-w-[180px] border border-white/20 px-3 py-2.5">Rekomendasi</th>
+                            <th class="min-w-[220px] border border-white/20 px-3 py-2.5">Rencana Mitigasi</th>
+                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Periode</th>
+                            <th class="min-w-[240px] border border-white/20 px-3 py-2.5">Progres</th>
+                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5 text-center">Bukti</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,9 +144,9 @@
                                 $klasifikasiProyeksi = $r->proyeksi?->klasifikasiRekomendasi;
                             @endphp
                             @foreach ($baris as $i => $b)
-                                <tr class="align-top hover:bg-slate-50/60">
+                                <tr class="align-top transition hover:bg-slate-50/70">
                                     @if ($i === 0)
-                                        <td class="border border-slate-200 px-3 py-2.5 text-center whitespace-nowrap"
+                                        <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-center"
                                             rowspan="{{ $total }}">
                                             <a href="{{ route('risiko.show', $r) }}"
                                                 class="font-bold text-[#005FAC] hover:underline"
@@ -159,14 +154,13 @@
                                                 #{{ $r->id }}
                                             </a>
                                         </td>
-                                        <td class="border border-slate-200 px-3 py-2.5 whitespace-nowrap font-medium text-slate-800"
+                                        <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 font-medium text-slate-800"
                                             rowspan="{{ $total }}">
                                             {{ $r->bidang->nama }}
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             <div data-expandable-wrap>
-                                                <div data-expandable class="line-clamp-3 text-slate-700">
-                                                    {{ $r->sasaran }}</div>
+                                                <div data-expandable class="line-clamp-3 text-slate-700">{{ $r->sasaran }}</div>
                                                 <button type="button" data-expand-btn
                                                     class="mt-1 hidden text-xs font-medium text-[#005FAC] hover:underline">
                                                     Lihat selengkapnya
@@ -176,8 +170,7 @@
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             <div data-expandable-wrap>
                                                 <div data-expandable class="line-clamp-3 font-medium text-slate-900">
-                                                    <a href="{{ route('risiko.show', $r) }}"
-                                                        class="hover:text-[#005FAC] hover:underline">
+                                                    <a href="{{ route('risiko.show', $r) }}" class="hover:text-[#005FAC] hover:underline">
                                                         {{ $r->kejadian_risiko }}
                                                     </a>
                                                 </div>
@@ -187,39 +180,34 @@
                                                 </button>
                                             </div>
                                         </td>
-                                        <td class="border border-slate-200 px-3 py-2.5 whitespace-nowrap"
+                                        <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5"
                                             rowspan="{{ $total }}">
                                             <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
                                                 <span class="h-2.5 w-2.5 shrink-0 rounded-full"
                                                     style="background-color: {{ $klasifikasi['hex'] }}"></span>
                                                 {{ $r->besaran_risiko }}
-                                                <span
-                                                    class="text-xs font-normal text-slate-500">({{ $klasifikasi['label'] }})</span>
+                                                <span class="text-xs font-normal text-slate-500">({{ $klasifikasi['label'] }})</span>
                                             </span>
                                         </td>
-                                        <td class="border border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-600"
+                                        <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-xs text-slate-600"
                                             rowspan="{{ $total }}">
                                             {{ $r->kategori_risiko ?? '—' }} · {{ $r->bobot_area_dampak ?? '—' }}
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             @if ($r->proyeksi)
-                                                <div class="text-xs font-medium text-slate-500">TW
-                                                    {{ $r->proyeksi->triwulan }}/{{ $r->proyeksi->tahun }}</div>
+                                                <div class="text-xs font-medium text-slate-500">TW {{ $r->proyeksi->triwulan }}/{{ $r->proyeksi->tahun }}</div>
                                                 <div data-expandable-wrap class="mt-0.5">
-                                                    <div data-expandable class="line-clamp-3 text-slate-800">
-                                                        {{ $r->proyeksi->deskripsi_rekomendasi }}</div>
+                                                    <div data-expandable class="line-clamp-3 text-slate-800">{{ $r->proyeksi->deskripsi_rekomendasi }}</div>
                                                     <button type="button" data-expand-btn
                                                         class="mt-1 hidden text-xs font-medium text-[#005FAC] hover:underline">
                                                         Lihat selengkapnya
                                                     </button>
                                                 </div>
                                                 @if ($r->proyeksi->rekomendasi_besaran && $klasifikasiProyeksi)
-                                                    <div
-                                                        class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                                                    <div class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                                                         <span class="h-2 w-2 shrink-0 rounded-full"
                                                             style="background-color: {{ $klasifikasiProyeksi['hex'] }}"></span>
-                                                        Proyeksi {{ $r->proyeksi->rekomendasi_besaran }}
-                                                        ({{ $klasifikasiProyeksi['label'] }})
+                                                        Proyeksi {{ $r->proyeksi->rekomendasi_besaran }} ({{ $klasifikasiProyeksi['label'] }})
                                                     </div>
                                                 @endif
                                             @else
@@ -243,7 +231,7 @@
                                                 <div class="mt-1.5 text-xs text-slate-500">
                                                     {{ $statusLabel[$b['rn']->status_verifikasi] ?? 'Belum divalidasi' }}
                                                     @if ($b['rn']->bukti_path)
-                                                        · <a class="font-medium text-blue-700 hover:underline"
+                                                        · <a class="font-medium text-[#005FAC] hover:underline"
                                                             href="{{ route('rencana.evidence', $b['rn']) }}">Bukti</a>
                                                     @endif
                                                 </div>
@@ -253,7 +241,7 @@
                                         </td>
                                     @endif
 
-                                    <td class="border border-slate-200 px-3 py-2.5 whitespace-nowrap text-slate-700">
+                                    <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-slate-700">
                                         {{ $b['p'] ? $bulan[$b['p']->bulan] . ' ' . $b['p']->tahun : '—' }}
                                     </td>
                                     <td class="border border-slate-200 px-3 py-2.5">
@@ -274,9 +262,9 @@
                                             <span class="text-slate-400">—</span>
                                         @endif
                                     </td>
-                                    <td class="border border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">
+                                    <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-center">
                                         @if ($b['p'] && ($b['p']->bukti_path || $b['p']->file_bukti))
-                                            <a class="font-medium text-blue-700 hover:underline"
+                                            <a class="font-medium text-[#005FAC] hover:underline"
                                                 href="{{ route('progres.evidence', $b['p']) }}">Lihat</a>
                                         @else
                                             <span class="text-slate-400">—</span>
@@ -286,8 +274,7 @@
                             @endforeach
                         @empty
                             <tr>
-                                <td colspan="11" class="px-4 py-8 text-center text-slate-500">Tidak ada data laporan
-                                    untuk filter ini.</td>
+                                <td colspan="11" class="px-4 py-8 text-center text-slate-500">Tidak ada data laporan untuk filter ini.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -303,7 +290,6 @@
                 const btn = wrap.querySelector('[data-expand-btn]');
                 if (!content || !btn) return;
 
-                // Tampilkan tombol hanya jika teks benar-benar terpotong (lebih dari 3 baris)
                 if (content.scrollHeight > content.clientHeight + 2) {
                     btn.classList.remove('hidden');
                 }
