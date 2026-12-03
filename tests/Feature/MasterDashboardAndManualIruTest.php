@@ -28,13 +28,13 @@ class MasterDashboardAndManualIruTest extends TestCase
 
         $kejadian1 = Risiko::DAFTAR_KEJADIAN_RISIKO[1];
         $risiko = Risiko::factory()->create([
-            'bidang_id' => $bidang->aid,
-            'kejadian_risiko' => $kejadian1,
-            'level_kemungkinan' => 4,
-            'level_dampak' => 4,
-            'triwulan' => 3,
-            'tahun' => 2026,
-        ]);
+        'bidang_id' => $bidang->id,
+        'kejadian_risiko' => $kejadian1,
+        'level_kemungkinan' => 4,
+        'level_dampak' => 4,
+        'triwulan' => 3,
+        'tahun' => 2026,
+    ]);
 
         NilaiAwalRisiko::create([
             'tahun' => 2026,
