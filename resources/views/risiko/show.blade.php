@@ -498,9 +498,12 @@
                 </div>
                 <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi rencana mitigasi wajib diisi.</p>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <input type="file" name="bukti_mitigasi" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                       class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <label class="min-w-0 flex-1 text-xs font-medium text-slate-600">
+                    Bukti pendukung (opsional)
+                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                           class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                </label>
                 <button type="submit" class="rounded-lg bg-[#005FAC] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
                     Tambah Rencana
                 </button>
@@ -594,9 +597,12 @@
                                     </div>
                                     <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi rencana mitigasi wajib diisi.</p>
                                 </div>
-                                <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                                           @required(! auth()->user()->isPrivileged()) class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                                <div class="flex flex-wrap items-end justify-between gap-3">
+                                    <label class="min-w-0 flex-1 text-xs font-medium text-slate-600">
+                                        Bukti pendukung (opsional)
+                                        <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                               class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                                    </label>
                                     <button type="submit" class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#004b8a]">
                                         {{ auth()->user()->isPrivileged() ? 'Simpan' : 'Ajukan Ubah' }}
                                     </button>

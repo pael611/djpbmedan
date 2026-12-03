@@ -22,11 +22,11 @@ class MitigasiController extends Controller
 
         $data = $request->validate([
             'deskripsi_rencana' => ['required', 'string'],
-            'bukti_mitigasi' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+            'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
         ]);
         $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_rencana'], 'deskripsi_rencana');
-        $data['bukti_path'] = $this->storeEvidence($request);
+        $data['bukti_path'] = $request->hasFile('bukti_mitigasi') ? $this->storeEvidence($request) : null;
         $data['user_id'] = $request->user()->id;
         unset($data['bukti_mitigasi']);
         $data = array_merge($data, $this->verificationAttributes($request->user()));
@@ -44,12 +44,7 @@ class MitigasiController extends Controller
 
         $data = $request->validate([
             'deskripsi_rencana' => ['required', 'string'],
-            'bukti_mitigasi' => [
-                $request->user()->isPrivileged() ? 'nullable' : 'required',
-                'file',
-                'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
-                'max:10240',
-            ],
+            'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
         ]);
         $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_rencana'], 'deskripsi_rencana');

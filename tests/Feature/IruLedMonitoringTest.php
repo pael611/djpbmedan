@@ -739,17 +739,21 @@ class IruLedMonitoringTest extends TestCase
         $this->assertDatabaseCount('progres_mitigasi', 0);
     }
 
-    public function test_field_user_must_attach_evidence_to_a_mitigation_plan(): void
+    public function test_field_user_can_submit_mitigation_plan_without_attaching_evidence(): void
     {
         $risiko = Risiko::factory()->create();
         $user = $this->userFor($risiko->bidang);
 
         $this->actingAs($user)
             ->from(route('risiko.show', $risiko))
-            ->post(route('rencana.store', $risiko), ['deskripsi_rencana' => 'Rencana baru.'])
-            ->assertSessionHasErrors('bukti_mitigasi');
+            ->post(route('rencana.store', $risiko), ['deskripsi_rencana' => 'Rencana baru tanpa bukti.'])
+            ->assertRedirect();
 
-        $this->assertDatabaseCount('rencana_mitigasi', 0);
+        $this->assertDatabaseHas('rencana_mitigasi', [
+            'risiko_id' => $risiko->id,
+            'bukti_path' => null,
+            'status_verifikasi' => 'pending',
+        ]);
     }
 
     public function test_field_user_plan_edits_wait_for_evidence_approval(): void
