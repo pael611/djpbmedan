@@ -15,20 +15,20 @@ class RisikoPriorityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_risk_form_persists_optional_priority_attributes(): void
+    public function test_admin_risk_form_persists_priority_and_area_dampak_attributes(): void
     {
-        $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
-        $user = User::create([
-            'name' => 'Pengguna Bidang',
-            'username' => 'pengguna-bidang',
-            'email' => 'pengguna-bidang@example.test',
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'PPA I']);
+        $admin = User::create([
+            'name' => 'Admin',
+            'username' => 'admin-form-priority',
+            'email' => 'admin-form-priority@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
 
-        $response = $this->actingAs($user)->post(route('risiko.store'), [
-            'sasaran' => 'Meningkatkan kepatuhan',
+        $response = $this->actingAs($admin)->post(route('risiko.store'), [
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Dukungan manajemen yang efektif',
             'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[2],
             'jenis_risiko' => 'downside',
             'level_kemungkinan' => 3,
@@ -37,6 +37,7 @@ class RisikoPriorityTest extends TestCase
             'tahun' => 2026,
             'kategori_risiko' => 'Kepatuhan',
             'bobot_area_dampak' => 5,
+            'urutan_judgement' => 2,
         ]);
 
         $response->assertRedirect();
@@ -44,24 +45,26 @@ class RisikoPriorityTest extends TestCase
             'bidang_id' => $bidang->id,
             'kategori_risiko' => 'Kepatuhan',
             'bobot_area_dampak' => 5,
+            'area_dampak' => Risiko::AREA_DAMPAK[5],
+            'urutan_judgement' => 2,
         ]);
     }
 
     public function test_invalid_priority_attributes_are_rejected(): void
     {
-        $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
-        $user = User::create([
-            'name' => 'Pengguna Bidang',
-            'username' => 'pengguna-bidang',
-            'email' => 'pengguna-bidang@example.test',
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'PPA I']);
+        $admin = User::create([
+            'name' => 'Admin',
+            'username' => 'admin-invalid-priority',
+            'email' => 'admin-invalid-priority@example.test',
             'password' => 'password',
-            'role' => 'UMUM',
-            'bidang_id' => $bidang->id,
+            'role' => 'ADMIN',
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($admin)
             ->from(route('risiko.create'))
             ->post(route('risiko.store'), [
+                'bidang_id' => $bidang->id,
                 'sasaran' => 'Meningkatkan kepatuhan',
                 'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[2],
                 'jenis_risiko' => 'downside',
@@ -77,7 +80,7 @@ class RisikoPriorityTest extends TestCase
         $this->assertDatabaseCount('risiko', 0);
     }
 
-    public function test_report_orders_equal_scores_by_impact_weight_then_category(): void
+    public function test_report_orders_equal_scores_by_kmk_area_dampak_then_category_then_judgement(): void
     {
         $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
         $admin = User::create([
@@ -93,13 +96,14 @@ class RisikoPriorityTest extends TestCase
             ->get(route('risiko.laporan', ['tahun' => 2026]))
             ->assertOk()
             ->assertSeeInOrder([
-                'Prioritas kategori satu',
-                'Prioritas kategori dua',
-                'Prioritas area enam',
+                'Prioritas area satu kebijakan judgement satu',
+                'Prioritas area satu kebijakan judgement dua',
+                'Prioritas area satu reputasi',
+                'Prioritas area dua kebijakan',
             ]);
     }
 
-    public function test_pdf_report_orders_equal_scores_by_impact_weight_then_category(): void
+    public function test_pdf_report_orders_equal_scores_by_kmk_priority_rules(): void
     {
         $bidang = Bidang::create(['kode' => 'A', 'nama' => 'Bidang A']);
         $admin = User::create([
@@ -119,9 +123,10 @@ class RisikoPriorityTest extends TestCase
             ->withArgs(function (string $view, array $data): bool {
                 $this->assertSame('exports.risiko_pdf', $view);
                 $this->assertSame([
-                    'Prioritas kategori satu',
-                    'Prioritas kategori dua',
-                    'Prioritas area enam',
+                    'Prioritas area satu kebijakan judgement satu',
+                    'Prioritas area satu kebijakan judgement dua',
+                    'Prioritas area satu reputasi',
+                    'Prioritas area dua kebijakan',
                 ], array_map(
                     fn (array $report): string => $report['risiko']->kejadian_risiko,
                     $data['reports']
@@ -143,41 +148,53 @@ class RisikoPriorityTest extends TestCase
     }
 
     /**
-     * @return array{0: Risiko, 1: Risiko, 2: Risiko}
+     * @return array<int, Risiko>
      */
     private function createPrioritizedRisks(Bidang $bidang): array
     {
-        $areaSix = $bidang->risiko()->create([
-            'sasaran' => 'Sasaran area enam',
-            'kejadian_risiko' => 'Prioritas area enam',
+        $areaDua = $bidang->risiko()->create([
+            'sasaran' => 'Sasaran area dua',
+            'kejadian_risiko' => 'Prioritas area dua kebijakan',
             'level_kemungkinan' => 4,
             'level_dampak' => 4,
             'triwulan' => 4,
             'tahun' => 2026,
             'kategori_risiko' => 'Kebijakan',
-            'bobot_area_dampak' => 6,
+            'bobot_area_dampak' => 2,
         ]);
-        $categoryTwo = $bidang->risiko()->create([
-            'sasaran' => 'Sasaran kategori dua',
-            'kejadian_risiko' => 'Prioritas kategori dua',
+        $areaSatuReputasi = $bidang->risiko()->create([
+            'sasaran' => 'Sasaran area satu reputasi',
+            'kejadian_risiko' => 'Prioritas area satu reputasi',
             'level_kemungkinan' => 4,
             'level_dampak' => 4,
             'triwulan' => 4,
             'tahun' => 2026,
             'kategori_risiko' => 'Reputasi',
-            'bobot_area_dampak' => 7,
+            'bobot_area_dampak' => 1,
         ]);
-        $categoryOne = $bidang->risiko()->create([
-            'sasaran' => 'Sasaran kategori satu',
-            'kejadian_risiko' => 'Prioritas kategori satu',
+        $judgementDua = $bidang->risiko()->create([
+            'sasaran' => 'Sasaran judgement dua',
+            'kejadian_risiko' => 'Prioritas area satu kebijakan judgement dua',
             'level_kemungkinan' => 4,
             'level_dampak' => 4,
             'triwulan' => 4,
             'tahun' => 2026,
             'kategori_risiko' => 'Kebijakan',
-            'bobot_area_dampak' => 7,
+            'bobot_area_dampak' => 1,
+            'urutan_judgement' => 2,
+        ]);
+        $judgementSatu = $bidang->risiko()->create([
+            'sasaran' => 'Sasaran judgement satu',
+            'kejadian_risiko' => 'Prioritas area satu kebijakan judgement satu',
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'triwulan' => 4,
+            'tahun' => 2026,
+            'kategori_risiko' => 'Kebijakan',
+            'bobot_area_dampak' => 1,
+            'urutan_judgement' => 1,
         ]);
 
-        return [$areaSix, $categoryTwo, $categoryOne];
+        return [$areaDua, $areaSatuReputasi, $judgementDua, $judgementSatu];
     }
 }

@@ -53,20 +53,26 @@ Route::middleware('auth')->group(function () {
     // Mitigasi
     Route::post('/risiko/{risiko}/rencana', [MitigasiController::class, 'storeRencana'])->name('rencana.store');
     Route::put('/rencana/{rencana}', [MitigasiController::class, 'updateRencana'])->name('rencana.update');
+    Route::put('/rencana/{rencana}/ajukan-ulang', [MitigasiController::class, 'resubmitRencana'])->name('rencana.resubmit');
     Route::delete('/rencana/{rencana}', [MitigasiController::class, 'destroyRencana'])->name('rencana.destroy');
     Route::get('/rencana/{rencana}/bukti', [MitigasiController::class, 'evidenceRencana'])->name('rencana.evidence');
     Route::post('/rencana/{rencana}/verifikasi', [MitigasiController::class, 'verifyRencana'])->name('rencana.verify');
     Route::post('/rencana/{rencana}/progres', [MitigasiController::class, 'storeProgres'])->name('progres.store');
     Route::put('/progres/{progres}', [MitigasiController::class, 'updateProgres'])->name('progres.update');
+    Route::put('/progres/{progres}/ajukan-ulang', [MitigasiController::class, 'resubmitProgres'])->name('progres.resubmit');
     Route::delete('/progres/{progres}', [MitigasiController::class, 'destroyProgres'])->name('progres.destroy');
     Route::get('/progres/{progres}/bukti', [MitigasiController::class, 'evidenceProgres'])->name('progres.evidence');
     Route::post('/progres/{progres}/verifikasi', [MitigasiController::class, 'verifyProgres'])->name('progres.verify');
+
+    // Rekomendasi
     Route::post('/risiko/{risiko}/rekomendasi', [RekomendasiRisikoController::class, 'store'])
         ->name('rekomendasi.store');
     Route::put('/rekomendasi-risiko/{rekomendasiRisiko}', [RekomendasiRisikoController::class, 'update'])
         ->name('rekomendasi.update');
     Route::delete('/rekomendasi-risiko/{rekomendasiRisiko}', [RekomendasiRisikoController::class, 'destroy'])
         ->name('rekomendasi.destroy');
+
+    // Indikator & Pemantauan IRU
     Route::post('/risiko/{risiko}/indikator-iru', [IndikatorRisikoController::class, 'store'])
         ->name('indikator-iru.store');
     Route::put('/indikator-iru/{indikatorRisiko}', [IndikatorRisikoController::class, 'update'])
@@ -79,16 +85,22 @@ Route::middleware('auth')->group(function () {
         ->name('pemantauan-iru.store');
     Route::put('/pemantauan-iru/{pemantauanIru}', [PemantauanIruController::class, 'update'])
         ->name('pemantauan-iru.update');
+    Route::put('/pemantauan-iru/{pemantauanIru}/ajukan-ulang', [PemantauanIruController::class, 'resubmit'])
+        ->name('pemantauan-iru.resubmit');
+    Route::post('/pemantauan-iru/{pemantauanIru}/verifikasi', [PemantauanIruController::class, 'verify'])
+        ->name('pemantauan-iru.verify');
     Route::delete('/pemantauan-iru/{pemantauanIru}', [PemantauanIruController::class, 'destroy'])
         ->name('pemantauan-iru.destroy');
+    Route::get('/pemantauan-iru/{pemantauanIru}/bukti', [PemantauanIruController::class, 'evidence'])
+        ->name('pemantauan-iru.evidence');
+
+    // Loss Event Database (LED)
     Route::post('/risiko/{risiko}/led', [KejadianLedController::class, 'store'])
         ->name('kejadian-led.store');
     Route::put('/kejadian-led/{kejadianLed}', [KejadianLedController::class, 'update'])
         ->name('kejadian-led.update');
     Route::delete('/kejadian-led/{kejadianLed}', [KejadianLedController::class, 'destroy'])
         ->name('kejadian-led.destroy');
-    Route::get('/pemantauan-iru/{pemantauanIru}/bukti', [PemantauanIruController::class, 'evidence'])
-        ->name('pemantauan-iru.evidence');
     Route::post('/kejadian-led/{kejadianLed}/verifikasi', [KejadianLedController::class, 'verify'])
         ->name('kejadian-led.verify');
     Route::get('/kejadian-led/{kejadianLed}/bukti', [KejadianLedController::class, 'evidence'])

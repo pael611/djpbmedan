@@ -12,6 +12,10 @@ class PemantauanIru extends Model
     /** @use HasFactory<PemantauanIruFactory> */
     use HasFactory;
 
+    protected $attributes = [
+        'status_verifikasi' => 'approved',
+    ];
+
     protected $table = 'pemantauan_iru';
 
     protected $fillable = [
@@ -24,6 +28,10 @@ class PemantauanIru extends Model
         'jumlah_pegawai_perbaikan',
         'catatan_evaluasi',
         'bukti_path',
+        'status_verifikasi',
+        'diverifikasi_oleh',
+        'diverifikasi_pada',
+        'catatan_verifikasi',
     ];
 
     protected function casts(): array
@@ -31,6 +39,7 @@ class PemantauanIru extends Model
         return [
             'tanggal_pengukuran' => 'date',
             'nilai_aktual' => 'decimal:4',
+            'diverifikasi_pada' => 'datetime',
         ];
     }
 
@@ -42,6 +51,11 @@ class PemantauanIru extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function diverifikasiOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diverifikasi_oleh');
     }
 
     public function getStatusAttribute(): string

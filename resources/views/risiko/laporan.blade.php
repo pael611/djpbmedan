@@ -2,12 +2,16 @@
 @section('title', 'Laporan Mitigasi')
 @section('content')
     @php
-        $bulan = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $bulanSingkat = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         $statusLabel = [
             'pending' => 'Menunggu validasi',
-            'approved' => 'Terverifikasi',
+            'approved' => 'Disetujui',
             'rejected' => 'Ditolak',
         ];
+        $labelPeriode =
+            ($bulan ?? null) && isset($daftarBulan[$bulan])
+                ? $daftarBulan[$bulan] . ' ' . $tahun
+                : 'Tahun ' . $tahun;
         $richTextClass =
             'rich-text-content break-words [&_p]:mb-1 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:pl-0.5 [&_a]:break-all [&_a]:text-[#005FAC] [&_a]:underline [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic';
     @endphp
@@ -15,11 +19,11 @@
     <div class="space-y-5">
         {{-- Header --}}
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi — {{ $tahun }}</h1>
-            <p class="mt-0.5 text-sm text-slate-500">Klik nomor ID risiko untuk membuka detail, atau klik "Lihat selengkapnya" pada uraian panjang.</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi — {{ $labelPeriode }}</h1>
+            <p class="mt-0.5 text-sm text-slate-500">Menampilkan rencana &amp; progres terverifikasi (disetujui), diurutkan berdasarkan prioritas mitigasi.</p>
         </div>
 
-        {{-- Filter --}}
+        {{-- Filter (termasuk opsi perbulanan) --}}
         <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
             @include('partials.filter')
         </div>
@@ -28,18 +32,8 @@
         @if (auth()->user()->role === 'ADMIN')
             @php
                 $bulanPdf = [
-                    1 => 'Januari',
-                    'Februari',
-                    'Maret',
-                    'April',
-                    'Mei',
-                    'Juni',
-                    'Juli',
-                    'Agustus',
-                    'September',
-                    'Oktober',
-                    'November',
-                    'Desember',
+                    1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
                 ];
                 $triwulanPdf = ['I', 'II', 'III', 'IV'];
                 $bidangPdf = request('bidang', request('bidang_id', ''));
@@ -108,15 +102,15 @@
                 <table class="w-full border-collapse text-left text-sm">
                     <thead class="bg-[#005FAC] text-xs font-semibold text-white">
                         <tr>
-                            <th class="border border-white/20 px-3 py-2.5 text-center">ID</th>
+                            <th class="border border-white/20 px-3 py-2.5 text-center">Prioritas</th>
                             <th class="border border-white/20 px-3 py-2.5">Bidang</th>
                             <th class="min-w-[170px] border border-white/20 px-3 py-2.5">Sasaran</th>
                             <th class="min-w-[200px] border border-white/20 px-3 py-2.5">Kejadian Risiko</th>
                             <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Besaran</th>
-                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Kategori · Bobot</th>
+                            <th class="min-w-[150px] border border-white/20 px-3 py-2.5">Kategori · Area Dampak</th>
                             <th class="min-w-[180px] border border-white/20 px-3 py-2.5">Rekomendasi</th>
                             <th class="min-w-[220px] border border-white/20 px-3 py-2.5">Rencana Mitigasi</th>
-                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Periode</th>
+                            <th class="whitespace-nowrap border border-white/20 px-3 py-2.5">Bulan</th>
                             <th class="min-w-[240px] border border-white/20 px-3 py-2.5">Progres</th>
                             <th class="whitespace-nowrap border border-white/20 px-3 py-2.5 text-center">Bukti</th>
                         </tr>
@@ -124,6 +118,7 @@
                     <tbody>
                         @forelse ($risiko as $r)
                             @php
+                                $peringkat = $loop->iteration;
                                 $baris = [];
                                 foreach ($r->rencana as $rn) {
                                     $list = $rn->progres->isEmpty() ? [null] : $rn->progres->all();
@@ -151,8 +146,9 @@
                                             <a href="{{ route('risiko.show', $r) }}"
                                                 class="font-bold text-[#005FAC] hover:underline"
                                                 title="Lihat detail Risiko #{{ $r->id }}">
-                                                #{{ $r->id }}
+                                                #{{ $peringkat }}
                                             </a>
+                                            <div class="text-[11px] text-slate-400">ID {{ $r->id }}</div>
                                         </td>
                                         <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 font-medium text-slate-800"
                                             rowspan="{{ $total }}">
@@ -189,9 +185,10 @@
                                                 <span class="text-xs font-normal text-slate-500">({{ $klasifikasi['label'] }})</span>
                                             </span>
                                         </td>
-                                        <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-xs text-slate-600"
+                                        <td class="border border-slate-200 px-3 py-2.5 text-xs text-slate-600"
                                             rowspan="{{ $total }}">
-                                            {{ $r->kategori_risiko ?? '—' }} · {{ $r->bobot_area_dampak ?? '—' }}
+                                            <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '—' }}</div>
+                                            <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}</div>
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             @if ($r->proyeksi)
@@ -228,13 +225,14 @@
                                                         Lihat selengkapnya
                                                     </button>
                                                 </div>
-                                                <div class="mt-1.5 text-xs text-slate-500">
-                                                    {{ $statusLabel[$b['rn']->status_verifikasi] ?? 'Belum divalidasi' }}
-                                                    @if ($b['rn']->bukti_path)
-                                                        · <a class="font-medium text-[#005FAC] hover:underline"
-                                                            href="{{ route('rencana.evidence', $b['rn']) }}">Bukti</a>
-                                                    @endif
-                                                </div>
+                                                @if ($b['rn']->bukti_path)
+                                                    <div class="mt-2">
+                                                        <a class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                                                            href="{{ route('rencana.evidence', $b['rn']) }}">
+                                                            Lihat Bukti
+                                                        </a>
+                                                    </div>
+                                                @endif
                                             @else
                                                 <span class="text-slate-400">—</span>
                                             @endif
@@ -242,7 +240,7 @@
                                     @endif
 
                                     <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-slate-700">
-                                        {{ $b['p'] ? $bulan[$b['p']->bulan] . ' ' . $b['p']->tahun : '—' }}
+                                        {{ $b['p'] ? $bulanSingkat[$b['p']->bulan] . ' ' . $b['p']->tahun : '—' }}
                                     </td>
                                     <td class="border border-slate-200 px-3 py-2.5">
                                         @if ($b['p'])
@@ -255,17 +253,16 @@
                                                     Lihat selengkapnya
                                                 </button>
                                             </div>
-                                            <div class="mt-1.5 text-xs text-slate-500">
-                                                {{ $statusLabel[$b['p']->status_verifikasi] ?? 'Belum divalidasi' }}
-                                            </div>
                                         @else
                                             <span class="text-slate-400">—</span>
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-center">
                                         @if ($b['p'] && ($b['p']->bukti_path || $b['p']->file_bukti))
-                                            <a class="font-medium text-[#005FAC] hover:underline"
-                                                href="{{ route('progres.evidence', $b['p']) }}">Lihat</a>
+                                            <a class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#005FAC] transition hover:bg-slate-50"
+                                                href="{{ route('progres.evidence', $b['p']) }}">
+                                                Lihat Bukti
+                                            </a>
                                         @else
                                             <span class="text-slate-400">—</span>
                                         @endif

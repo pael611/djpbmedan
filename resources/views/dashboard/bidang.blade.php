@@ -2,7 +2,10 @@
 @section('title', 'Dashboard ' . $bidang->nama)
 @section('content')
     @php
-        $labelPeriode = $triwulan ? 'Triwulan ' . $triwulan . ' ' . $tahun : 'Tahun ' . $tahun;
+        $labelPeriode =
+            ($bulan ?? null) && isset($daftarBulan[$bulan])
+                ? $daftarBulan[$bulan] . ' ' . $tahun
+                : ($triwulan ? 'Triwulan ' . $triwulan . ' ' . $tahun : 'Tahun ' . $tahun);
         $jumlahTinggi = $risiko->filter(fn($r) => (int) $r->besaran_risiko >= 16)->count();
         $jumlahDenganProyeksi = $risiko->filter(fn($r) => $r->proyeksi !== null)->count();
     @endphp
@@ -14,10 +17,12 @@
                 <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Dashboard Bidang {{ $bidang->nama }}</h1>
                 <p class="mt-0.5 text-sm text-slate-500">Periode {{ $labelPeriode }} · {{ $risiko->count() }} kejadian risiko</p>
             </div>
-            <a href="{{ route('risiko.create') }}"
-                class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
-                + Tambah Kejadian Risiko
-            </a>
+            @if (auth()->user()->isPrivileged())
+                <a href="{{ route('risiko.create') }}"
+                    class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
+                    + Tambah Kejadian Risiko
+                </a>
+            @endif
         </div>
 
         {{-- Filter --}}
@@ -67,7 +72,7 @@
         {{-- Daftar Risiko Bidang --}}
         <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-                <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko</h2>
+                <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko (Urut Prioritas)</h2>
                 <span class="text-xs text-slate-500">{{ $risiko->count() }} data</span>
             </div>
 
@@ -75,9 +80,9 @@
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                         <tr>
-                            <th class="w-12 px-4 py-2.5">ID</th>
+                            <th class="w-16 px-4 py-2.5 text-center">Prioritas</th>
                             <th class="px-4 py-2.5">Kejadian Risiko &amp; Sasaran</th>
-                            <th class="whitespace-nowrap px-4 py-2.5">Kategori · Bobot</th>
+                            <th class="whitespace-nowrap px-4 py-2.5">Kategori · Area Dampak</th>
                             <th class="whitespace-nowrap px-4 py-2.5">Saat Ini</th>
                             <th class="whitespace-nowrap px-4 py-2.5">Proyeksi</th>
                             <th class="w-16 px-4 py-2.5 text-right">Aksi</th>
@@ -90,15 +95,19 @@
                                 $klasifikasiProyeksi = $r->proyeksi?->klasifikasiRekomendasi;
                             @endphp
                             <tr class="align-top transition hover:bg-slate-50/80">
-                                <td class="px-4 py-3 font-semibold text-slate-600">#{{ $r->id }}</td>
+                                <td class="px-4 py-3 text-center">
+                                    <div class="font-bold text-[#005FAC]">#{{ $loop->iteration }}</div>
+                                    <div class="text-[11px] text-slate-400">ID {{ $r->id }}</div>
+                                </td>
                                 <td class="px-4 py-3">
                                     <a href="{{ route('risiko.show', $r) }}" class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
                                         {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 90) }}
                                     </a>
                                     <p class="mt-0.5 text-xs text-slate-500">{{ \Illuminate\Support\Str::limit($r->sasaran, 95) }}</p>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
-                                    {{ $r->kategori_risiko ?? '—' }} · {{ $r->bobot_area_dampak ?? '—' }}
+                                <td class="px-4 py-3 text-xs text-slate-600">
+                                    <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '—' }}</div>
+                                    <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}</div>
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3">
                                     <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">

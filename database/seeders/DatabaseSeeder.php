@@ -36,5 +36,7 @@ class DatabaseSeeder extends Seeder
                 'bidang_id' => Bidang::where('kode', $kode)->value('id'),
             ]);
         }
+
+        $this->call(KetetapanIru2026Seeder::class);
     }
 }

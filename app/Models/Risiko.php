@@ -59,6 +59,155 @@ class Risiko extends Model
         self::DAFTAR_KEJADIAN_RISIKO[10] => 'SKKI',
     ];
 
+    /**
+     * Urutan prioritas Area Dampak sesuai Panduan Manajemen Risiko Kemenkeu (hal. 42).
+     * Nomor urut 1 = prioritas tertinggi, nomor urut 7 = prioritas terendah.
+     */
+    public const AREA_DAMPAK = [
+        1 => 'Beban Keuangan Negara / Keuangan Negara',
+        2 => 'Penurunan Reputasi / Peningkatan Reputasi',
+        3 => 'Sanksi Pidana, Perdata, dan/atau Administratif',
+        4 => 'Kecelakaan dan Penyakit Akibat Kerja',
+        5 => 'Gangguan Terhadap Layanan Organisasi / Peningkatan Layanan Organisasi',
+        6 => 'Inisiatif Strategis / Proyek',
+        7 => 'Penurunan Kinerja / Peningkatan Kinerja',
+    ];
+
+    /**
+     * Urutan prioritas Kategori Risiko sesuai Panduan Manajemen Risiko Kemenkeu (hal. 42–43).
+     * Nomor urut 1 = prioritas tertinggi, nomor urut 6 = prioritas terendah.
+     */
+    public const KATEGORI_RISIKO = [
+        'Kebijakan' => 1,
+        'Reputasi' => 2,
+        'Fraud' => 3,
+        'Legal' => 4,
+        'Kepatuhan' => 5,
+        'Operasional' => 6,
+    ];
+
+    public const JENIS_RISIKO = [
+        'downside' => 'Downside Risk',
+        'upside' => 'Upside Risk',
+    ];
+
+    /**
+     * Pemetaan otomatis terintegrasi untuk 10 Kejadian Risiko 2026:
+     * Bidang, Sasaran, Jenis Risiko, Area Dampak (1–7), Kategori Risiko (1–6), LK/LD awal & Besaran Awal 2026.
+     */
+    public const PROFIL_KEJADIAN_RISIKO = [
+        self::DAFTAR_KEJADIAN_RISIKO[1] => [
+            'bidang' => 'PPA_I',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[1]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 7,
+            'area_dampak' => self::AREA_DAMPAK[7],
+            'kategori_risiko' => 'Operasional',
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 19,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[2] => [
+            'bidang' => 'PPA_I',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[2]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 5,
+            'area_dampak' => self::AREA_DAMPAK[5],
+            'kategori_risiko' => 'Operasional',
+            'level_kemungkinan' => 1,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 15,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[3] => [
+            'bidang' => 'PAPK',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[3]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 7,
+            'area_dampak' => self::AREA_DAMPAK[7],
+            'kategori_risiko' => 'Kepatuhan',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 18,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[4] => [
+            'bidang' => 'PPA_II',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[4]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 1,
+            'area_dampak' => self::AREA_DAMPAK[1],
+            'kategori_risiko' => 'Kebijakan',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 18,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[5] => [
+            'bidang' => 'SKKI',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[5]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 2,
+            'area_dampak' => self::AREA_DAMPAK[2],
+            'kategori_risiko' => 'Kepatuhan',
+            'level_kemungkinan' => 2,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 16,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[6] => [
+            'bidang' => 'SKKI',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[6]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 2,
+            'area_dampak' => self::AREA_DAMPAK[2],
+            'kategori_risiko' => 'Reputasi',
+            'level_kemungkinan' => 1,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 15,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[7] => [
+            'bidang' => 'SKKI',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[7]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 2,
+            'area_dampak' => self::AREA_DAMPAK[2],
+            'kategori_risiko' => 'Fraud',
+            'level_kemungkinan' => 1,
+            'level_dampak' => 5,
+            'besaran_awal_2026' => 20,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[8] => [
+            'bidang' => 'SKKI',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[8]],
+            'jenis_risiko' => 'upside',
+            'bobot_area_dampak' => 2,
+            'area_dampak' => self::AREA_DAMPAK[2],
+            'kategori_risiko' => 'Reputasi',
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 19,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[9] => [
+            'bidang' => 'UMUM',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[9]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 1,
+            'area_dampak' => self::AREA_DAMPAK[1],
+            'kategori_risiko' => 'Legal',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 18,
+        ],
+        self::DAFTAR_KEJADIAN_RISIKO[10] => [
+            'bidang' => 'SKKI',
+            'sasaran' => self::SASARAN_PER_KEJADIAN[self::DAFTAR_KEJADIAN_RISIKO[10]],
+            'jenis_risiko' => 'downside',
+            'bobot_area_dampak' => 3,
+            'area_dampak' => self::AREA_DAMPAK[3],
+            'kategori_risiko' => 'Operasional',
+            'level_kemungkinan' => 2,
+            'level_dampak' => 4,
+            'besaran_awal_2026' => 16,
+        ],
+    ];
+
     public static function sasaranUntuk(?string $kejadianRisiko): ?string
     {
         if ($kejadianRisiko === null || $kejadianRisiko === '') {
@@ -77,19 +226,26 @@ class Risiko extends Model
         return self::BIDANG_PER_KEJADIAN[$kejadianRisiko] ?? null;
     }
 
-    public const KATEGORI_RISIKO = [
-        'Kebijakan' => 1,
-        'Reputasi' => 2,
-        'Fraud' => 3,
-        'Legal' => 4,
-        'Kepatuhan' => 5,
-        'Operasional' => 6,
-    ];
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function profilUntuk(?string $kejadianRisiko): ?array
+    {
+        if ($kejadianRisiko === null || $kejadianRisiko === '') {
+            return null;
+        }
 
-    public const JENIS_RISIKO = [
-        'downside' => 'Downside Risk',
-        'upside' => 'Upside Risk',
-    ];
+        return self::PROFIL_KEJADIAN_RISIKO[$kejadianRisiko] ?? null;
+    }
+
+    public static function areaDampakUntuk(?int $urutan): ?string
+    {
+        if ($urutan === null) {
+            return null;
+        }
+
+        return self::AREA_DAMPAK[$urutan] ?? null;
+    }
 
     protected $attributes = [
         'jenis_risiko' => 'downside',
@@ -101,7 +257,8 @@ class Risiko extends Model
         'bidang_id', 'sasaran', 'kejadian_risiko', 'jenis_risiko',
         'level_kemungkinan', 'level_dampak',
         'besaran_risiko', 'warna_risiko',
-        'triwulan', 'tahun', 'kategori_risiko', 'bobot_area_dampak',
+        'triwulan', 'tahun', 'kategori_risiko', 'area_dampak',
+        'bobot_area_dampak', 'urutan_judgement',
     ];
 
     protected static function booted(): void
@@ -113,6 +270,10 @@ class Risiko extends Model
                 (int) $risiko->level_dampak
             );
             $risiko->warna_risiko = self::klasifikasi($risiko->besaran_risiko)['kode'];
+
+            if ($risiko->bobot_area_dampak && ! $risiko->area_dampak) {
+                $risiko->area_dampak = self::areaDampakUntuk((int) $risiko->bobot_area_dampak);
+            }
         });
     }
 
@@ -142,10 +303,28 @@ class Risiko extends Model
         return $this->hasMany(KejadianLed::class);
     }
 
+    public function riwayatPerubahan(): HasMany
+    {
+        return $this->hasMany(RiwayatPerubahan::class, 'risiko_id')->latest('terjadi_pada');
+    }
+
     // ---------- Helper ----------
     public function getKlasifikasiAttribute(): array
     {
         return self::klasifikasi($this->besaran_risiko);
+    }
+
+    /** Sesuai KMK Selera Risiko (hal. 44): besaran >= 12 (Sedang/Tinggi/Sangat Tinggi) wajib IRU & mitigasi. */
+    public function isRisikoUtama(): bool
+    {
+        return (int) $this->besaran_risiko >= 12;
+    }
+
+    public function getLabelSeleraRisikoAttribute(): string
+    {
+        return $this->isRisikoUtama()
+            ? 'Risiko Utama (Wajib Mitigasi)'
+            : 'Area Penerimaan Risiko';
     }
 
     /** Rekomendasi terbaru yang memiliki level kemungkinan dan dampak. */
@@ -167,6 +346,14 @@ class Risiko extends Model
         return $user->isPrivileged() || $user->bidang_id === $this->bidang_id;
     }
 
+    /**
+     * Pengurutan Prioritas Mitigasi sesuai Panduan Manajemen Risiko Kemenkeu (hal. 42–43):
+     * 1. Besaran risiko tertinggi -> terendah (DESC)
+     * 2. Urutan Area Dampak 1 (Beban Keuangan Negara) -> 7 (Penurunan Kinerja) (ASC)
+     * 3. Urutan Kategori Risiko 1 (Kebijakan) -> 6 (Operasional) (ASC)
+     * 4. Judgement Pimpinan UPR (ASC, NULL terakhir)
+     * 5. ID (ASC)
+     */
     #[Scope]
     protected function orderByPriority(Builder $query): void
     {
@@ -178,8 +365,10 @@ class Risiko extends Model
         $query
             ->orderByDesc('besaran_risiko')
             ->orderByRaw('CASE WHEN bobot_area_dampak IS NULL THEN 1 ELSE 0 END')
-            ->orderByDesc('bobot_area_dampak')
+            ->orderBy('bobot_area_dampak')
             ->orderByRaw($categoryOrder.' ELSE 7 END', array_keys(self::KATEGORI_RISIKO))
+            ->orderByRaw('CASE WHEN urutan_judgement IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('urutan_judgement')
             ->orderBy('id');
     }
 }

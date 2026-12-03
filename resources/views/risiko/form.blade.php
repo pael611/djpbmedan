@@ -33,14 +33,8 @@
                 &larr; Kembali ke Daftar Kejadian Risiko
             </a>
             <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-[#005FAC]">{{ $risiko->exists ? 'Ubah' : 'Tambah' }} Kejadian Risiko</h1>
-            <p class="mt-0.5 text-sm text-slate-500">Pilih kejadian risiko, tentukan level kemungkinan dan dampak, lalu simpan.</p>
+            <p class="mt-0.5 text-sm text-slate-500">Pilih kejadian risiko baku agar Bidang, Sasaran, Area Dampak, Kategori, dan Prioritas terisi otomatis.</p>
         </div>
-
-        @if ($risiko->exists && !auth()->user()->isPrivileged())
-            <p class="rounded-lg border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/80 px-4 py-2.5 text-sm text-amber-900">
-                Perubahan akan dikirim sebagai pengajuan dan baru berlaku setelah disetujui Admin atau SKKI.
-            </p>
-        @endif
 
         <form method="POST" action="{{ $risiko->exists ? route('risiko.update', $risiko) : route('risiko.store') }}"
             class="space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -49,9 +43,9 @@
                 @method('PUT')
             @endif
 
-            {{-- Bagian 1: Informasi Dasar Risiko --}}
+            {{-- Bagian 1: Informasi Dasar Risiko (saling terhubung otomatis) --}}
             <div class="space-y-4">
-                <h2 class="text-sm font-bold text-[#005FAC]">1. Informasi Risiko</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">1. Informasi Risiko (Terhubung Otomatis)</h2>
 
                 @if (auth()->user()->isPrivileged())
                     <div>
@@ -67,12 +61,19 @@
                 <div>
                     <label for="kejadian_risiko" class="mb-1 block text-sm font-medium text-slate-700">Kejadian Risiko</label>
                     <select id="kejadian_risiko" name="kejadian_risiko" required
-                        data-user-bidang="{{ $kodeBidangPengguna }}" class="{{ $inputClass }}">
+                        data-user-bidang="{{ $kodeBidangPengguna }}" data-is-edit="{{ $risiko->exists ? '1' : '0' }}" class="{{ $inputClass }}">
                         <option value="">-- Pilih Kejadian Risiko --</option>
                         @foreach ($daftarKejadian as $nomor => $namaKejadian)
+                            @php($profil = \App\Models\Risiko::profilUntuk($namaKejadian))
                             <option value="{{ $namaKejadian }}"
                                 data-bidang="{{ \App\Models\Risiko::bidangKodeUntuk($namaKejadian) }}"
                                 data-sasaran="{{ \App\Models\Risiko::sasaranUntuk($namaKejadian) }}"
+                                data-jenis="{{ $profil['jenis_risiko'] ?? 'downside' }}"
+                                data-area-urutan="{{ $profil['bobot_area_dampak'] ?? '' }}"
+                                data-kategori="{{ $profil['kategori_risiko'] ?? '' }}"
+                                data-lk="{{ $profil['level_kemungkinan'] ?? '' }}"
+                                data-ld="{{ $profil['level_dampak'] ?? '' }}"
+                                data-besaran-awal="{{ $profil['besaran_awal_2026'] ?? '' }}"
                                 @selected($selectedKejadian === $namaKejadian)>
                                 {{ $nomor }}. {{ $namaKejadian }}
                             </option>
@@ -88,7 +89,7 @@
                     <textarea id="sasaran" name="sasaran" rows="2" required readonly
                         placeholder="Otomatis terisi sesuai Kejadian Risiko yang dipilih…"
                         class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-[#005FAC] focus:outline-none">{{ $sasaranTerpilih }}</textarea>
-                    <p class="mt-1 text-xs text-slate-500">Hanya menampilkan kejadian risiko milik bidang terpilih; sasaran organisasi terisi otomatis.</p>
+                    <p class="mt-1 text-xs text-slate-500">Hanya menampilkan kejadian risiko milik bidang terpilih; sasaran, area dampak, kategori, dan besaran awal terisi otomatis.</p>
                 </div>
 
                 <div>
@@ -129,8 +130,8 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm">
-                    <span class="text-slate-600">Hasil Perhitungan Besaran Risiko</span>
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm">
+                    <span class="text-slate-600">Hasil Besaran &amp; Selera Risiko</span>
                     <span class="inline-flex items-center gap-2 font-bold text-slate-900">
                         <span id="preview-dot" class="h-3 w-3 rounded-full"></span>
                         <span id="preview"></span>
@@ -154,46 +155,61 @@
                 </div>
             </div>
 
-            {{-- Bagian 3: Informasi Tambahan (Opsional) --}}
+            {{-- Bagian 3: Prioritas Mitigasi (Area Dampak & Kategori Risiko) --}}
             <div class="space-y-4 border-t border-slate-100 pt-5">
-                <h2 class="text-sm font-bold text-[#005FAC]">3. Informasi Tambahan (Opsional)</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">3. Penentuan Prioritas Mitigasi (Panduan Kemenkeu)</h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="kategori_risiko" class="mb-1 block text-sm font-medium text-slate-700">Kategori Risiko</label>
-                        <select id="kategori_risiko" name="kategori_risiko" class="{{ $inputClass }}">
+                        <label for="bobot_area_dampak" class="mb-1 block text-sm font-medium text-slate-700">Prioritas Area Dampak (1 Tertinggi – 7 Terendah)</label>
+                        <select id="bobot_area_dampak" name="bobot_area_dampak" class="{{ $inputClass }}">
                             <option value="">Tidak dipilih</option>
-                            @foreach (\App\Models\Risiko::KATEGORI_RISIKO as $kategori => $urutan)
-                                <option value="{{ $kategori }}" @selected(old('kategori_risiko', $risiko->kategori_risiko) === $kategori)>{{ $kategori }}</option>
+                            @foreach (\App\Models\Risiko::AREA_DAMPAK as $urutan => $namaArea)
+                                <option value="{{ $urutan }}" @selected((int) old('bobot_area_dampak', $risiko->bobot_area_dampak) === $urutan)>
+                                    {{ $urutan }}. {{ $namaArea }}
+                                </option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label for="bobot_area_dampak" class="mb-1 block text-sm font-medium text-slate-700">Bobot Area Dampak (1–7)</label>
-                        <input id="bobot_area_dampak" type="number" name="bobot_area_dampak" min="1" max="7"
-                            placeholder="Kosongkan jika belum ada"
-                            value="{{ old('bobot_area_dampak', $risiko->bobot_area_dampak) }}"
-                            class="{{ $inputClass }}">
+                        <label for="kategori_risiko" class="mb-1 block text-sm font-medium text-slate-700">Prioritas Kategori Risiko (1–6)</label>
+                        <select id="kategori_risiko" name="kategori_risiko" class="{{ $inputClass }}">
+                            <option value="">Tidak dipilih</option>
+                            @foreach (\App\Models\Risiko::KATEGORI_RISIKO as $kategori => $urutan)
+                                <option value="{{ $kategori }}" @selected(old('kategori_risiko', $risiko->kategori_risiko) === $kategori)>
+                                    {{ $urutan }}. Risiko {{ $kategori }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
 
-                @if (auth()->user()->isAdministrator())
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="nilai_awal_tahun" class="mb-1 block text-sm font-medium text-slate-700">
-                            Nilai Risiko Awal Tahun (<span id="label-pxx">P{{ substr((string) $tahunForm, -2) }}</span>, skala 1–25)
-                        </label>
-                        <input id="nilai_awal_tahun" type="number" name="nilai_awal_tahun" min="1" max="25"
-                            placeholder="Khusus Admin" value="{{ old('nilai_awal_tahun', $nilaiAwalTahun ?? null) }}"
-                            class="{{ $inputClass }} sm:max-w-xs">
+                        <label for="urutan_judgement" class="mb-1 block text-sm font-medium text-slate-700">Urutan Judgement Pimpinan UPR (Opsional)</label>
+                        <input id="urutan_judgement" type="number" name="urutan_judgement" min="1" max="100"
+                            placeholder="Diisi jika besaran, area, &amp; kategori sama"
+                            value="{{ old('urutan_judgement', $risiko->urutan_judgement) }}"
+                            class="{{ $inputClass }}">
                     </div>
-                @endif
+                    @if (auth()->user()->isAdministrator())
+                        <div>
+                            <label for="nilai_awal_tahun" class="mb-1 block text-sm font-medium text-slate-700">
+                                Nilai Risiko Awal Tahun (<span id="label-pxx">P{{ substr((string) $tahunForm, -2) }}</span>, skala 1–25)
+                            </label>
+                            <input id="nilai_awal_tahun" type="number" name="nilai_awal_tahun" min="1" max="25"
+                                placeholder="Khusus Admin" value="{{ old('nilai_awal_tahun', $nilaiAwalTahun ?? null) }}"
+                                class="{{ $inputClass }}">
+                        </div>
+                    @endif
+                </div>
             </div>
 
             {{-- Tombol Aksi --}}
             <div class="flex items-center gap-3 border-t border-slate-100 pt-5">
                 <button type="submit"
                     class="rounded-lg bg-[#005FAC] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
-                    {{ $risiko->exists && !auth()->user()->isPrivileged() ? 'Ajukan Perubahan' : 'Simpan Risiko' }}
+                    Simpan Risiko
                 </button>
                 <a href="{{ url()->previous() }}"
                     class="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
@@ -216,11 +232,11 @@
             return matriksBesaranRisiko[kemungkinan - 1][dampak - 1];
         }
 
-        const warna = b => b >= 20 ? ['#B71C1C', 'Sangat Tinggi'] :
-            b >= 16 ? ['#E65100', 'Tinggi'] :
-            b >= 12 ? ['#F9A825', 'Sedang'] :
-            b >= 6 ? ['#1B5E20', 'Rendah'] :
-            ['#0D47A1', 'Sangat Rendah'];
+        const warna = b => b >= 20 ? ['#B71C1C', 'Sangat Tinggi · Risiko Utama'] :
+            b >= 16 ? ['#E65100', 'Tinggi · Risiko Utama'] :
+            b >= 12 ? ['#F9A825', 'Sedang · Risiko Utama'] :
+            b >= 6 ? ['#1B5E20', 'Rendah · Area Penerimaan'] :
+            ['#0D47A1', 'Sangat Rendah · Area Penerimaan'];
 
         function hitung() {
             const kemungkinan = Number(document.getElementById('k').value);
@@ -251,15 +267,32 @@
         const bidangEl = document.getElementById('bidang_id');
         const kejadianEl = document.getElementById('kejadian_risiko');
         const sasaranEl = document.getElementById('sasaran');
+        const jenisEl = document.getElementById('jenis_risiko');
+        const areaEl = document.getElementById('bobot_area_dampak');
+        const kategoriEl = document.getElementById('kategori_risiko');
+        const lkEl = document.getElementById('k');
+        const ldEl = document.getElementById('d');
+        const nilaiAwalEl = document.getElementById('nilai_awal_tahun');
 
-        function syncSasaran() {
+        function syncProfil(applyDefaults = false) {
             if (!kejadianEl || !sasaranEl) return;
-            const selectedOption = kejadianEl.options[kejadianEl.selectedIndex];
-            const mapped = selectedOption ? (selectedOption.dataset.sasaran || '') : '';
-            sasaranEl.value = mapped || '';
+            const opt = kejadianEl.options[kejadianEl.selectedIndex];
+            sasaranEl.value = opt ? (opt.dataset.sasaran || '') : '';
+
+            if (!opt || !opt.value || !applyDefaults) return;
+
+            if (jenisEl && opt.dataset.jenis) jenisEl.value = opt.dataset.jenis;
+            if (areaEl && opt.dataset.areaUrutan) areaEl.value = opt.dataset.areaUrutan;
+            if (kategoriEl && opt.dataset.kategori) kategoriEl.value = opt.dataset.kategori;
+            if (lkEl && opt.dataset.lk) lkEl.value = opt.dataset.lk;
+            if (ldEl && opt.dataset.ld) ldEl.value = opt.dataset.ld;
+            if (nilaiAwalEl && !nilaiAwalEl.value && opt.dataset.besaranAwal) {
+                nilaiAwalEl.value = opt.dataset.besaranAwal;
+            }
+            hitung();
         }
 
-        function filterKejadianByBidang() {
+        function filterKejadianByBidang(applyDefaults = false) {
             if (!kejadianEl) return;
 
             const activeBidangKode = bidangEl
@@ -288,15 +321,16 @@
                 kejadianEl.value = visibleOptions[0].value;
             }
 
-            syncSasaran();
+            syncProfil(applyDefaults);
         }
 
         if (bidangEl) {
-            bidangEl.addEventListener('change', filterKejadianByBidang);
+            bidangEl.addEventListener('change', () => filterKejadianByBidang(true));
         }
         if (kejadianEl) {
-            kejadianEl.addEventListener('change', syncSasaran);
-            filterKejadianByBidang();
+            const isEdit = kejadianEl.dataset.isEdit === '1';
+            kejadianEl.addEventListener('change', () => syncProfil(true));
+            filterKejadianByBidang(!isEdit);
         }
     </script>
 @endsection

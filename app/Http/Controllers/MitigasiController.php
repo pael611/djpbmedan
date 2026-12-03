@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
 use App\Models\Risiko;
+use App\Models\RiwayatPerubahan;
 use App\Models\User;
 use App\Support\RichTextSanitizer;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class MitigasiController extends Controller
         $risiko->rencana()->create($data);
 
         return back()->with('success', $request->user()->isPrivileged()
-            ? 'Rencana mitigasi ditambahkan dan divalidasi.'
+            ? 'Rencana mitigasi ditambahkan dan disetujui.'
             : 'Rencana mitigasi ditambahkan dan menunggu validasi Admin atau SKKI.');
     }
 
@@ -66,6 +67,7 @@ class MitigasiController extends Controller
             return back()->with('success', 'Perubahan rencana mitigasi diajukan untuk persetujuan Admin atau SKKI.');
         }
 
+        $sebelum = $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi']);
         $buktiLama = $rencana->bukti_path;
         if ($request->hasFile('bukti_mitigasi')) {
             $data['bukti_path'] = $this->storeEvidence($request);
@@ -73,11 +75,69 @@ class MitigasiController extends Controller
         $data = array_merge($data, $this->verificationAttributes($request->user()));
         $rencana->update($data);
 
+        RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: $rencana->id,
+            aksi: 'edited',
+            risikoId: $rencana->risiko_id,
+            ringkasan: "Perubahan Rencana Mitigasi #{$rencana->id}",
+            dataSebelum: $sebelum,
+            dataSesudah: $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi']),
+            dilakukanOleh: $request->user()->id
+        );
+
         if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
             Storage::disk('local')->delete($buktiLama);
         }
 
-        return back()->with('success', 'Rencana mitigasi diperbarui dan divalidasi.');
+        return back()->with('success', 'Rencana mitigasi diperbarui dan disetujui.');
+    }
+
+    /** PIC memperbaiki dan mengajukan ulang rencana mitigasi yang ditolak. */
+    public function resubmitRencana(Request $request, RencanaMitigasi $rencana)
+    {
+        abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
+        abort_unless($rencana->status_verifikasi === 'rejected', 422, 'Hanya rencana yang ditolak yang dapat diajukan ulang.');
+
+        $data = $request->validate([
+            'deskripsi_rencana' => ['required', 'string'],
+            'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+        ]);
+        $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
+        $this->ensureRichTextIsNotEmpty($data['deskripsi_rencana'], 'deskripsi_rencana');
+        unset($data['bukti_mitigasi']);
+
+        $sebelum = $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi', 'catatan_verifikasi']);
+        $alasanSebelumnya = $rencana->catatan_verifikasi;
+        $buktiLama = $rencana->bukti_path;
+
+        if ($request->hasFile('bukti_mitigasi')) {
+            $data['bukti_path'] = $this->storeEvidence($request);
+        }
+
+        $data['status_verifikasi'] = 'pending';
+        $data['diverifikasi_oleh'] = null;
+        $data['diverifikasi_pada'] = null;
+        $data['catatan_verifikasi'] = null;
+        $rencana->update($data);
+
+        RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: $rencana->id,
+            aksi: 'resubmitted',
+            risikoId: $rencana->risiko_id,
+            ringkasan: "Pengajuan ulang Rencana Mitigasi #{$rencana->id}",
+            dataSebelum: $sebelum,
+            dataSesudah: $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi']),
+            alasan: $alasanSebelumnya,
+            dilakukanOleh: $request->user()->id
+        );
+
+        if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
+            Storage::disk('local')->delete($buktiLama);
+        }
+
+        return back()->with('success', 'Perbaikan rencana mitigasi berhasil diajukan ulang untuk validasi.');
     }
 
     public function destroyRencana(Request $request, RencanaMitigasi $rencana)
@@ -90,11 +150,25 @@ class MitigasiController extends Controller
             return back()->with('success', 'Penghapusan rencana mitigasi diajukan untuk persetujuan Admin atau SKKI.');
         }
 
+        $snapshot = $rencana->toArray();
+        $risikoId = $rencana->risiko_id;
+        $rencanaId = $rencana->id;
+
         $this->deleteEvidence($rencana);
         foreach ($rencana->progres as $progres) {
             $this->deleteEvidence($progres);
         }
         $rencana->delete();
+
+        RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: $rencanaId,
+            aksi: 'deleted',
+            risikoId: $risikoId,
+            ringkasan: "Penghapusan Rencana Mitigasi #{$rencanaId}",
+            dataSebelum: $snapshot,
+            dilakukanOleh: $request->user()->id
+        );
 
         return back()->with('success', 'Rencana mitigasi dihapus.');
     }
@@ -114,7 +188,7 @@ class MitigasiController extends Controller
         $rencana->progres()->create($data);
 
         return back()->with('success', $request->user()->isPrivileged()
-            ? 'Progres mitigasi ditambahkan dan divalidasi.'
+            ? 'Progres mitigasi ditambahkan dan disetujui.'
             : 'Progres mitigasi ditambahkan dan menunggu validasi Admin atau SKKI.');
     }
 
@@ -139,6 +213,7 @@ class MitigasiController extends Controller
             return back()->with('success', 'Perubahan progres mitigasi diajukan untuk persetujuan Admin atau SKKI.');
         }
 
+        $sebelum = $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'bukti_path', 'status_verifikasi']);
         $buktiLama = $progres->bukti_path;
         $fileBuktiLama = $progres->file_bukti;
         if ($request->hasFile('bukti_mitigasi')) {
@@ -148,6 +223,17 @@ class MitigasiController extends Controller
         $data = array_merge($data, $this->verificationAttributes($request->user()));
         $progres->update($data);
 
+        RiwayatPerubahan::catat(
+            modelType: 'progres',
+            modelId: $progres->id,
+            aksi: 'edited',
+            risikoId: $progres->rencana->risiko_id,
+            ringkasan: "Perubahan Progres Mitigasi ({$progres->bulan}/{$progres->tahun})",
+            dataSebelum: $sebelum,
+            dataSesudah: $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'bukti_path', 'status_verifikasi']),
+            dilakukanOleh: $request->user()->id
+        );
+
         if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
             Storage::disk('local')->delete($buktiLama);
         }
@@ -155,7 +241,56 @@ class MitigasiController extends Controller
             Storage::disk('public')->delete($fileBuktiLama);
         }
 
-        return back()->with('success', 'Progres mitigasi diperbarui dan divalidasi.');
+        return back()->with('success', 'Progres mitigasi diperbarui dan disetujui.');
+    }
+
+    /** PIC memperbaiki dan mengajukan ulang progres mitigasi yang ditolak. */
+    public function resubmitProgres(Request $request, ProgresMitigasi $progres)
+    {
+        abort_unless($progres->rencana->risiko->bolehDiaksesOleh($request->user()), 403);
+        abort_unless($progres->status_verifikasi === 'rejected', 422, 'Hanya progres yang ditolak yang dapat diajukan ulang.');
+
+        $data = $this->validatedProgress($request, false);
+        $data['deskripsi_progres'] = $this->sanitizeRichText($data['deskripsi_progres']);
+        $this->ensureRichTextIsNotEmpty($data['deskripsi_progres'], 'deskripsi_progres');
+        unset($data['bukti_mitigasi']);
+
+        $sebelum = $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'bukti_path', 'status_verifikasi', 'catatan_verifikasi']);
+        $alasanSebelumnya = $progres->catatan_verifikasi;
+        $buktiLama = $progres->bukti_path;
+        $fileBuktiLama = $progres->file_bukti;
+
+        if ($request->hasFile('bukti_mitigasi')) {
+            $data['bukti_path'] = $this->storeEvidence($request);
+            $data['file_bukti'] = null;
+        }
+
+        $data['status_verifikasi'] = 'pending';
+        $data['diverifikasi_oleh'] = null;
+        $data['diverifikasi_pada'] = null;
+        $data['catatan_verifikasi'] = null;
+        $progres->update($data);
+
+        RiwayatPerubahan::catat(
+            modelType: 'progres',
+            modelId: $progres->id,
+            aksi: 'resubmitted',
+            risikoId: $progres->rencana->risiko_id,
+            ringkasan: "Pengajuan ulang Progres Mitigasi ({$progres->bulan}/{$progres->tahun})",
+            dataSebelum: $sebelum,
+            dataSesudah: $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'bukti_path', 'status_verifikasi']),
+            alasan: $alasanSebelumnya,
+            dilakukanOleh: $request->user()->id
+        );
+
+        if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
+            Storage::disk('local')->delete($buktiLama);
+        }
+        if ($fileBuktiLama && isset($data['bukti_path'])) {
+            Storage::disk('public')->delete($fileBuktiLama);
+        }
+
+        return back()->with('success', 'Perbaikan progres mitigasi berhasil diajukan ulang untuk validasi.');
     }
 
     public function destroyProgres(Request $request, ProgresMitigasi $progres)
@@ -168,8 +303,23 @@ class MitigasiController extends Controller
             return back()->with('success', 'Penghapusan progres diajukan untuk persetujuan Admin atau SKKI.');
         }
 
+        $snapshot = $progres->toArray();
+        $risikoId = $progres->rencana->risiko_id;
+        $progresId = $progres->id;
+        $periode = "{$progres->bulan}/{$progres->tahun}";
+
         $this->deleteEvidence($progres);
         $progres->delete();
+
+        RiwayatPerubahan::catat(
+            modelType: 'progres',
+            modelId: $progresId,
+            aksi: 'deleted',
+            risikoId: $risikoId,
+            ringkasan: "Penghapusan Progres Mitigasi ({$periode})",
+            dataSebelum: $snapshot,
+            dilakukanOleh: $request->user()->id
+        );
 
         return back()->with('success', 'Progres mitigasi dihapus.');
     }
@@ -180,9 +330,25 @@ class MitigasiController extends Controller
         $data = $this->validatedVerification($request);
         abort_unless($rencana->status_verifikasi === 'pending', 422);
 
+        $sebelum = $rencana->only(['deskripsi_rencana', 'status_verifikasi']);
         $this->applyVerification($rencana, $request->user(), $data);
 
-        return back()->with('success', 'Validasi rencana mitigasi berhasil disimpan.');
+        if ($data['status_verifikasi'] === 'rejected') {
+            RiwayatPerubahan::catat(
+                modelType: 'rencana',
+                modelId: $rencana->id,
+                aksi: 'rejected',
+                risikoId: $rencana->risiko_id,
+                ringkasan: "Penolakan Rencana Mitigasi #{$rencana->id}",
+                dataSebelum: $sebelum,
+                alasan: $data['catatan_verifikasi'] ?? null,
+                dilakukanOleh: $request->user()->id
+            );
+        }
+
+        return back()->with('success', $data['status_verifikasi'] === 'approved'
+            ? 'Rencana mitigasi disetujui.'
+            : 'Rencana mitigasi ditolak beserta alasan penolakan.');
     }
 
     public function verifyProgres(Request $request, ProgresMitigasi $progres)
@@ -191,9 +357,25 @@ class MitigasiController extends Controller
         $data = $this->validatedVerification($request);
         abort_unless($progres->status_verifikasi === 'pending', 422);
 
+        $sebelum = $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']);
         $this->applyVerification($progres, $request->user(), $data);
 
-        return back()->with('success', 'Validasi progres mitigasi berhasil disimpan.');
+        if ($data['status_verifikasi'] === 'rejected') {
+            RiwayatPerubahan::catat(
+                modelType: 'progres',
+                modelId: $progres->id,
+                aksi: 'rejected',
+                risikoId: $progres->rencana->risiko_id,
+                ringkasan: "Penolakan Progres Mitigasi ({$progres->bulan}/{$progres->tahun})",
+                dataSebelum: $sebelum,
+                alasan: $data['catatan_verifikasi'] ?? null,
+                dilakukanOleh: $request->user()->id
+            );
+        }
+
+        return back()->with('success', $data['status_verifikasi'] === 'approved'
+            ? 'Progres mitigasi disetujui.'
+            : 'Progres mitigasi ditolak beserta alasan penolakan.');
     }
 
     public function evidenceRencana(Request $request, RencanaMitigasi $rencana)
@@ -261,7 +443,9 @@ class MitigasiController extends Controller
     {
         return $request->validate([
             'status_verifikasi' => ['required', Rule::in(['approved', 'rejected'])],
-            'catatan_verifikasi' => ['nullable', 'string', 'max:2000'],
+            'catatan_verifikasi' => ['required_if:status_verifikasi,rejected', 'nullable', 'string', 'max:2000'],
+        ], [
+            'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak pengajuan.',
         ]);
     }
 

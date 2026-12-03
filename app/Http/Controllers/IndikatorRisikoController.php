@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IndikatorRisiko;
 use App\Models\Risiko;
+use App\Models\RiwayatPerubahan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -18,7 +19,7 @@ class IndikatorRisikoController extends Controller
 
         $risiko->indikatorIru()->create($this->validatedData($request, $risiko));
 
-        return back()->with('success', 'Indikator IRU berhasil ditambahkan.');
+        return back()->with('success', 'Indikator IRU berhasil ditetapkan.');
     }
 
     public function update(Request $request, IndikatorRisiko $indikatorRisiko): RedirectResponse
@@ -27,16 +28,48 @@ class IndikatorRisikoController extends Controller
         $risiko = $indikatorRisiko->risiko;
         $data = $this->validatedData($request, $risiko, $indikatorRisiko);
 
+        $sebelum = $indikatorRisiko->only([
+            'nama_indikator', 'satuan', 'polarisasi',
+            'batas_aman', 'batas_aman_atas', 'batas_aman_bawah', 'batas_atas', 'batas_bawah',
+            'periode_pemantauan',
+        ]);
+
         $indikatorRisiko->update($data);
 
-        return back()->with('success', 'Indikator IRU diperbarui.');
+        RiwayatPerubahan::catat(
+            modelType: 'indikator_iru',
+            modelId: $indikatorRisiko->id,
+            aksi: 'iru_updated',
+            risikoId: $risiko->id,
+            ringkasan: "Perubahan Ketetapan IRU: {$indikatorRisiko->nama_indikator}",
+            dataSebelum: $sebelum,
+            dataSesudah: $indikatorRisiko->only(array_keys($sebelum)),
+            dilakukanOleh: $request->user()->id
+        );
+
+        return back()->with('success', 'Ketetapan indikator IRU diperbarui.');
     }
 
     public function destroy(Request $request, IndikatorRisiko $indikatorRisiko): RedirectResponse
     {
         abort_unless($request->user()->isAdministrator(), 403);
 
+        $snapshot = $indikatorRisiko->toArray();
+        $risikoId = $indikatorRisiko->risiko_id;
+        $id = $indikatorRisiko->id;
+        $nama = $indikatorRisiko->nama_indikator;
+
         $indikatorRisiko->delete();
+
+        RiwayatPerubahan::catat(
+            modelType: 'indikator_iru',
+            modelId: $id,
+            aksi: 'deleted',
+            risikoId: $risikoId,
+            ringkasan: "Penghapusan Indikator IRU: {$nama}",
+            dataSebelum: $snapshot,
+            dilakukanOleh: $request->user()->id
+        );
 
         return back()->with('success', 'Indikator IRU dihapus.');
     }

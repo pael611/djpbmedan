@@ -36,14 +36,14 @@ class DashboardController extends Controller
             : redirect()->route('dashboard.bidang');
     }
 
-    /** Dashboard Master (ADMIN & SKKI): Matriks 5x5, Daftar Kejadian Risiko (Pxx/Qx), dan Riwayat IRU. */
+    /** Dashboard Master (ADMIN & SKKI): Matriks 5x5, Daftar Kejadian Risiko berurut Prioritas, dan Riwayat IRU. */
     public function index(Request $request)
     {
         [$tahun, $triwulan, $bulan] = $this->filter($request);
         $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
         $kuartalAktif = $triwulanEfektif ?? now()->quarter;
         $labelAwalTahun = 'P'.substr((string) $tahun, -2);
-        $labelKuartal = 'Q'.$kuartalAktif;
+        $labelKuartal = $bulan ? substr(self::DAFTAR_BULAN[$bulan], 0, 3) : 'Q'.$kuartalAktif;
 
         $risiko = Risiko::with([
             'bidang',
@@ -77,6 +77,7 @@ class DashboardController extends Controller
 
         $daftarKejadian = [];
         foreach (Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian) {
+            $profil = Risiko::profilUntuk($namaKejadian);
             $nilaiAwalRecord = $nilaiAwalMap->get($namaKejadian);
             $nilaiAwal = $nilaiAwalRecord?->nilai_awal;
 
@@ -93,6 +94,12 @@ class DashboardController extends Controller
                     ?? (int) $risikoKuartal->besaran_risiko;
             }
 
+            $besaranUntukUrut = $nilaiKuartal ?? $nilaiAwal ?? ($profil['besaran_awal_2026'] ?? 0);
+            $urutanArea = (int) ($risikoKuartal?->bobot_area_dampak ?? $profil['bobot_area_dampak'] ?? 99);
+            $kategori = $risikoKuartal?->kategori_risiko ?? ($profil['kategori_risiko'] ?? null);
+            $urutanKategori = $kategori ? (Risiko::KATEGORI_RISIKO[$kategori] ?? 7) : 7;
+            $urutanJudgement = (int) ($risikoKuartal?->urutan_judgement ?? 9999);
+
             $daftarKejadian[] = [
                 'no' => $nomor,
                 'kejadian_risiko' => $namaKejadian,
@@ -101,8 +108,28 @@ class DashboardController extends Controller
                 'nilai_kuartal' => $nilaiKuartal,
                 'klasifikasi_kuartal' => $nilaiKuartal ? Risiko::klasifikasi($nilaiKuartal) : null,
                 'risiko_id' => $risikoKuartal?->id,
+                'area_dampak' => $risikoKuartal?->area_dampak ?? ($profil['area_dampak'] ?? null),
+                'kategori_risiko' => $kategori,
+                'besaran_sort' => (int) $besaranUntukUrut,
+                'area_sort' => $urutanArea,
+                'kategori_sort' => $urutanKategori,
+                'judgement_sort' => $urutanJudgement,
             ];
         }
+
+        // Urutkan Daftar Kejadian Risiko berdasarkan Prioritas Mitigasi (Besaran DESC -> Area Dampak 1..7 ASC -> Kategori 1..6 ASC -> Judgement ASC)
+        usort($daftarKejadian, function (array $a, array $b): int {
+            return ($b['besaran_sort'] <=> $a['besaran_sort'])
+                ?: ($a['area_sort'] <=> $b['area_sort'])
+                ?: ($a['kategori_sort'] <=> $b['kategori_sort'])
+                ?: ($a['judgement_sort'] <=> $b['judgement_sort'])
+                ?: ($a['no'] <=> $b['no']);
+        });
+
+        foreach ($daftarKejadian as $index => &$item) {
+            $item['prioritas'] = $index + 1;
+        }
+        unset($item);
 
         $kejadianTerpilih = $request->input('kejadian_risiko');
         if (! in_array($kejadianTerpilih, Risiko::DAFTAR_KEJADIAN_RISIKO, true)) {
@@ -113,6 +140,7 @@ class DashboardController extends Controller
             ->with([
                 'risiko.bidang',
                 'pemantauanIru' => fn ($query) => $query
+                    ->where('status_verifikasi', 'approved')
                     ->whereBetween('tanggal_pengukuran', [
                         ($tahun - 2).'-01-01',
                         $tahun.'-12-31',
@@ -224,17 +252,18 @@ class DashboardController extends Controller
         $user = $request->user();
         abort_if(! $user->bidang_id, 403, 'Akun Anda belum ditautkan ke bidang.');
 
-        [$tahun, $triwulan] = $this->filter($request);
+        [$tahun, $triwulan, $bulan] = $this->filter($request);
+        $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
 
         $risiko = Risiko::with([
             'bidang',
             'rekomendasiRisiko' => fn ($query) => $query
                 ->where('tahun', $tahun)
-                ->when($triwulan, fn ($query) => $query->where('triwulan', $triwulan)),
+                ->when($triwulanEfektif, fn ($query) => $query->where('triwulan', $triwulanEfektif)),
         ])
             ->where('bidang_id', $user->bidang_id)
             ->where('tahun', $tahun)
-            ->when($triwulan, fn ($q) => $q->where('triwulan', $triwulan))
+            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
             ->orderByPriority()
             ->get();
 
@@ -245,6 +274,8 @@ class DashboardController extends Controller
             'bidang' => $user->bidang,
             'tahun' => $tahun,
             'triwulan' => $triwulan,
+            'bulan' => $bulan,
+            'daftarBulan' => self::DAFTAR_BULAN,
         ]);
     }
 

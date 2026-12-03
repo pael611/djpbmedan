@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\KejadianLed;
 use App\Models\Risiko;
+use App\Models\RiwayatPerubahan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -55,12 +56,24 @@ class KejadianLedController extends Controller
             return back()->with('success', 'Perubahan kejadian diajukan dan menunggu persetujuan Admin atau SKKI.');
         }
 
+        $sebelum = $kejadianLed->only(['terjadi_pada', 'uraian_kejadian', 'dampak', 'tindakan_mitigasi', 'status_verifikasi']);
         $buktiPathLama = $kejadianLed->bukti_path;
         if ($request->hasFile('bukti_kejadian')) {
             $data['bukti_path'] = $request->file('bukti_kejadian')->store('bukti-kejadian', 'local');
         }
         unset($data['bukti_kejadian']);
         $kejadianLed->update($data);
+
+        RiwayatPerubahan::catat(
+            modelType: 'kejadian_led',
+            modelId: $kejadianLed->id,
+            aksi: 'edited',
+            risikoId: $risiko->id,
+            ringkasan: "Perubahan Kejadian LED #{$kejadianLed->id}",
+            dataSebelum: $sebelum,
+            dataSesudah: $kejadianLed->only(array_keys($sebelum)),
+            dilakukanOleh: $request->user()->id
+        );
 
         if (isset($data['bukti_path']) && $buktiPathLama && $buktiPathLama !== $data['bukti_path']) {
             Storage::disk('local')->delete($buktiPathLama);
@@ -79,8 +92,22 @@ class KejadianLedController extends Controller
             return back()->with('success', 'Penghapusan kejadian diajukan dan menunggu persetujuan Admin atau SKKI.');
         }
 
+        $snapshot = $kejadianLed->toArray();
+        $risikoId = $kejadianLed->risiko_id;
+        $id = $kejadianLed->id;
         $buktiPath = $kejadianLed->bukti_path;
+
         $kejadianLed->delete();
+
+        RiwayatPerubahan::catat(
+            modelType: 'kejadian_led',
+            modelId: $id,
+            aksi: 'deleted',
+            risikoId: $risikoId,
+            ringkasan: "Penghapusan Kejadian LED #{$id}",
+            dataSebelum: $snapshot,
+            dilakukanOleh: $request->user()->id
+        );
 
         if ($buktiPath) {
             Storage::disk('local')->delete($buktiPath);
@@ -96,8 +123,12 @@ class KejadianLedController extends Controller
 
         $data = $request->validate([
             'status_verifikasi' => ['required', Rule::in(['approved', 'rejected'])],
-            'catatan_verifikasi' => ['nullable', 'string', 'max:2000'],
+            'catatan_verifikasi' => ['required_if:status_verifikasi,rejected', 'nullable', 'string', 'max:2000'],
+        ], [
+            'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak bukti kejadian.',
         ]);
+
+        $sebelum = $kejadianLed->only(['terjadi_pada', 'uraian_kejadian', 'status_verifikasi']);
         $kejadianLed->update([
             'status_verifikasi' => $data['status_verifikasi'],
             'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
@@ -105,11 +136,24 @@ class KejadianLedController extends Controller
             'diverifikasi_pada' => now(),
         ]);
 
+        if ($data['status_verifikasi'] === 'rejected') {
+            RiwayatPerubahan::catat(
+                modelType: 'kejadian_led',
+                modelId: $kejadianLed->id,
+                aksi: 'rejected',
+                risikoId: $kejadianLed->risiko_id,
+                ringkasan: "Penolakan Bukti Kejadian LED #{$kejadianLed->id}",
+                dataSebelum: $sebelum,
+                alasan: $data['catatan_verifikasi'] ?? null,
+                dilakukanOleh: $request->user()->id
+            );
+        }
+
         return back()->with(
             'success',
             $data['status_verifikasi'] === 'approved'
-                ? 'Bukti kejadian dinyatakan sah.'
-                : 'Bukti kejadian ditolak.'
+                ? 'Bukti kejadian disetujui.'
+                : 'Bukti kejadian ditolak beserta alasan penolakan.'
         );
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IndikatorRisiko;
 use App\Models\PemantauanIru;
+use App\Models\RiwayatPerubahan;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,10 +28,20 @@ class PemantauanIruController extends Controller
             $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
         }
 
-        unset($data['triwulan'], $data['tahun'], $data['bukti_iru']);
+        if ($request->user()->isPrivileged()) {
+            $data['status_verifikasi'] = 'approved';
+            $data['diverifikasi_oleh'] = $request->user()->id;
+            $data['diverifikasi_pada'] = now();
+        } else {
+            $data['status_verifikasi'] = 'pending';
+        }
+
+        unset($data['bulan'], $data['triwulan'], $data['tahun'], $data['bukti_iru']);
         $indikatorRisiko->pemantauanIru()->create($data);
 
-        return back()->with('success', 'Nilai aktual IRU berhasil dicatat.');
+        return back()->with('success', $request->user()->isPrivileged()
+            ? 'Nilai aktual IRU berhasil dicatat dan disetujui.'
+            : 'Laporan nilai aktual IRU berhasil dikirim dan menunggu validasi Admin atau SKKI.');
     }
 
     public function update(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
@@ -40,7 +51,7 @@ class PemantauanIruController extends Controller
 
         $requireEvidence = ! $request->user()->isAdministrator();
         $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru, $requireEvidence);
-        unset($data['triwulan'], $data['tahun']);
+        unset($data['bulan'], $data['triwulan'], $data['tahun']);
 
         if ($request->hasFile('bukti_iru')) {
             $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
@@ -48,8 +59,20 @@ class PemantauanIruController extends Controller
         unset($data['bukti_iru']);
 
         if ($request->user()->isPrivileged()) {
+            $sebelum = $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'catatan', 'catatan_evaluasi', 'status_verifikasi']);
             $buktiPathLama = $pemantauanIru->bukti_path;
             $pemantauanIru->update($data);
+
+            RiwayatPerubahan::catat(
+                modelType: 'pemantauan_iru',
+                modelId: $pemantauanIru->id,
+                aksi: 'edited',
+                risikoId: $indikatorRisiko->risiko_id,
+                ringkasan: "Perubahan Nilai Aktual IRU ({$indikatorRisiko->nama_indikator})",
+                dataSebelum: $sebelum,
+                dataSesudah: $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'catatan', 'catatan_evaluasi', 'status_verifikasi']),
+                dilakukanOleh: $request->user()->id
+            );
 
             if (isset($data['bukti_path']) && $buktiPathLama && $buktiPathLama !== $data['bukti_path']) {
                 Storage::disk('local')->delete($buktiPathLama);
@@ -61,6 +84,88 @@ class PemantauanIruController extends Controller
         $this->requestChange($request, $pemantauanIru, 'pengukuran', 'update', $data);
 
         return back()->with('success', 'Perubahan nilai aktual IRU diajukan untuk persetujuan Admin atau SKKI.');
+    }
+
+    /** Validasi (Setuju / Tolak) laporan nilai aktual IRU dari bidang. */
+    public function verify(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
+    {
+        abort_unless($request->user()->isPrivileged(), 403);
+        abort_unless($pemantauanIru->status_verifikasi === 'pending', 422);
+
+        $data = $request->validate([
+            'status_verifikasi' => ['required', Rule::in(['approved', 'rejected'])],
+            'catatan_verifikasi' => ['required_if:status_verifikasi,rejected', 'nullable', 'string', 'max:2000'],
+        ], [
+            'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak laporan IRU.',
+        ]);
+
+        $sebelum = $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']);
+        $pemantauanIru->update([
+            'status_verifikasi' => $data['status_verifikasi'],
+            'diverifikasi_oleh' => $request->user()->id,
+            'diverifikasi_pada' => now(),
+            'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
+        ]);
+
+        if ($data['status_verifikasi'] === 'rejected') {
+            RiwayatPerubahan::catat(
+                modelType: 'pemantauan_iru',
+                modelId: $pemantauanIru->id,
+                aksi: 'rejected',
+                risikoId: $pemantauanIru->indikatorRisiko->risiko_id,
+                ringkasan: "Penolakan Laporan Aktual IRU ({$pemantauanIru->indikatorRisiko->nama_indikator})",
+                dataSebelum: $sebelum,
+                alasan: $data['catatan_verifikasi'] ?? null,
+                dilakukanOleh: $request->user()->id
+            );
+        }
+
+        return back()->with('success', $data['status_verifikasi'] === 'approved'
+            ? 'Laporan nilai aktual IRU disetujui.'
+            : 'Laporan nilai aktual IRU ditolak beserta alasan penolakan.');
+    }
+
+    /** PIC memperbaiki dan mengajukan ulang laporan nilai aktual IRU yang ditolak. */
+    public function resubmit(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
+    {
+        $indikatorRisiko = $pemantauanIru->indikatorRisiko;
+        abort_unless($indikatorRisiko->risiko->bolehDiaksesOleh($request->user()), 403);
+        abort_unless($pemantauanIru->status_verifikasi === 'rejected', 422, 'Hanya laporan IRU yang ditolak yang dapat diajukan ulang.');
+
+        $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru, false);
+        unset($data['bulan'], $data['triwulan'], $data['tahun'], $data['bukti_iru']);
+
+        $sebelum = $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'catatan', 'catatan_evaluasi', 'status_verifikasi', 'catatan_verifikasi']);
+        $alasanSebelumnya = $pemantauanIru->catatan_verifikasi;
+        $buktiPathLama = $pemantauanIru->bukti_path;
+
+        if ($request->hasFile('bukti_iru')) {
+            $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
+        }
+
+        $data['status_verifikasi'] = 'pending';
+        $data['diverifikasi_oleh'] = null;
+        $data['diverifikasi_pada'] = null;
+        $data['catatan_verifikasi'] = null;
+        $pemantauanIru->update($data);
+
+        RiwayatPerubahan::catat(
+            modelType: 'pemantauan_iru',
+            modelId: $pemantauanIru->id,
+            aksi: 'resubmitted',
+            risikoId: $indikatorRisiko->risiko_id,
+            ringkasan: "Pengajuan ulang Laporan Aktual IRU ({$indikatorRisiko->nama_indikator})",
+            dataSebelum: $sebelum,
+            dataSesudah: $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'catatan', 'catatan_evaluasi', 'status_verifikasi']),
+            alasan: $alasanSebelumnya,
+            dilakukanOleh: $request->user()->id
+        );
+
+        if (isset($data['bukti_path']) && $buktiPathLama && $buktiPathLama !== $data['bukti_path']) {
+            Storage::disk('local')->delete($buktiPathLama);
+        }
+
+        return back()->with('success', 'Perbaikan laporan aktual IRU berhasil diajukan ulang untuk validasi.');
     }
 
     public function destroy(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
@@ -76,8 +181,23 @@ class PemantauanIruController extends Controller
             return back()->with('success', 'Penghapusan nilai aktual diajukan untuk persetujuan Admin atau SKKI.');
         }
 
+        $snapshot = $pemantauanIru->toArray();
+        $risikoId = $pemantauanIru->indikatorRisiko->risiko_id;
+        $namaIru = $pemantauanIru->indikatorRisiko->nama_indikator;
+        $id = $pemantauanIru->id;
         $buktiPath = $pemantauanIru->bukti_path;
+
         $pemantauanIru->delete();
+
+        RiwayatPerubahan::catat(
+            modelType: 'pemantauan_iru',
+            modelId: $id,
+            aksi: 'deleted',
+            risikoId: $risikoId,
+            ringkasan: "Penghapusan Nilai Aktual IRU ({$namaIru})",
+            dataSebelum: $snapshot,
+            dilakukanOleh: $request->user()->id
+        );
 
         if ($buktiPath) {
             Storage::disk('local')->delete($buktiPath);
@@ -114,7 +234,8 @@ class PemantauanIruController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'triwulan' => ['required', 'integer', 'between:1,4'],
+            'bulan' => ['nullable', 'integer', 'between:1,12'],
+            'triwulan' => ['nullable', 'integer', 'between:1,4'],
             'tahun' => ['required', 'integer', 'between:2020,2100'],
             'tanggal_pengukuran' => [
                 'required',
@@ -146,14 +267,28 @@ class PemantauanIruController extends Controller
             }
 
             $date = CarbonImmutable::parse($request->input('tanggal_pengukuran'));
-            $quarter = (int) $request->input('triwulan');
             $year = (int) $request->input('tahun');
 
-            if ($date->quarter !== $quarter || $date->year !== $year) {
-                $validator->errors()->add(
-                    'tanggal_pengukuran',
-                    'Tanggal pengukuran harus berada pada triwulan dan tahun yang dipilih.'
-                );
+            if ($request->filled('bulan')) {
+                $month = (int) $request->input('bulan');
+                if ($date->month !== $month || $date->year !== $year) {
+                    $validator->errors()->add(
+                        'tanggal_pengukuran',
+                        'Tanggal pengukuran harus berada pada bulan dan tahun yang dipilih.'
+                    );
+                }
+
+                return;
+            }
+
+            if ($request->filled('triwulan')) {
+                $quarter = (int) $request->input('triwulan');
+                if ($date->quarter !== $quarter || $date->year !== $year) {
+                    $validator->errors()->add(
+                        'tanggal_pengukuran',
+                        'Tanggal pengukuran harus berada pada triwulan dan tahun yang dipilih.'
+                    );
+                }
             }
         });
 

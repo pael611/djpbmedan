@@ -7,6 +7,7 @@ use App\Models\PemantauanIru;
 use App\Models\PermintaanPersetujuan;
 use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
+use App\Models\RiwayatPerubahan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,8 +40,25 @@ class PermintaanPersetujuanController extends Controller
             ->with(['rencana.risiko.bidang', 'user'])
             ->oldest()
             ->paginate(20, ['*'], 'progres_page');
+        $pendingIru = PemantauanIru::query()
+            ->where('status_verifikasi', 'pending')
+            ->with(['indikatorRisiko.risiko.bidang', 'user'])
+            ->oldest('tanggal_pengukuran')
+            ->paginate(20, ['*'], 'iru_page');
+        $riwayatTerbaru = RiwayatPerubahan::query()
+            ->with(['pelaku', 'risiko'])
+            ->latest('terjadi_pada')
+            ->limit(20)
+            ->get();
 
-        return view('persetujuan.index', compact('permintaan', 'pendingEvidence', 'pendingPlans', 'pendingProgress'));
+        return view('persetujuan.index', compact(
+            'permintaan',
+            'pendingEvidence',
+            'pendingPlans',
+            'pendingProgress',
+            'pendingIru',
+            'riwayatTerbaru'
+        ));
     }
 
     public function approve(Request $request, PermintaanPersetujuan $permintaanPersetujuan): RedirectResponse
@@ -51,6 +69,7 @@ class PermintaanPersetujuanController extends Controller
 
         $subject = $permintaanPersetujuan->subject();
         abort_if(! $subject, 404);
+        $requestRisk = $permintaanPersetujuan->subjectRisk();
 
         if ($permintaanPersetujuan->action === 'update' && $subject instanceof KejadianLed) {
             abort_unless($permintaanPersetujuan->payload['bukti_path'] ?? null, 422);
@@ -87,7 +106,7 @@ class PermintaanPersetujuanController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $permintaanPersetujuan): void {
+        DB::transaction(function () use ($request, $permintaanPersetujuan, $requestRisk): void {
             $lockedRequest = PermintaanPersetujuan::query()
                 ->lockForUpdate()
                 ->findOrFail($permintaanPersetujuan->id);
@@ -101,9 +120,19 @@ class PermintaanPersetujuanController extends Controller
             $lockedSubject = $subjectClass::query()
                 ->lockForUpdate()
                 ->findOrFail($lockedRequest->subject_id);
+            $snapshotSebelum = $lockedSubject->toArray();
 
             if ($lockedRequest->action === 'delete') {
                 $lockedSubject->delete();
+                RiwayatPerubahan::catat(
+                    modelType: $lockedRequest->subject_type,
+                    modelId: $lockedRequest->subject_id,
+                    aksi: 'deleted',
+                    risikoId: $requestRisk?->id,
+                    ringkasan: "Penghapusan disetujui: {$lockedRequest->subjectDescription()}",
+                    dataSebelum: $snapshotSebelum,
+                    dilakukanOleh: $request->user()->id
+                );
             } elseif ($lockedRequest->action === 'update') {
                 $payload = $lockedRequest->payload ?? [];
 
@@ -112,7 +141,7 @@ class PermintaanPersetujuanController extends Controller
                     $payload['diverifikasi_oleh'] = null;
                     $payload['diverifikasi_pada'] = null;
                     $payload['catatan_verifikasi'] = null;
-                } elseif ($lockedSubject instanceof RencanaMitigasi || $lockedSubject instanceof ProgresMitigasi) {
+                } elseif ($lockedSubject instanceof RencanaMitigasi || $lockedSubject instanceof ProgresMitigasi || $lockedSubject instanceof PemantauanIru) {
                     $payload['status_verifikasi'] = 'approved';
                     $payload['diverifikasi_oleh'] = $request->user()->id;
                     $payload['diverifikasi_pada'] = now();
@@ -120,6 +149,16 @@ class PermintaanPersetujuanController extends Controller
                 }
 
                 $lockedSubject->update($payload);
+                RiwayatPerubahan::catat(
+                    modelType: $lockedRequest->subject_type,
+                    modelId: $lockedRequest->subject_id,
+                    aksi: 'edited',
+                    risikoId: $requestRisk?->id,
+                    ringkasan: "Perubahan disetujui: {$lockedRequest->subjectDescription()}",
+                    dataSebelum: $snapshotSebelum,
+                    dataSesudah: $lockedSubject->toArray(),
+                    dilakukanOleh: $request->user()->id
+                );
             } else {
                 throw ValidationException::withMessages([
                     'approval' => 'Jenis permintaan tidak dikenali.',
@@ -164,10 +203,14 @@ class PermintaanPersetujuanController extends Controller
         $this->ensurePending($permintaanPersetujuan);
 
         $data = $request->validate([
-            'review_note' => ['nullable', 'string', 'max:2000'],
+            'review_note' => ['required', 'string', 'max:2000'],
+        ], [
+            'review_note.required' => 'Alasan penolakan wajib diisi.',
         ]);
 
-        DB::transaction(function () use ($request, $permintaanPersetujuan, $data): void {
+        $requestRisk = $permintaanPersetujuan->subjectRisk();
+
+        DB::transaction(function () use ($request, $permintaanPersetujuan, $data, $requestRisk): void {
             $lockedRequest = PermintaanPersetujuan::query()
                 ->lockForUpdate()
                 ->findOrFail($permintaanPersetujuan->id);
@@ -176,8 +219,19 @@ class PermintaanPersetujuanController extends Controller
                 'status' => 'rejected',
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
-                'review_note' => $data['review_note'] ?? null,
+                'review_note' => $data['review_note'],
             ]);
+
+            RiwayatPerubahan::catat(
+                modelType: $lockedRequest->subject_type,
+                modelId: $lockedRequest->subject_id,
+                aksi: 'rejected',
+                risikoId: $requestRisk?->id,
+                ringkasan: "Penolakan permintaan ({$lockedRequest->action}): {$lockedRequest->subjectDescription()}",
+                dataSebelum: $lockedRequest->payload,
+                alasan: $data['review_note'],
+                dilakukanOleh: $request->user()->id
+            );
         });
 
         $subject = $permintaanPersetujuan->subject();
@@ -191,7 +245,7 @@ class PermintaanPersetujuanController extends Controller
             Storage::disk('public')->delete($permintaanPersetujuan->payload['file_bukti']);
         }
 
-        return back()->with('success', 'Permintaan perubahan ditolak.');
+        return back()->with('success', 'Permintaan perubahan ditolak beserta alasan penolakan.');
     }
 
     public function evidence(Request $request, PermintaanPersetujuan $permintaanPersetujuan)
