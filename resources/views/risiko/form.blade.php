@@ -6,7 +6,6 @@
         $daftarKejadian = \App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO;
         $sasaranTerpilih = old('sasaran', $risiko->sasaran ?: \App\Models\Risiko::sasaranUntuk($selectedKejadian));
         $tahunForm = (int) old('tahun', $risiko->tahun ?? now()->year);
-        $tahunSebelumnya = $tahunForm - 1;
 
         $labelKemungkinan = [
             1 => '1 — Sangat Jarang',
@@ -34,7 +33,7 @@
                     &larr; Kembali ke Daftar Kejadian Risiko
                 </a>
                 <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-[#005FAC]">{{ $risiko->exists ? 'Ubah' : 'Input' }} Kejadian Risiko</h1>
-                <p class="mt-0.5 text-sm text-slate-500">Formulir rapat awal tahun untuk menambah kejadian risiko baru beserta prioritas, nilai tahun sebelumnya, dan ketetapan IRU.</p>
+                <p class="mt-0.5 text-sm text-slate-500">Formulir rapat awal tahun untuk menambah kejadian risiko baru beserta prioritas, nilai awal tahun, dan ketetapan IRU.</p>
             </div>
             <a href="{{ route('risiko.penetapan', ['tahun' => $tahunForm]) }}"
                 class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
@@ -156,9 +155,9 @@
                 </div>
             </div>
 
-            {{-- Bagian 3: Prioritas Mitigasi & Nilai P(tahun-1) (g, h, i, j) --}}
+            {{-- Bagian 3: Prioritas Mitigasi & Nilai Awal Tahun P(tahun) (g, h, i, j) --}}
             <div class="space-y-4 border-t border-slate-100 pt-5">
-                <h2 class="text-sm font-bold text-[#005FAC]">3. Prioritas Mitigasi &amp; Nilai Tahun Sebelumnya</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">3. Prioritas Mitigasi &amp; Nilai Awal Tahun</h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -195,10 +194,10 @@
                     </div>
                     <div>
                         <label for="nilai_tahun_sebelumnya" class="mb-1 block text-sm font-medium text-slate-700">
-                            j. Nilai Besaran <span id="label-pxx">P{{ substr((string) $tahunSebelumnya, -2) }}</span> (Skala 1–25)
+                            j. Nilai Besaran <span id="label-pxx">P{{ substr((string) $tahunForm, -2) }}</span> (Skala 1–25, Opsional)
                         </label>
                         <input id="nilai_tahun_sebelumnya" type="number" name="nilai_tahun_sebelumnya" min="1" max="25"
-                            placeholder="Nilai akhir tahun sebelumnya"
+                            placeholder="Nilai besaran awal tahun (opsional)"
                             value="{{ old('nilai_tahun_sebelumnya', $nilaiAwalTahun ?? $risiko->nilai_tahun_sebelumnya) }}"
                             class="{{ $inputClass }}">
                     </div>
@@ -300,14 +299,14 @@
         document.getElementById('d').addEventListener('change', hitung);
         hitung();
 
-        // Update dinamis label P($tahun - 1)
+        // Update dinamis label P($tahun)
         const tahunInput = document.getElementById('tahun');
         const labelPxx = document.getElementById('label-pxx');
         if (tahunInput && labelPxx) {
             tahunInput.addEventListener('input', () => {
                 const yr = parseInt(tahunInput.value, 10);
-                if (!Number.isNaN(yr) && yr >= 2001) {
-                    labelPxx.textContent = 'P' + String(yr - 1).slice(-2);
+                if (!Number.isNaN(yr) && yr >= 2000) {
+                    labelPxx.textContent = 'P' + String(yr).slice(-2);
                 }
             });
         }

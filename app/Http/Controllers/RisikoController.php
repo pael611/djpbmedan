@@ -112,7 +112,9 @@ class RisikoController extends Controller
 
         $data = $request->validate($this->aturan($request));
         $profil = Risiko::profilUntuk($data['kejadian_risiko']);
-        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
+        $data['sasaran'] = trim((string) ($data['sasaran'] ?? '')) !== ''
+            ? $data['sasaran']
+            : (Risiko::sasaranUntuk($data['kejadian_risiko']) ?? '');
         $data['triwulan'] = (int) ($data['triwulan'] ?? 1);
         $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : true;
 
@@ -283,11 +285,11 @@ class RisikoController extends Controller
     {
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat mengubah kejadian risiko.');
 
-        $nilaiAwalTahun = $risiko->nilai_tahun_sebelumnya
-            ?? NilaiAwalRisiko::query()
-                ->where('tahun', $risiko->tahun)
-                ->where('kejadian_risiko', $risiko->kejadian_risiko)
-                ->value('nilai_awal');
+        $nilaiAwalTahun = NilaiAwalRisiko::query()
+            ->where('tahun', $risiko->tahun)
+            ->where('kejadian_risiko', $risiko->kejadian_risiko)
+            ->value('nilai_awal')
+            ?? $risiko->nilai_tahun_sebelumnya;
 
         return view('risiko.form', [
             'risiko' => $risiko,
@@ -301,7 +303,8 @@ class RisikoController extends Controller
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat mengubah kejadian risiko.');
 
         $data = $request->validate($this->aturan($request));
-        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
+        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko'])
+            ?? (trim((string) ($data['sasaran'] ?? '')) !== '' ? $data['sasaran'] : $risiko->sasaran);
         $data['triwulan'] = (int) ($data['triwulan'] ?? $risiko->triwulan ?? 1);
         $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : $risiko->is_aktif;
 
