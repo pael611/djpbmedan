@@ -95,10 +95,17 @@ class RisikoController extends Controller
     {
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat menambah kejadian risiko.');
 
+        $tahunDefault = $request->filled('tahun')
+            ? max(2020, min(2100, (int) $request->input('tahun')))
+            : now()->year;
+        $triwulanDefault = $request->filled('triwulan')
+            ? max(1, min(4, (int) $request->input('triwulan')))
+            : now()->quarter;
+
         return view('risiko.form', [
             'risiko' => new Risiko([
-                'tahun' => now()->year,
-                'triwulan' => 1,
+                'tahun' => $tahunDefault,
+                'triwulan' => $triwulanDefault,
                 'is_aktif' => true,
             ]),
             'bidangList' => Bidang::orderBy('id')->get(),
@@ -112,10 +119,9 @@ class RisikoController extends Controller
 
         $data = $request->validate($this->aturan($request));
         $profil = Risiko::profilUntuk($data['kejadian_risiko']);
-        $data['sasaran'] = trim((string) ($data['sasaran'] ?? '')) !== ''
-            ? $data['sasaran']
-            : (Risiko::sasaranUntuk($data['kejadian_risiko']) ?? '');
-        $data['triwulan'] = (int) ($data['triwulan'] ?? 1);
+        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko'])
+            ?? (string) ($data['sasaran'] ?? '');
+        $data['triwulan'] = (int) ($data['triwulan'] ?? now()->quarter);
         $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : true;
 
         if ($profil) {
@@ -305,7 +311,7 @@ class RisikoController extends Controller
         $data = $request->validate($this->aturan($request));
         $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko'])
             ?? (trim((string) ($data['sasaran'] ?? '')) !== '' ? $data['sasaran'] : $risiko->sasaran);
-        $data['triwulan'] = (int) ($data['triwulan'] ?? $risiko->triwulan ?? 1);
+        $data['triwulan'] = (int) ($data['triwulan'] ?? $risiko->triwulan ?? now()->quarter);
         $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : $risiko->is_aktif;
 
         if (! empty($data['bobot_area_dampak']) && empty($data['area_dampak'])) {

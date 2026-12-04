@@ -6,6 +6,13 @@
         $daftarKejadian = \App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO;
         $sasaranTerpilih = old('sasaran', $risiko->sasaran ?: \App\Models\Risiko::sasaranUntuk($selectedKejadian));
         $tahunForm = (int) old('tahun', $risiko->tahun ?? now()->year);
+        $triwulanForm = (int) old('triwulan', $risiko->triwulan ?? now()->quarter);
+        $labelTriwulan = [
+            1 => 'Triwulan I (Jan–Mar)',
+            2 => 'Triwulan II (Apr–Jun)',
+            3 => 'Triwulan III (Jul–Sep)',
+            4 => 'Triwulan IV (Okt–Des)',
+        ];
 
         $labelKemungkinan = [
             1 => '1 — Sangat Jarang',
@@ -47,7 +54,6 @@
             @if ($risiko->exists)
                 @method('PUT')
             @endif
-            <input type="hidden" name="triwulan" value="{{ old('triwulan', $risiko->triwulan ?? 1) }}">
 
             {{-- Bagian 1: Identitas Kejadian Risiko (a, b, c, d) --}}
             <div class="space-y-4">
@@ -145,13 +151,22 @@
                         <input id="tahun" type="number" name="tahun" min="2020" max="2100"
                             value="{{ $tahunForm }}" class="{{ $inputClass }}" required>
                     </div>
-                    <div class="flex items-end pb-2">
-                        <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-                            <input type="hidden" name="is_aktif" value="0">
-                            <input type="checkbox" name="is_aktif" value="1" @checked(old('is_aktif', $risiko->is_aktif ?? true)) class="h-4 w-4 accent-[#005FAC]">
-                            <span>Aktif berlaku pada tahun terpilih</span>
-                        </label>
+                    <div>
+                        <label for="triwulan" class="mb-1 block text-sm font-medium text-slate-700">Triwulan Input</label>
+                        <select id="triwulan" name="triwulan" class="{{ $inputClass }}" required>
+                            @foreach ($labelTriwulan as $tw => $namaTw)
+                                <option value="{{ $tw }}" @selected($triwulanForm === $tw)>{{ $namaTw }}</option>
+                            @endforeach
+                        </select>
                     </div>
+                </div>
+
+                <div>
+                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                        <input type="hidden" name="is_aktif" value="0">
+                        <input type="checkbox" name="is_aktif" value="1" @checked(old('is_aktif', $risiko->is_aktif ?? true)) class="h-4 w-4 accent-[#005FAC]">
+                        <span>Aktif berlaku pada tahun terpilih</span>
+                    </label>
                 </div>
             </div>
 

@@ -17,7 +17,7 @@
                         class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                         Penetapan &amp; Assign Tahunan
                     </a>
-                    <a href="{{ route('risiko.create') }}"
+                    <a href="{{ route('risiko.create', array_filter(['tahun' => request('tahun'), 'triwulan' => request('triwulan')])) }}"
                         class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
                         + Input Kejadian Risiko Baru
                     </a>
