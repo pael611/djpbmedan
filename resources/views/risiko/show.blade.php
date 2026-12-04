@@ -75,10 +75,24 @@
         </div>
     </section>
 
-    {{-- Navigasi Tab Bagian (Ringkas & Mudah Dipahami) --}}
-    <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5 text-sm" role="tablist" aria-label="Bagian detail risiko">
-        <button type="button" data-section-tab="all" role="tab" aria-selected="true"
-            class="rounded-lg bg-[#005FAC] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition sm:text-sm">
+    @if (!empty($periodeTerkunci) && ! auth()->user()->isPrivileged())
+        <div role="status" class="rounded-xl border border-amber-300 border-l-4 border-l-amber-500 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+            Periode <strong>{{ $daftarBulan[$bulanAktifInput] ?? $bulanAktifInput }} {{ $tahunEvaluasi }}</strong> telah dikunci oleh Admin setelah Rapat UPR. Pengisian atau perubahan pada bulan ini ditutup sementara.
+        </div>
+    @endif
+
+    {{-- Navigasi Tab Bagian (Fokus Kewajiban Bulanan untuk PIC, Penuh untuk Admin/SKKI) --}}
+    <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5 text-sm"
+         role="tablist" aria-label="Bagian detail risiko"
+         data-default-tab="{{ auth()->user()->isPrivileged() ? 'all' : 'kewajiban' }}">
+        @unless (auth()->user()->isPrivileged())
+            <button type="button" data-section-tab="kewajiban" role="tab" aria-selected="true"
+                class="rounded-lg bg-[#005FAC] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition sm:text-sm">
+                Kewajiban Bulanan (Mitigasi &amp; IRU)
+            </button>
+        @endunless
+        <button type="button" data-section-tab="all" role="tab" aria-selected="{{ auth()->user()->isPrivileged() ? 'true' : 'false' }}"
+            class="rounded-lg {{ auth()->user()->isPrivileged() ? 'bg-[#005FAC] font-semibold text-white shadow-xs' : 'font-medium text-slate-600 hover:bg-white hover:text-slate-900' }} px-3.5 py-1.5 text-xs transition sm:text-sm">
             Semua
         </button>
         <button type="button" data-section-tab="mitigasi" role="tab" aria-selected="false"
@@ -1087,7 +1101,10 @@
                 });
 
                 panels.forEach((panel) => {
-                    const show = target === 'all' || panel.getAttribute('data-section-panel') === target;
+                    const name = panel.getAttribute('data-section-panel');
+                    const show = target === 'all'
+                        || (target === 'kewajiban' && (name === 'mitigasi' || name === 'iru'))
+                        || name === target;
                     panel.classList.toggle('hidden', !show);
                 });
             };
@@ -1095,6 +1112,11 @@
             tabs.forEach((btn) => {
                 btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-section-tab')));
             });
+
+            const tablist = document.querySelector('[data-default-tab]');
+            if (tablist) {
+                setActiveTab(tablist.getAttribute('data-default-tab') || 'all');
+            }
         }
     })();
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IndikatorRisiko;
 use App\Models\PemantauanIru;
+use App\Models\PeriodeTerkunci;
 use App\Models\RiwayatPerubahan;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -278,6 +279,14 @@ class PemantauanIruController extends Controller
                     );
                 }
 
+                if (! $request->user()->isPrivileged() && PeriodeTerkunci::isTerkunci($date->year, $date->month)) {
+                    $namaBulan = DashboardController::DAFTAR_BULAN[$date->month] ?? (string) $date->month;
+                    $validator->errors()->add(
+                        'tanggal_pengukuran',
+                        "Periode {$namaBulan} {$date->year} sudah dikunci oleh Admin setelah Rapat UPR."
+                    );
+                }
+
                 return;
             }
 
@@ -289,6 +298,14 @@ class PemantauanIruController extends Controller
                         'Tanggal pengukuran harus berada pada triwulan dan tahun yang dipilih.'
                     );
                 }
+            }
+
+            if (! $request->user()->isPrivileged() && PeriodeTerkunci::isTerkunci($date->year, $date->month)) {
+                $namaBulan = DashboardController::DAFTAR_BULAN[$date->month] ?? (string) $date->month;
+                $validator->errors()->add(
+                    'tanggal_pengukuran',
+                    "Periode {$namaBulan} {$date->year} sudah dikunci oleh Admin setelah Rapat UPR."
+                );
             }
         });
 

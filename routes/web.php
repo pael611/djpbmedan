@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EvaluasiBulananController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IndikatorRisikoController;
 use App\Http\Controllers\KejadianLedController;
 use App\Http\Controllers\MitigasiController;
 use App\Http\Controllers\PemantauanIruController;
 use App\Http\Controllers\PenetapanRisikoController;
+use App\Http\Controllers\PeriodeTerkunciController;
 use App\Http\Controllers\PermintaanPersetujuanController;
 use App\Http\Controllers\RekomendasiRisikoController;
 use App\Http\Controllers\RisikoController;
@@ -42,6 +44,16 @@ Route::middleware('auth')->group(function () {
 
     // Dashboard per bidang
     Route::get('/dashboard/bidang', [DashboardController::class, 'bidang'])->name('dashboard.bidang');
+
+    // Penguncian Periode Bulanan (Lock/Unlock setelah Rapat UPR — khusus Admin)
+    Route::post('/periode/kunci-toggle', [PeriodeTerkunciController::class, 'toggle'])
+        ->middleware('role.dashboard')->name('periode.lock.toggle');
+
+    // Penilaian Besaran Risiko Bulanan (Rapat UPR -> otomatis mengisi kolom Q1..Q4 & Matriks)
+    Route::get('/risiko/evaluasi-bulanan', [EvaluasiBulananController::class, 'index'])
+        ->middleware('role.dashboard')->name('risiko.evaluasi-bulanan');
+    Route::post('/risiko/evaluasi-bulanan', [EvaluasiBulananController::class, 'store'])
+        ->middleware('role.dashboard')->name('risiko.evaluasi-bulanan.store');
 
     // Penetapan Kejadian Risiko Berlaku Tahunan & Assign Bidang (Aksi 2 Admin)
     Route::get('/risiko/penetapan', [PenetapanRisikoController::class, 'index'])

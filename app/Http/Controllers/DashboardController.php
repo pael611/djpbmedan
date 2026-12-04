@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bidang;
 use App\Models\IndikatorRisiko;
 use App\Models\NilaiAwalRisiko;
+use App\Models\PeriodeTerkunci;
 use App\Models\Risiko;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,9 @@ class DashboardController extends Controller
         // Seluruh kejadian risiko aktif yang berlaku pada tahun berjalan
         $risikoTahunIni = Risiko::with([
             'bidang',
+            'evaluasiBulanan' => fn ($q) => $q
+                ->where('tahun', $tahun)
+                ->orderByDesc('bulan'),
             'indikatorIru.pemantauanIru' => fn ($q) => $q
                 ->whereYear('tanggal_pengukuran', $tahun)
                 ->where('status_verifikasi', 'approved')
@@ -70,24 +74,44 @@ class DashboardController extends Controller
             ->orderByPriority()
             ->get();
 
-        // Filter matriks sesuai periode bulan/triwulan yang dipilih
+        // Filter matriks sesuai periode bulan/triwulan yang dipilih & terapkan skor evaluasi bulanan jika ada
         $risiko = $risikoTahunIni->filter(function (Risiko $item) use ($bulan, $triwulan): bool {
             if ($bulan !== null) {
+                $adaEvalBulan = $item->evaluasiBulanan->contains('bulan', $bulan);
                 $adaProgresBulan = $item->rencana->flatMap->progres->contains('bulan', $bulan);
                 $adaIruBulan = $item->indikatorIru->flatMap->pemantauanIru
                     ->contains(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->month === $bulan);
                 $cocokTriwulan = (int) $item->triwulan === (int) ceil($bulan / 3);
 
-                return $adaProgresBulan || $adaIruBulan || $cocokTriwulan;
+                return $adaEvalBulan || $adaProgresBulan || $adaIruBulan || $cocokTriwulan;
             }
 
             if ($triwulan !== null) {
-                return (int) $item->triwulan === $triwulan
+                return $item->evaluasiBulanan->contains(fn ($e) => (int) ceil($e->bulan / 3) === $triwulan)
+                    || (int) $item->triwulan === $triwulan
                     || $item->rekomendasiRisiko->contains('triwulan', $triwulan)
                     || $item->rencana->flatMap->progres->contains(fn ($p) => (int) ceil($p->bulan / 3) === $triwulan);
             }
 
             return true;
+        })->map(function (Risiko $item) use ($bulan, $triwulan): Risiko {
+            $evalAktif = $bulan !== null
+                ? $item->evaluasiBulanan->firstWhere('bulan', $bulan)
+                : ($triwulan !== null
+                    ? $item->evaluasiBulanan->first(fn ($e) => (int) ceil($e->bulan / 3) === $triwulan)
+                    : $item->evaluasiBulanan->first());
+
+            if ($evalAktif) {
+                $klon = clone $item;
+                $klon->level_kemungkinan = $evalAktif->level_kemungkinan;
+                $klon->level_dampak = $evalAktif->level_dampak;
+                $klon->besaran_risiko = $evalAktif->besaran_risiko;
+                $klon->warna_risiko = $evalAktif->warna_risiko;
+
+                return $klon;
+            }
+
+            return $item;
         })->values();
 
         $nilaiAwalMap = NilaiAwalRisiko::query()
@@ -119,18 +143,26 @@ class DashboardController extends Controller
                 $nilaiQ = null;
 
                 if ($risikoUtama) {
-                    $rekomQ = $risikoUtama->rekomendasiRisiko->firstWhere('triwulan', $q);
-                    if ($rekomQ && $rekomQ->rekomendasi_besaran) {
-                        $nilaiQ = (int) $rekomQ->rekomendasi_besaran;
+                    // Prioritas 1: Penilaian besaran risiko bulan terbaru dalam triwulan ini (evaluasi_risiko_bulanan)
+                    $evalBulanTerbaruQ = $risikoUtama->evaluasiBulanan->first(
+                        fn ($e) => (int) $e->bulan >= $bulanAwalQ && (int) $e->bulan <= $bulanAkhirQ
+                    );
+                    if ($evalBulanTerbaruQ) {
+                        $nilaiQ = (int) $evalBulanTerbaruQ->besaran_risiko;
                     } else {
-                        $adaAktivitasBulanQ = $risikoUtama->rencana->flatMap->progres
-                            ->contains(fn ($p) => (int) $p->bulan >= $bulanAwalQ && (int) $p->bulan <= $bulanAkhirQ)
-                            || $risikoUtama->indikatorIru->flatMap->pemantauanIru
-                                ->contains(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->quarter === $q)
-                            || (int) $risikoUtama->triwulan === $q;
+                        $rekomQ = $risikoUtama->rekomendasiRisiko->firstWhere('triwulan', $q);
+                        if ($rekomQ && $rekomQ->rekomendasi_besaran) {
+                            $nilaiQ = (int) $rekomQ->rekomendasi_besaran;
+                        } else {
+                            $adaAktivitasBulanQ = $risikoUtama->rencana->flatMap->progres
+                                ->contains(fn ($p) => (int) $p->bulan >= $bulanAwalQ && (int) $p->bulan <= $bulanAkhirQ)
+                                || $risikoUtama->indikatorIru->flatMap->pemantauanIru
+                                    ->contains(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->quarter === $q)
+                                || (int) $risikoUtama->triwulan === $q;
 
-                        if ($adaAktivitasBulanQ) {
-                            $nilaiQ = (int) $risikoUtama->besaran_risiko;
+                            if ($adaAktivitasBulanQ) {
+                                $nilaiQ = (int) $risikoUtama->besaran_risiko;
+                            }
                         }
                     }
                 }
@@ -207,14 +239,49 @@ class DashboardController extends Controller
             ->orderBy('id')
             ->get();
 
+        // Ringkasan kepatuhan pelaporan bulanan lintas bidang (Admin / SKKI)
+        $bulanKepatuhan = $bulan ?? now()->month;
+        $periodeTerkunci = PeriodeTerkunci::isTerkunci($tahun, $bulanKepatuhan);
+        $risikoSemuaStatus = Risiko::with([
+            'bidang',
+            'rencana.progres' => fn ($q) => $q->where('tahun', $tahun)->where('bulan', $bulanKepatuhan),
+            'indikatorIru.pemantauanIru' => fn ($q) => $q->whereYear('tanggal_pengukuran', $tahun)->whereMonth('tanggal_pengukuran', $bulanKepatuhan),
+        ])
+            ->where('tahun', $tahun)
+            ->where('is_aktif', true)
+            ->get()
+            ->groupBy('bidang_id');
+
+        $bidangList = Bidang::orderBy('id')->get();
+        $kepatuhanPerBidang = $bidangList->map(function (Bidang $b) use ($risikoSemuaStatus): array {
+            $items = $risikoSemuaStatus->get($b->id, collect());
+            $total = $items->count();
+            $progresTerisi = $items->filter(fn (Risiko $r) => $r->rencana->flatMap->progres->whereIn('status_verifikasi', ['approved', 'pending'])->isNotEmpty())->count();
+            $iruTerisi = $items->filter(fn (Risiko $r) => $r->indikatorIru->flatMap->pemantauanIru->whereIn('status_verifikasi', ['approved', 'pending'])->isNotEmpty())->count();
+            $menunggu = $items->sum(fn (Risiko $r) => $r->rencana->where('status_verifikasi', 'pending')->count()
+                + $r->rencana->flatMap->progres->where('status_verifikasi', 'pending')->count()
+                + $r->indikatorIru->flatMap->pemantauanIru->where('status_verifikasi', 'pending')->count());
+
+            return [
+                'bidang' => $b,
+                'total' => $total,
+                'progres_terisi' => $progresTerisi,
+                'iru_terisi' => $iruTerisi,
+                'menunggu' => $menunggu,
+            ];
+        })->filter(fn (array $row) => $row['total'] > 0)->values();
+
         return view('dashboard.index', [
             'risiko' => $risiko,
             'matriksSaatIni' => $this->petakan($risiko, false),
             'matriksProyeksi' => $this->petakan($risiko, true),
-            'bidangList' => Bidang::orderBy('id')->get(),
+            'bidangList' => $bidangList,
             'tahun' => $tahun,
             'triwulan' => $triwulan,
             'bulan' => $bulan,
+            'bulanKepatuhan' => $bulanKepatuhan,
+            'periodeTerkunci' => $periodeTerkunci,
+            'kepatuhanPerBidang' => $kepatuhanPerBidang,
             'daftarBulan' => self::DAFTAR_BULAN,
             'kuartalAktif' => $kuartalAktif,
             'labelAwalTahun' => $labelAwalTahun,
@@ -326,7 +393,7 @@ class DashboardController extends Controller
 
         $semuaRisikoBidang = Risiko::with([
             'bidang',
-            'indikatorIru',
+            'indikatorIru.pemantauanIru' => fn ($q) => $q->orderByDesc('tanggal_pengukuran'),
             'rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query->orderByDesc('tahun')->orderByDesc('triwulan'),
         ])
@@ -354,6 +421,66 @@ class DashboardController extends Controller
 
         $risikoPerTahun = $semuaRisikoBidang->groupBy('tahun')->sortKeysDesc();
 
+        // Checklist Kewajiban Bulan Ini & Daftar Pengajuan Ditolak untuk PIC Bidang
+        $bulanKewajiban = $bulan ?? now()->month;
+        $periodeTerkunci = PeriodeTerkunci::isTerkunci($tahun, $bulanKewajiban);
+        $risikoAktifTahun = $semuaRisikoBidang->where('tahun', $tahun)->values();
+        $daftarBelumLengkap = collect();
+        $daftarDitolak = collect();
+        $sudahProgres = 0;
+        $sudahIru = 0;
+
+        foreach ($risikoAktifTahun as $r) {
+            $adaProgres = $r->rencana->flatMap->progres
+                ->where('tahun', $tahun)
+                ->where('bulan', $bulanKewajiban)
+                ->whereIn('status_verifikasi', ['approved', 'pending'])
+                ->isNotEmpty();
+            $adaIru = $r->indikatorIru->flatMap->pemantauanIru
+                ->filter(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->year === $tahun && (int) $p->tanggal_pengukuran->month === $bulanKewajiban)
+                ->whereIn('status_verifikasi', ['approved', 'pending'])
+                ->isNotEmpty();
+
+            if ($adaProgres) {
+                $sudahProgres++;
+            }
+            if ($adaIru) {
+                $sudahIru++;
+            }
+            if (! $adaProgres || (! $adaIru && $r->indikatorIru->isNotEmpty())) {
+                $daftarBelumLengkap->push([
+                    'risiko' => $r,
+                    'butuh_progres' => ! $adaProgres,
+                    'butuh_iru' => ! $adaIru && $r->indikatorIru->isNotEmpty(),
+                ]);
+            }
+
+            foreach ($r->rencana->where('status_verifikasi', 'rejected') as $ren) {
+                $daftarDitolak->push([
+                    'risiko_id' => $r->id,
+                    'kejadian' => $r->kejadian_risiko,
+                    'jenis' => 'Rencana Mitigasi',
+                    'alasan' => $ren->catatan_verifikasi,
+                ]);
+            }
+            foreach ($r->rencana->flatMap->progres->where('status_verifikasi', 'rejected') as $prog) {
+                $daftarDitolak->push([
+                    'risiko_id' => $r->id,
+                    'kejadian' => $r->kejadian_risiko,
+                    'jenis' => 'Progres ' . (self::DAFTAR_BULAN[$prog->bulan] ?? $prog->bulan) . ' ' . $prog->tahun,
+                    'alasan' => $prog->catatan_verifikasi,
+                ]);
+            }
+            foreach ($r->indikatorIru->flatMap->pemantauanIru->where('status_verifikasi', 'rejected') as $ukur) {
+                $daftarDitolak->push([
+                    'risiko_id' => $r->id,
+                    'kejadian' => $r->kejadian_risiko,
+                    'jenis' => 'IRU (' . ($ukur->tanggal_pengukuran?->format('d/m/Y') ?? '-') . ')',
+                    'alasan' => $ukur->catatan_verifikasi,
+                ]);
+            }
+        }
+
         return view('dashboard.bidang', [
             'risiko' => $risiko,
             'risikoPerTahun' => $risikoPerTahun,
@@ -363,6 +490,15 @@ class DashboardController extends Controller
             'tahun' => $tahun,
             'triwulan' => $triwulan,
             'bulan' => $bulan,
+            'bulanKewajiban' => $bulanKewajiban,
+            'periodeTerkunci' => $periodeTerkunci,
+            'kewajiban' => [
+                'total' => $risikoAktifTahun->count(),
+                'sudah_progres' => $sudahProgres,
+                'sudah_iru' => $sudahIru,
+            ],
+            'daftarBelumLengkap' => $daftarBelumLengkap,
+            'daftarDitolak' => $daftarDitolak,
             'daftarBulan' => self::DAFTAR_BULAN,
         ]);
     }

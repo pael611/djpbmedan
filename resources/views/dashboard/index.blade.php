@@ -38,7 +38,23 @@
                         class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                         Penetapan Tahunan
                     </a>
-                    <a href="{{ route(
+                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => $tahun, 'bulan' => $bulan ?? now()->month, 'bidang_id' => request('bidang_id')])) }}"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] shadow-xs transition hover:bg-[#005FAC]/5">
+                    Penilaian Bulanan
+                </a>
+                @if ($isAdmin)
+                    @php($namaBulanKunci = $daftarBulan[$bulanKepatuhan ?? ($bulan ?? now()->month)] ?? '')
+                    <form method="POST" action="{{ route('periode.lock.toggle') }}" class="inline">
+                        @csrf
+                        <input type="hidden" name="tahun" value="{{ $tahun }}">
+                        <input type="hidden" name="bulan" value="{{ $bulanKepatuhan ?? ($bulan ?? now()->month) }}">
+                        <button type="submit"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold shadow-xs transition {{ !empty($periodeTerkunci) ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">
+                            {{ !empty($periodeTerkunci) ? 'Buka Kunci ' . $namaBulanKunci : 'Kunci ' . $namaBulanKunci }}
+                        </button>
+                    </form>
+                @endif
+                <a href="{{ route(
                         'dashboard.export-pdf',
                         array_filter([
                             'tahun' => $tahun,
@@ -67,7 +83,46 @@
         </div>
 
         {{-- Bar Filter (Bulanan / Triwulanan / Tahunan) --}}
-        <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs px-4 py-3">
+                {{-- Kepatuhan Pelaporan Bulanan per Bidang --}}
+        @if (($kepatuhanPerBidang ?? collect())->isNotEmpty())
+            @php($namaBulanKep = $daftarBulan[$bulanKepatuhan ?? ($bulan ?? now()->month)] ?? '')
+            <section class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-[#005FAC]">Kepatuhan Pelaporan Bulanan per Bidang ({{ $namaBulanKep }} {{ $tahun }})</h2>
+                        <p class="text-xs text-slate-500">Pantau kelengkapan setoran progres mitigasi dan IRU tiap bidang sebelum Rapat UPR.</p>
+                    </div>
+                    @if (!empty($periodeTerkunci))
+                        <span class="inline-flex items-center rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                            Periode {{ $namaBulanKep }} Dikunci
+                        </span>
+                    @endif
+                </div>
+                <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                    @foreach ($kepatuhanPerBidang as $kp)
+                        @php($lengkap = $kp['progres_terisi'] >= $kp['total'] && $kp['iru_terisi'] >= $kp['total'])
+                        <div class="rounded-xl border {{ $lengkap ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/60' }} px-3.5 py-2.5 text-xs">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-bold text-slate-900">{{ $kp['bidang']->nama }}</span>
+                                <span class="text-[11px] font-semibold {{ $lengkap ? 'text-emerald-700' : 'text-amber-700' }}">{{ $lengkap ? 'Lengkap' : 'Belum' }}</span>
+                            </div>
+                            <div class="mt-1.5 flex items-center justify-between text-slate-600">
+                                <span>Progres: <strong>{{ $kp['progres_terisi'] }}/{{ $kp['total'] }}</strong></span>
+                                <span>IRU: <strong>{{ $kp['iru_terisi'] }}/{{ $kp['total'] }}</strong></span>
+                            </div>
+                            @if ($kp['menunggu'] > 0)
+                                <a href="{{ route('persetujuan.index') }}" class="mt-1.5 inline-block font-semibold text-[#005FAC] hover:underline">
+                                    {{ $kp['menunggu'] }} menunggu validasi &rarr;
+                                </a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+
+<div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs px-4 py-3">
             @include('partials.filter')
         </div>
 

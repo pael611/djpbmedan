@@ -6,6 +6,7 @@ use App\Models\Bidang;
 use App\Models\IndikatorRisiko;
 use App\Models\NilaiAwalRisiko;
 use App\Models\PemantauanIru;
+use App\Models\PeriodeTerkunci;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
 use Carbon\CarbonImmutable;
@@ -275,12 +276,14 @@ class RisikoController extends Controller
             ->orderByDesc('tanggal_pengukuran')
             ->get()
             ->groupBy('indikator_risiko_id');
+        $periodeTerkunci = PeriodeTerkunci::isTerkunci($tahunEvaluasi, $bulanEvaluasi ?? now()->month);
 
         return view('risiko.show', compact(
             'risiko',
             'bulanEvaluasi',
             'daftarBulan',
             'iruTahunanPerIndikator',
+            'periodeTerkunci',
             'triwulanEvaluasi',
             'tahunEvaluasi',
             'triwulanRekomendasiBerikutnya',

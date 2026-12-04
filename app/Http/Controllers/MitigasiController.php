@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PeriodeTerkunci;
 use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
 use App\Models\Risiko;
@@ -210,6 +211,7 @@ class MitigasiController extends Controller
         abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
 
         $data = $this->validatedProgress($request, true);
+        $this->ensurePeriodeTerbuka($request, (int) $data['tahun'], (int) $data['bulan']);
         $data['deskripsi_progres'] = $this->sanitizeRichText($data['deskripsi_progres']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_progres'], 'deskripsi_progres');
         $data['bukti_path'] = $this->storeEvidence($request);
@@ -236,6 +238,8 @@ class MitigasiController extends Controller
         ], [
             'progres_items.required' => 'Minimal satu progres rencana mitigasi wajib diisi.',
         ]);
+
+        $this->ensurePeriodeTerbuka($request, (int) $validated['tahun'], (int) $validated['bulan']);
 
         $rencanaMap = $risiko->rencana()->get()->keyBy('id');
         $terisi = [];
@@ -309,6 +313,7 @@ class MitigasiController extends Controller
     {
         abort_unless($progres->rencana->risiko->bolehDiaksesOleh($request->user()), 403);
         $data = $this->validatedProgress($request, ! $request->user()->isPrivileged());
+        $this->ensurePeriodeTerbuka($request, (int) $data['tahun'], (int) $data['bulan']);
         $data['deskripsi_progres'] = $this->sanitizeRichText($data['deskripsi_progres']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_progres'], 'deskripsi_progres');
         unset($data['bukti_mitigasi']);
@@ -364,6 +369,7 @@ class MitigasiController extends Controller
         abort_unless($progres->status_verifikasi === 'rejected', 422, 'Hanya progres yang ditolak yang dapat diajukan ulang.');
 
         $data = $this->validatedProgress($request, false);
+        $this->ensurePeriodeTerbuka($request, (int) $data['tahun'], (int) $data['bulan']);
         $data['deskripsi_progres'] = $this->sanitizeRichText($data['deskripsi_progres']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_progres'], 'deskripsi_progres');
         unset($data['bukti_mitigasi']);
@@ -411,6 +417,7 @@ class MitigasiController extends Controller
         abort_unless($progres->rencana->risiko->bolehDiaksesOleh($request->user()), 403);
 
         if (! $request->user()->isPrivileged()) {
+            $this->ensurePeriodeTerbuka($request, (int) $progres->tahun, (int) $progres->bulan);
             $this->requestChange($request, $progres, 'progres', 'delete');
 
             return back()->with('success', 'Penghapusan progres diajukan untuk persetujuan Admin atau SKKI.');
@@ -515,6 +522,18 @@ class MitigasiController extends Controller
     /**
      * @return array<string, mixed>
      */
+
+    private function ensurePeriodeTerbuka(Request $request, int $tahun, int $bulan): void
+    {
+        if (! $request->user()->isPrivileged() && PeriodeTerkunci::isTerkunci($tahun, $bulan)) {
+            $namaBulan = DashboardController::DAFTAR_BULAN[$bulan] ?? (string) $bulan;
+
+            throw ValidationException::withMessages([
+                'bulan' => "Periode {$namaBulan} {$tahun} sudah dikunci oleh Admin setelah Rapat UPR.",
+            ]);
+        }
+    }
+
     private function validatedProgress(Request $request, bool $evidenceRequired): array
     {
         return $request->validate([
