@@ -23,7 +23,9 @@
             class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none focus:ring-2 focus:ring-[#005FAC]/15">
             <option value="">Semua Bulan (1 Tahun)</option>
             @foreach ($listBulan as $nomorBulan => $namaBulan)
-                @php($tw = (int) ceil($nomorBulan / 3))
+                @php
+                    $tw = (int) ceil($nomorBulan / 3);
+                @endphp
                 <option value="{{ $nomorBulan }}" @selected($bulanTerpilih === $nomorBulan)>{{ $namaBulan }} (TW {{ $romawiTw[$tw] }})</option>
             @endforeach
         </select>

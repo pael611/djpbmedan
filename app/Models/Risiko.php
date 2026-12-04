@@ -312,6 +312,13 @@ class Risiko extends Model
         return $this->hasMany(KejadianLed::class);
     }
 
+    public function evaluasiBulanan(): HasMany
+    {
+        return $this->hasMany(EvaluasiRisikoBulanan::class, 'risiko_id')
+            ->orderByDesc('tahun')
+            ->orderByDesc('bulan');
+    }
+
     public function riwayatPerubahan(): HasMany
     {
         return $this->hasMany(RiwayatPerubahan::class, 'risiko_id')->latest('terjadi_pada');

@@ -228,6 +228,9 @@ class UprPptxExportService
     ): array {
         $risiko = Risiko::with([
             'bidang',
+            'evaluasiBulanan' => fn ($query) => $query
+                ->where('tahun', $tahun)
+                ->orderByDesc('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query
                 ->where('tahun', $tahun)
                 ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif)),
@@ -237,12 +240,18 @@ class UprPptxExportService
             ->where(function (Builder $q) use ($triwulanEfektif, $bulan, $tahun): void {
                 if ($bulan !== null) {
                     $q->where('triwulan', (int) ceil($bulan / 3))
+                        ->orWhereHas('evaluasiBulanan', fn (Builder $e) => $e
+                            ->where('tahun', $tahun)
+                            ->where('bulan', $bulan))
                         ->orWhereHas('rencana.progres', fn (Builder $p) => $p
                             ->where('tahun', $tahun)
                             ->where('bulan', $bulan)
                             ->where('status_verifikasi', 'approved'));
                 } elseif ($triwulanEfektif) {
-                    $q->where('triwulan', $triwulanEfektif);
+                    $q->where('triwulan', $triwulanEfektif)
+                        ->orWhereHas('evaluasiBulanan', fn (Builder $e) => $e
+                            ->where('tahun', $tahun)
+                            ->whereBetween('bulan', [($triwulanEfektif - 1) * 3 + 1, $triwulanEfektif * 3]));
                 }
             })
             ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
@@ -256,10 +265,20 @@ class UprPptxExportService
             }
         }
         foreach ($risiko as $r) {
-            $matriks[$r->level_kemungkinan][$r->level_dampak]->push($r);
+            $evalAktif = $bulan !== null
+                ? $r->evaluasiBulanan->firstWhere('bulan', $bulan)
+                : ($triwulanEfektif
+                    ? $r->evaluasiBulanan->first(fn ($e) => (int) ceil($e->bulan / 3) === $triwulanEfektif)
+                    : $r->evaluasiBulanan->first());
+            $lk = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
+            $ld = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
+            $matriks[$lk][$ld]->push($r);
         }
 
         $risikoTahunIni = Risiko::with([
+            'evaluasiBulanan' => fn ($query) => $query
+                ->where('tahun', $tahun)
+                ->orderByDesc('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query
                 ->where('tahun', $tahun)
                 ->orderByDesc('triwulan'),
@@ -286,8 +305,17 @@ class UprPptxExportService
 
             $nilaiKuartal = null;
             if ($risikoKuartal) {
-                $rekomendasiKuartal = $risikoKuartal->rekomendasiRisiko->firstWhere('triwulan', $kuartalAktif);
-                $nilaiKuartal = $rekomendasiKuartal?->rekomendasi_besaran ?? (int) $risikoKuartal->besaran_risiko;
+                $bulanAwalQ = ($kuartalAktif - 1) * 3 + 1;
+                $bulanAkhirQ = $kuartalAktif * 3;
+                $evalKuartal = $risikoKuartal->evaluasiBulanan->first(
+                    fn ($e) => (int) $e->bulan >= $bulanAwalQ && (int) $e->bulan <= $bulanAkhirQ
+                );
+                if ($evalKuartal) {
+                    $nilaiKuartal = (int) $evalKuartal->besaran_risiko;
+                } else {
+                    $rekomendasiKuartal = $risikoKuartal->rekomendasiRisiko->firstWhere('triwulan', $kuartalAktif);
+                    $nilaiKuartal = $rekomendasiKuartal?->rekomendasi_besaran ?? (int) $risikoKuartal->besaran_risiko;
+                }
             }
 
             $daftarKejadian[] = [

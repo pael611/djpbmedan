@@ -384,7 +384,9 @@
                         <div class="mt-3 space-y-2 border-t border-slate-100 pt-3">
                             <div class="text-xs font-semibold text-slate-500">Laporan Nilai Aktual (6 Bulan Terakhir)</div>
                             @foreach ($indikator->pemantauanIru as $pengukuran)
-                                @php($statusPengukuran = $indikator->statusUntuk((float) $pengukuran->nilai_aktual))
+                                @php
+                                    $statusPengukuran = $indikator->statusUntuk((float) $pengukuran->nilai_aktual);
+                                @endphp
                                 <div class="rounded-lg border {{ $pengukuran->status_verifikasi === 'rejected' ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-slate-50/70' }} p-3 text-xs">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-semibold text-slate-900">

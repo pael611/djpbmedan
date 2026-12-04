@@ -244,12 +244,12 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
 
         $this->assertDatabaseCount('progres_mitigasi', 1);
         $this->assertDatabaseHas('progres_mitigasi', [
-            'rencana_mitigasi_id' => $r1->id,
+            'rencana_id' => $r1->id,
             'bulan' => 5,
             'tahun' => 2026,
         ]);
         $this->assertDatabaseMissing('progres_mitigasi', [
-            'rencana_mitigasi_id' => $r2->id,
+            'rencana_id' => $r2->id,
         ]);
     }
 
@@ -295,7 +295,7 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('progres_mitigasi', [
-            'rencana_mitigasi_id' => $r1->id,
+            'rencana_id' => $r1->id,
             'bulan' => 10,
             'tahun' => 2026,
         ]);

@@ -13,6 +13,10 @@
             </div>
             @if (auth()->user()->isPrivileged())
                 <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => request('tahun', now()->year), 'bulan' => request('bulan', now()->month)])) }}"
+                        class="inline-flex h-9 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
+                        Penilaian Bulanan
+                    </a>
                     <a href="{{ route('risiko.penetapan', ['tahun' => request('tahun', now()->year)]) }}"
                         class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                         Penetapan &amp; Assign Tahunan
@@ -122,7 +126,9 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse ($risiko as $r)
-                                @php($klasifikasi = $r->klasifikasi)
+                                @php
+                                    $klasifikasi = $r->klasifikasi;
+                                @endphp
                                 <tr class="align-top transition hover:bg-slate-50/80">
                                     <td class="px-4 py-3 text-center">
                                         <div class="font-bold text-[#005FAC]">#{{ ($risiko->firstItem() ?? 1) + $loop->index }}</div>

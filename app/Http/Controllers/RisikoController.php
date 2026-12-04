@@ -26,7 +26,7 @@ class RisikoController extends Controller
     private function aturan(Request $request): array
     {
         $rules = [
-            'sasaran' => ['required', 'string'],
+            'sasaran' => [Rule::requiredIf(fn () => Risiko::sasaranUntuk($request->input('kejadian_risiko')) === null), 'nullable', 'string'],
             'kejadian_risiko' => ['required', 'string', 'max:255'],
             'jenis_risiko' => ['required', Rule::in(array_keys(Risiko::JENIS_RISIKO))],
             'level_kemungkinan' => ['required', 'integer', 'between:1,5'],
