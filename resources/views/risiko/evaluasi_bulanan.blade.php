@@ -4,6 +4,12 @@
     @php
         $romawiTw = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV'];
         $namaBulanAktif = $daftarBulan[$bulan] ?? (string) $bulan;
+        $matriksBesaranJs = [];
+        for ($k = 1; $k <= 5; $k++) {
+            for ($d = 1; $d <= 5; $d++) {
+                $matriksBesaranJs[$k][$d] = \App\Models\Risiko::hitungBesaran($k, $d);
+            }
+        }
     @endphp
 
     <div class="space-y-5">
@@ -190,7 +196,7 @@
 
     <script>
         (function () {
-            const matriks = @json(\App\Models\Risiko::MATRIKS_BESARAN);
+            const matriks = @json($matriksBesaranJs);
             const warnaUntuk = (b) => {
                 if (b >= 20) return '#DC2626';
                 if (b >= 16) return '#F97316';

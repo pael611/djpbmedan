@@ -103,4 +103,22 @@ class EvaluasiBulananTest extends TestCase
             ->get(route('risiko.evaluasi-bulanan'))
             ->assertRedirect(route('dashboard.bidang'));
     }
+
+    public function test_admin_can_open_monthly_evaluation_page_with_or_without_risks(): void
+    {
+        $admin = User::create([
+            'name' => 'Admin Open Eval',
+            'username' => 'admin-open-eval',
+            'email' => 'admin-open-eval@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        // Saat belum ada data risiko
+        $this->actingAs($admin)
+            ->get(route('risiko.evaluasi-bulanan', ['tahun' => 2026, 'bulan' => 12]))
+            ->assertOk()
+            ->assertSee('Penilaian Besaran Risiko Bulanan')
+            ->assertSee('Desember 2026');
+    }
 }
