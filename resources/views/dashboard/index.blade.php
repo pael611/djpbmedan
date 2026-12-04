@@ -67,12 +67,12 @@
         </div>
 
         {{-- Bar Filter (Bulanan / Triwulanan / Tahunan) --}}
-        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs px-4 py-3">
             @include('partials.filter')
         </div>
 
         {{-- Ringkasan Angka Cepat --}}
-        <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-4 sm:divide-y-0">
+        <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs sm:grid-cols-4 sm:divide-y-0">
             <div class="px-4 py-3">
                 <p class="text-xs font-medium text-slate-500">Total Risiko Terpetakan</p>
                 <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $risiko->count() }}</p>
@@ -111,14 +111,14 @@
                             Belum ada data kejadian/progres risiko pada periode {{ $labelPeriodeMatriks }}.
                         </p>
                     @endif
-                    <div class="rounded-xl border border-slate-200 bg-white p-3">
+                    <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs p-3">
                         <img src="{{ asset('image/legenda.png') }}" alt="Legenda Matriks Risiko"
                             class="w-full max-w-md rounded">
                     </div>
                 </div>
 
                 {{-- 2. Tabel Daftar Kejadian Risiko (Urut Prioritas, P(Y-1)/P(Y), Q1, Q2, Q3, Q4) --}}
-                <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-7"
+                <section class="min-w-0 rounded-2xl border border-slate-200/90 bg-white shadow-xs p-4 sm:p-5 lg:col-span-7"
                     data-nilai-awal-section data-edit-mode="{{ $sedangEditAwal ? 'true' : 'false' }}">
                     @if ($isAdmin)
                         <form method="POST" action="{{ route('dashboard.nilai-awal.update') }}" data-nilai-awal-form>
@@ -244,7 +244,7 @@
         </div>
 
         {{-- 3. Tabel Data Riwayat IRU (Y-2, Y-1, Y) berdasarkan filter Kejadian Risiko --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <section class="rounded-2xl border border-slate-200/90 bg-white shadow-xs p-4 sm:p-5">
             <div class="mb-4 flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
                     <h2 class="text-base font-bold text-[#005FAC]">Riwayat Indikator Risiko Utama (IRU)</h2>

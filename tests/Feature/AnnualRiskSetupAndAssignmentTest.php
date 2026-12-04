@@ -195,4 +195,104 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
             ->assertSee('Jan')
             ->assertSee('Des');
     }
+
+    public function test_progres_batch_only_stores_filled_plans_and_skips_empty_ones(): void
+    {
+        Storage::fake('local');
+
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'Bidang PPA I']);
+        $pic = User::create([
+            'name' => 'PIC PPA I',
+            'username' => 'pic-batch-test',
+            'email' => 'pic-batch@example.test',
+            'password' => 'password',
+            'role' => 'PPA_I',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $risiko = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran berkualitas',
+            'kejadian_risiko' => 'Risiko Uji Batch Progres',
+            'jenis_risiko' => 'downside',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'triwulan' => 2,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        $r1 = $risiko->rencana()->create(['nomor_rencana' => 1, 'deskripsi_rencana' => '<p>Rencana Satu</p>']);
+        $r2 = $risiko->rencana()->create(['nomor_rencana' => 2, 'deskripsi_rencana' => '<p>Rencana Dua</p>']);
+
+        $this->actingAs($pic)
+            ->post(route('progres.store-batch', $risiko), [
+                'bulan' => 5,
+                'tahun' => 2026,
+                'progres_items' => [
+                    $r1->id => [
+                        'deskripsi_progres' => '<p>Progres Mei untuk rencana 1</p>',
+                        'bukti_mitigasi' => UploadedFile::fake()->create('bukti-mei.pdf', 100, 'application/pdf'),
+                    ],
+                    $r2->id => [
+                        'deskripsi_progres' => '<p><br></p>',
+                    ],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('progres_mitigasi', 1);
+        $this->assertDatabaseHas('progres_mitigasi', [
+            'rencana_mitigasi_id' => $r1->id,
+            'bulan' => 5,
+            'tahun' => 2026,
+        ]);
+        $this->assertDatabaseMissing('progres_mitigasi', [
+            'rencana_mitigasi_id' => $r2->id,
+        ]);
+    }
+
+    public function test_progres_batch_restricts_months_to_risiko_triwulan(): void
+    {
+        Storage::fake('local');
+
+        $bidang = Bidang::create(['kode' => 'SKKI', 'nama' => 'Bidang SKKI']);
+        $admin = User::create([
+            'name' => 'Admin Q2',
+            'username' => 'admin-q2-test',
+            'email' => 'admin-q2@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        $risiko = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Sasaran Triwulan II',
+            'kejadian_risiko' => 'Risiko Triwulan II',
+            'jenis_risiko' => 'downside',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'triwulan' => 2,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        $r1 = $risiko->rencana()->create(['nomor_rencana' => 1, 'deskripsi_rencana' => '<p>Rencana Q2</p>']);
+
+        $this->actingAs($admin)
+            ->post(route('progres.store-batch', $risiko), [
+                'bulan' => 1,
+                'tahun' => 2026,
+                'progres_items' => [
+                    $r1->id => [
+                        'deskripsi_progres' => '<p>Bulan di luar Q2</p>',
+                        'bukti_mitigasi' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('bulan');
+
+        $this->assertDatabaseCount('progres_mitigasi', 0);
+    }
 }

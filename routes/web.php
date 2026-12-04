@@ -67,6 +67,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/rencana/{rencana}/bukti', [MitigasiController::class, 'evidenceRencana'])->name('rencana.evidence');
     Route::post('/rencana/{rencana}/verifikasi', [MitigasiController::class, 'verifyRencana'])->name('rencana.verify');
     Route::post('/rencana/{rencana}/progres', [MitigasiController::class, 'storeProgres'])->name('progres.store');
+    Route::post('/risiko/{risiko}/progres-batch', [MitigasiController::class, 'storeProgresBatch'])->name('progres.store-batch');
     Route::put('/progres/{progres}', [MitigasiController::class, 'updateProgres'])->name('progres.update');
     Route::put('/progres/{progres}/ajukan-ulang', [MitigasiController::class, 'resubmitProgres'])->name('progres.resubmit');
     Route::delete('/progres/{progres}', [MitigasiController::class, 'destroyProgres'])->name('progres.destroy');

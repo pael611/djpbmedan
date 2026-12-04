@@ -9,7 +9,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Daftar Kejadian Risiko</h1>
-                <p class="mt-0.5 text-sm text-slate-500">Diurutkan berdasarkan prioritas mitigasi risiko (Besaran &rarr; Area Dampak &rarr; Kategori).</p>
+                <p class="mt-0.5 text-sm text-slate-500">Diurutkan otomatis dari prioritas mitigasi tertinggi.</p>
             </div>
             @if (auth()->user()->isPrivileged())
                 <div class="flex flex-wrap items-center gap-2">
@@ -26,14 +26,14 @@
         </div>
 
         {{-- Filter --}}
-        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs px-4 py-3">
             @include('partials.filter', ['tahun' => request('tahun', now()->year)])
         </div>
 
         @if (! auth()->user()->isPrivileged())
             {{-- Tampilan Bidang (PIC): Dipisah per Tabel Berdasarkan Tahun + Progres Per Bulan --}}
             @forelse ($risikoPerTahun as $tahunTabel => $daftarRisikoTahun)
-                <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <section class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                     <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
                         <h2 class="text-base font-bold text-[#005FAC]">Kejadian Risiko Tahun {{ $tahunTabel }}</h2>
                         <span class="text-xs text-slate-500">{{ $daftarRisikoTahun->count() }} risiko</span>
@@ -91,7 +91,7 @@
                                             </td>
                                         @endfor
                                         <td class="whitespace-nowrap px-3 py-3 text-right">
-                                            <a class="font-semibold text-[#005FAC] hover:underline" href="{{ route('risiko.show', $r) }}">Detail</a>
+                                            <a class="inline-flex h-8 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5" href="{{ route('risiko.show', $r) }}">Buka</a>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -100,13 +100,13 @@
                     </div>
                 </section>
             @empty
-                <div class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs p-8 text-center text-sm text-slate-500">
                     Belum ada kejadian risiko yang ditugaskan untuk filter ini.
                 </div>
             @endforelse
         @else
             {{-- Tampilan Admin / SKKI: Tabel Urut Prioritas Kejadian Risiko --}}
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -162,9 +162,7 @@
                                         </div>
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right">
-                                        <a class="font-semibold text-[#005FAC] hover:underline" href="{{ route('risiko.show', $r) }}">Detail</a>
-                                        <span class="mx-1.5 text-slate-300">|</span>
-                                        <a class="font-medium text-slate-600 hover:text-slate-900 hover:underline" href="{{ route('risiko.edit', $r) }}">Ubah</a>
+                                        <div class="inline-flex items-center gap-1.5"><a class="inline-flex h-8 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5" href="{{ route('risiko.show', $r) }}">Detail</a><a class="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50" href="{{ route('risiko.edit', $r) }}">Ubah</a></div>
                                     </td>
                                 </tr>
                             @empty

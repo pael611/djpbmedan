@@ -224,6 +224,92 @@ class MitigasiController extends Controller
             : 'Progres mitigasi ditambahkan dan menunggu validasi Admin atau SKKI.');
     }
 
+    /** Simpan progres mitigasi secara massal (1 tombol kirim) hanya untuk rencana yang diisi. */
+    public function storeProgresBatch(Request $request, Risiko $risiko)
+    {
+        abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
+
+        $triwulan = max(1, min(4, (int) ($risiko->triwulan ?? 1)));
+        $bulanAwal = ($triwulan - 1) * 3 + 1;
+        $bulanValid = [$bulanAwal, $bulanAwal + 1, $bulanAwal + 2];
+
+        $validated = $request->validate([
+            'bulan' => ['required', 'integer', Rule::in($bulanValid)],
+            'tahun' => ['required', 'integer', 'between:2020,2100'],
+            'progres_items' => ['required', 'array', 'min:1'],
+        ], [
+            'bulan.in' => "Bulan progres harus sesuai Triwulan {$triwulan} kejadian risiko.",
+            'progres_items.required' => 'Minimal satu progres rencana mitigasi wajib diisi.',
+        ]);
+
+        $rencanaMap = $risiko->rencana()->get()->keyBy('id');
+        $terisi = [];
+
+        foreach ($validated['progres_items'] as $rencanaId => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $rencana = $rencanaMap->get((int) $rencanaId);
+            if (! $rencana) {
+                continue;
+            }
+
+            $clean = $this->sanitizeRichText((string) ($item['deskripsi_progres'] ?? ''));
+            if (trim(strip_tags($clean)) === '') {
+                continue;
+            }
+
+            $terisi[(int) $rencanaId] = [
+                'rencana' => $rencana,
+                'deskripsi_progres' => $clean,
+            ];
+        }
+
+        if ($terisi === []) {
+            throw ValidationException::withMessages([
+                'progres_items' => 'Isi minimal satu progres rencana mitigasi sebelum mengirim.',
+            ]);
+        }
+
+        $fileRules = [];
+        $fileMessages = [];
+        foreach ($terisi as $rencanaId => $entry) {
+            $nomor = $entry['rencana']->nomor_rencana ?? $rencanaId;
+            $fileRules["progres_items.{$rencanaId}.bukti_mitigasi"] = [
+                'required',
+                'file',
+                'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
+                'max:10240',
+            ];
+            $fileMessages["progres_items.{$rencanaId}.bukti_mitigasi.required"] = "Bukti pendukung wajib diunggah untuk Rencana #{$nomor} yang diisi.";
+        }
+
+        $request->validate($fileRules, $fileMessages);
+
+        $verifikasi = $this->verificationAttributes($request->user());
+        $jumlahDisimpan = 0;
+
+        foreach ($terisi as $rencanaId => $entry) {
+            $file = $request->file("progres_items.{$rencanaId}.bukti_mitigasi");
+            $buktiPath = $file->store('bukti-mitigasi', 'local');
+
+            $entry['rencana']->progres()->create(array_merge([
+                'bulan' => (int) $validated['bulan'],
+                'tahun' => (int) $validated['tahun'],
+                'deskripsi_progres' => $entry['deskripsi_progres'],
+                'bukti_path' => $buktiPath,
+                'user_id' => $request->user()->id,
+            ], $verifikasi));
+
+            $jumlahDisimpan++;
+        }
+
+        return back()->with('success', $request->user()->isPrivileged()
+            ? "{$jumlahDisimpan} progres mitigasi berhasil disimpan dan disetujui."
+            : "{$jumlahDisimpan} progres mitigasi berhasil dikirim dan menunggu validasi Admin atau SKKI.");
+    }
+
     public function updateProgres(Request $request, ProgresMitigasi $progres)
     {
         abort_unless($progres->rencana->risiko->bolehDiaksesOleh($request->user()), 403);

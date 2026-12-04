@@ -27,12 +27,12 @@
         </div>
 
         {{-- Filter --}}
-        <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs px-4 py-3">
             @include('partials.filter')
         </div>
 
         {{-- Ringkasan Angka Cepat --}}
-        <div class="grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
             <div class="px-4 py-3">
                 <p class="text-xs font-medium text-slate-500">Total Risiko ({{ $tahun }})</p>
                 <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $risiko->count() }}</p>
@@ -65,18 +65,18 @@
                     ])
                 </div>
             </div>
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs px-4 py-3">
                 @include('partials.legenda')
             </div>
         </div>
 
         {{-- Daftar Risiko Bidang DIPISAH PER TABEL BERDASARKAN TAHUN + PROGRES PER BULAN (JAN-DES) --}}
         @forelse ($risikoPerTahun as $tahunTabel => $daftarRisikoTahun)
-            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <section class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
                     <div>
                         <h2 class="text-base font-bold text-[#005FAC]">Kejadian Risiko Bidang {{ $bidang->nama }} — Tahun {{ $tahunTabel }}</h2>
-                        <p class="text-xs text-slate-500">Progres bulanan (Jan–Des): hijau = disetujui, kuning = menunggu validasi, abu = belum diisi.</p>
+                        <p class="text-xs text-slate-500">Status progres bulanan: hijau disetujui · kuning menunggu · merah perlu perbaikan.</p>
                     </div>
                     <span class="text-xs text-slate-500">{{ $daftarRisikoTahun->count() }} risiko aktif</span>
                 </div>
@@ -137,7 +137,7 @@
                                         </td>
                                     @endfor
                                     <td class="whitespace-nowrap px-3 py-3 text-right">
-                                        <a class="font-semibold text-[#005FAC] hover:underline" href="{{ route('risiko.show', $r) }}">Isi / Detail</a>
+                                        <a class="inline-flex h-8 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5" href="{{ route('risiko.show', $r) }}">Buka</a>
                                     </td>
                                 </tr>
                             @endforeach
@@ -146,7 +146,7 @@
                 </div>
             </section>
         @empty
-            <section class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <section class="rounded-2xl border border-slate-200/90 bg-white shadow-xs p-8 text-center text-sm text-slate-500">
                 Belum ada kejadian risiko aktif yang ditugaskan ke Bidang {{ $bidang->nama }}.
             </section>
         @endforelse

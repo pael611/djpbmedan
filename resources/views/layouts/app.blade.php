@@ -33,7 +33,7 @@
     </style>
 </head>
 
-<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+<body class="min-h-screen bg-[#F4F7FA] text-slate-800 antialiased">
     @auth
         {{-- Top Navbar --}}
         <nav class="sticky top-0 z-30 border-t-4 border-[#FAB715] bg-[#005FAC] text-white shadow-sm">
@@ -71,7 +71,7 @@
                         </a>
                         <a href="{{ route('persetujuan.index') }}"
                             class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            Persetujuan &amp; Validasi
+                            Persetujuan
                         </a>
                     @endif
                     @if (auth()->user()->bidang_id)
@@ -92,7 +92,7 @@
                     </a>
                     <a href="{{ route('risiko.laporan') }}"
                         class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                        Laporan Mitigasi
+                        Laporan
                     </a>
                 </div>
 
@@ -154,7 +154,7 @@
                     </a>
                     <a href="{{ route('persetujuan.index') }}"
                         class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                        Persetujuan &amp; Validasi
+                        Persetujuan
                     </a>
                 @endif
                 @if (auth()->user()->bidang_id)
@@ -175,7 +175,7 @@
                 </a>
                 <a href="{{ route('risiko.laporan') }}"
                     class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                    Laporan Mitigasi
+                    Laporan
                 </a>
             </div>
 
