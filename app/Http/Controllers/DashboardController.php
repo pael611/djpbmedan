@@ -38,7 +38,7 @@ class DashboardController extends Controller
     /**
      * Dashboard Master (ADMIN & SKKI):
      * - Matriks 5x5 per bulan/triwulan (kosong bila bulan terpilih belum memiliki isian)
-     * - Tabel Daftar Kejadian Risiko aktif tahun berjalan (urut Prioritas Mitigasi) dengan kolom P(Y-1) dan Q1..Q4
+     * - Tabel Daftar Kejadian Risiko aktif tahun berjalan (urut Prioritas Mitigasi) dengan kolom P(Y) awal tahun dan Q1..Q4
      * - Riwayat IRU 3 tahun
      */
     public function index(Request $request)
@@ -46,7 +46,6 @@ class DashboardController extends Controller
         [$tahun, $triwulan, $bulan] = $this->filter($request);
         $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
         $kuartalAktif = $triwulanEfektif ?? now()->quarter;
-        $labelTahunSebelumnya = 'P'.substr((string) ($tahun - 1), -2);
         $labelAwalTahun = 'P'.substr((string) $tahun, -2);
         $labelKuartal = 'Q'.$kuartalAktif;
 
@@ -109,8 +108,8 @@ class DashboardController extends Controller
             $kandidatRisiko = $groupedRisiko->get($namaKejadian, collect());
             $risikoUtama = $kandidatRisiko->first();
 
-            $nilaiAwal = $risikoUtama?->nilai_tahun_sebelumnya
-                ?? $nilaiAwalMap->get($namaKejadian)?->nilai_awal;
+            $nilaiAwal = $nilaiAwalMap->get($namaKejadian)?->nilai_awal
+                ?? $risikoUtama?->nilai_tahun_sebelumnya;
 
             // Nilai Q1..Q4: ambil nilai dari bulan terbaru pada kuartal tersebut; kosong (null) jika belum ada isian
             $nilaiPerKuartal = [];
@@ -218,7 +217,6 @@ class DashboardController extends Controller
             'bulan' => $bulan,
             'daftarBulan' => self::DAFTAR_BULAN,
             'kuartalAktif' => $kuartalAktif,
-            'labelTahunSebelumnya' => $labelTahunSebelumnya,
             'labelAwalTahun' => $labelAwalTahun,
             'labelKuartal' => $labelKuartal,
             'daftarKejadian' => $daftarKejadian,
@@ -251,6 +249,10 @@ class DashboardController extends Controller
                         ->where('tahun', (int) $data['tahun'])
                         ->where('kejadian_risiko', $namaKejadian)
                         ->delete();
+                    Risiko::query()
+                        ->where('tahun', (int) $data['tahun'])
+                        ->where('kejadian_risiko', $namaKejadian)
+                        ->update(['nilai_tahun_sebelumnya' => null]);
                 } else {
                     NilaiAwalRisiko::query()->updateOrCreate(
                         [
@@ -285,6 +287,10 @@ class DashboardController extends Controller
                 ->where('tahun', $data['tahun'])
                 ->where('kejadian_risiko', $data['kejadian_risiko'])
                 ->delete();
+            Risiko::query()
+                ->where('tahun', (int) $data['tahun'])
+                ->where('kejadian_risiko', $data['kejadian_risiko'])
+                ->update(['nilai_tahun_sebelumnya' => null]);
 
             return back()->with('success', 'Nilai awal tahun risiko dihapus.');
         }
@@ -299,6 +305,10 @@ class DashboardController extends Controller
                 'updated_by' => $request->user()->id,
             ]
         );
+        Risiko::query()
+            ->where('tahun', (int) $data['tahun'])
+            ->where('kejadian_risiko', $data['kejadian_risiko'])
+            ->update(['nilai_tahun_sebelumnya' => (int) $data['nilai_awal']]);
 
         $label = 'P'.substr((string) $data['tahun'], -2);
 

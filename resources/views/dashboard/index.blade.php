@@ -131,7 +131,7 @@
                         <div>
                             <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko (Urut Prioritas)</h2>
                             <p class="mt-0.5 text-xs text-slate-500">
-                                <strong>{{ $labelTahunSebelumnya }} / {{ $labelAwalTahun }}</strong> = nilai awal ·
+                                <strong>{{ $labelAwalTahun }}</strong> = nilai awal tahun berjalan ·
                                 <strong>Q1–Q4</strong> = nilai bulan terbaru per kuartal (kosong jika belum ada isian).
                             </p>
                         </div>
@@ -140,7 +140,7 @@
                             <div class="flex items-center gap-2">
                                 <button type="button" data-btn-edit-awal
                                     class="{{ $sedangEditAwal ? 'hidden' : '' }} rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                                    Update {{ $labelTahunSebelumnya }}
+                                    Update {{ $labelAwalTahun }}
                                 </button>
                                 <button type="submit" data-btn-save-awal
                                     class="{{ $sedangEditAwal ? '' : 'hidden' }} rounded-lg bg-[#005FAC] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
@@ -160,7 +160,7 @@
                                 <tr class="bg-[#005FAC] text-white">
                                     <th class="w-12 border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold">#</th>
                                     <th class="border-b border-r border-white/20 px-3 py-2 text-left text-xs font-semibold">Kejadian Risiko</th>
-                                    <th class="w-14 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">{{ $labelTahunSebelumnya }}</th>
+                                    <th class="w-14 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">{{ $labelAwalTahun }}</th>
                                     <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q1</th>
                                     <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q2</th>
                                     <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q3</th>
@@ -212,7 +212,7 @@
                                                     value="{{ old('nilai_awal_batch.' . $item['kejadian_risiko'], $item['nilai_awal']) }}"
                                                     data-initial-value="{{ $item['nilai_awal'] ?? '' }}" data-awal-input
                                                     placeholder="1-25"
-                                                    aria-label="Nilai {{ $labelTahunSebelumnya }} untuk {{ $item['kejadian_risiko'] }}"
+                                                    aria-label="Nilai {{ $labelAwalTahun }} untuk {{ $item['kejadian_risiko'] }}"
                                                     @disabled(!$sedangEditAwal)
                                                     class="{{ $sedangEditAwal ? '' : 'hidden' }} w-12 rounded border border-slate-400 bg-white px-1 py-0.5 text-center text-xs font-semibold text-slate-900">
                                             @endif
