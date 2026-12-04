@@ -8,6 +8,7 @@
                 : ($triwulan ? 'Triwulan ' . $triwulan . ' ' . $tahun : 'Tahun ' . $tahun);
         $jumlahTinggi = $risiko->filter(fn($r) => (int) $r->besaran_risiko >= 16)->count();
         $jumlahDenganProyeksi = $risiko->filter(fn($r) => $r->proyeksi !== null)->count();
+        $bulanSingkat = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     @endphp
 
     <div class="space-y-5">
@@ -20,7 +21,7 @@
             @if (auth()->user()->isPrivileged())
                 <a href="{{ route('risiko.create') }}"
                     class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
-                    + Tambah Kejadian Risiko
+                    + Input Kejadian Risiko Baru
                 </a>
             @endif
         </div>
@@ -33,7 +34,7 @@
         {{-- Ringkasan Angka Cepat --}}
         <div class="grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div class="px-4 py-3">
-                <p class="text-xs font-medium text-slate-500">Total Risiko</p>
+                <p class="text-xs font-medium text-slate-500">Total Risiko ({{ $tahun }})</p>
                 <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $risiko->count() }}</p>
             </div>
             <div class="px-4 py-3">
@@ -54,7 +55,7 @@
                 <div class="min-w-0">
                     @include('partials.matriks', [
                         'matriks' => $matriksSaatIni,
-                        'judul' => 'Matriks Risiko — Saat Ini',
+                        'judul' => 'Matriks Risiko — Saat Ini (' . $labelPeriode . ')',
                     ])
                 </div>
                 <div class="min-w-0">
@@ -69,78 +70,85 @@
             </div>
         </div>
 
-        {{-- Daftar Risiko Bidang --}}
-        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-                <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko (Urut Prioritas)</h2>
-                <span class="text-xs text-slate-500">{{ $risiko->count() }} data</span>
-            </div>
+        {{-- Daftar Risiko Bidang DIPISAH PER TABEL BERDASARKAN TAHUN + PROGRES PER BULAN (JAN-DES) --}}
+        @forelse ($risikoPerTahun as $tahunTabel => $daftarRisikoTahun)
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+                    <div>
+                        <h2 class="text-base font-bold text-[#005FAC]">Kejadian Risiko Bidang {{ $bidang->nama }} — Tahun {{ $tahunTabel }}</h2>
+                        <p class="text-xs text-slate-500">Progres bulanan (Jan–Des): hijau = disetujui, kuning = menunggu validasi, abu = belum diisi.</p>
+                    </div>
+                    <span class="text-xs text-slate-500">{{ $daftarRisikoTahun->count() }} risiko aktif</span>
+                </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                        <tr>
-                            <th class="w-16 px-4 py-2.5 text-center">Prioritas</th>
-                            <th class="px-4 py-2.5">Kejadian Risiko &amp; Sasaran</th>
-                            <th class="whitespace-nowrap px-4 py-2.5">Kategori · Area Dampak</th>
-                            <th class="whitespace-nowrap px-4 py-2.5">Saat Ini</th>
-                            <th class="whitespace-nowrap px-4 py-2.5">Proyeksi</th>
-                            <th class="w-16 px-4 py-2.5 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($risiko as $r)
-                            @php
-                                $klasifikasiSaatIni = $r->klasifikasi;
-                                $klasifikasiProyeksi = $r->proyeksi?->klasifikasiRekomendasi;
-                            @endphp
-                            <tr class="align-top transition hover:bg-slate-50/80">
-                                <td class="px-4 py-3 text-center">
-                                    <div class="font-bold text-[#005FAC]">#{{ $loop->iteration }}</div>
-                                    <div class="text-[11px] text-slate-400">ID {{ $r->id }}</div>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <a href="{{ route('risiko.show', $r) }}" class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
-                                        {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 90) }}
-                                    </a>
-                                    <p class="mt-0.5 text-xs text-slate-500">{{ \Illuminate\Support\Str::limit($r->sasaran, 95) }}</p>
-                                </td>
-                                <td class="px-4 py-3 text-xs text-slate-600">
-                                    <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '—' }}</div>
-                                    <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}</div>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-                                        <span class="h-2.5 w-2.5 shrink-0 rounded-full"
-                                            style="background-color: {{ $klasifikasiSaatIni['hex'] }}"></span>
-                                        {{ $r->besaran_risiko }}
-                                        <span class="text-xs font-normal text-slate-500">({{ $klasifikasiSaatIni['label'] }})</span>
-                                    </span>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if ($r->proyeksi && $klasifikasiProyeksi)
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                            <tr>
+                                <th class="w-14 px-3 py-2.5 text-center">Prioritas</th>
+                                <th class="min-w-[220px] px-3 py-2.5">Kejadian Risiko &amp; Sasaran</th>
+                                <th class="whitespace-nowrap px-3 py-2.5">Besaran</th>
+                                @foreach ($bulanSingkat as $noBulan => $namaSingkat)
+                                    <th class="w-8 px-1 py-2.5 text-center text-[11px]">{{ $namaSingkat }}</th>
+                                @endforeach
+                                <th class="w-16 px-3 py-2.5 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($daftarRisikoTahun as $r)
+                                @php
+                                    $klasifikasiSaatIni = $r->klasifikasi;
+                                    $semuaProgres = $r->rencana->flatMap->progres->where('tahun', (int) $tahunTabel);
+                                @endphp
+                                <tr class="align-middle transition hover:bg-slate-50/80">
+                                    <td class="px-3 py-3 text-center">
+                                        <div class="font-bold text-[#005FAC]">#{{ $loop->iteration }}</div>
+                                    </td>
+                                    <td class="px-3 py-3">
+                                        <a href="{{ route('risiko.show', $r) }}" class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
+                                            {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 85) }}
+                                        </a>
+                                        <p class="mt-0.5 text-xs text-slate-500">{{ $r->rencana->count() }} rencana · {{ $r->indikatorIru->count() }} IRU</p>
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-3">
                                         <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
                                             <span class="h-2.5 w-2.5 shrink-0 rounded-full"
-                                                style="background-color: {{ $klasifikasiProyeksi['hex'] }}"></span>
-                                            {{ $r->proyeksi->rekomendasi_besaran }}
-                                            <span class="text-xs font-normal text-slate-500">({{ $klasifikasiProyeksi['label'] }})</span>
+                                                style="background-color: {{ $klasifikasiSaatIni['hex'] }}"></span>
+                                            {{ $r->besaran_risiko }}
                                         </span>
-                                    @else
-                                        <span class="text-slate-400">—</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right">
-                                    <a class="font-semibold text-[#005FAC] hover:underline" href="{{ route('risiko.show', $r) }}">Detail</a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-slate-500">Belum ada data risiko untuk periode ini.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                                    </td>
+                                    @for ($m = 1; $m <= 12; $m++)
+                                        @php
+                                            $progresBulan = $semuaProgres->where('bulan', $m);
+                                            $adaApproved = $progresBulan->contains('status_verifikasi', 'approved');
+                                            $adaPending = $progresBulan->contains('status_verifikasi', 'pending');
+                                            $adaRejected = $progresBulan->contains('status_verifikasi', 'rejected');
+                                        @endphp
+                                        <td class="px-1 py-3 text-center" title="{{ $bulanSingkat[$m] }} {{ $tahunTabel }}: {{ $adaApproved ? 'Disetujui' : ($adaPending ? 'Menunggu validasi' : ($adaRejected ? 'Ditolak (perlu perbaikan)' : 'Belum diisi')) }}">
+                                            @if ($adaApproved)
+                                                <span class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
+                                            @elseif ($adaPending)
+                                                <span class="inline-block h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                                            @elseif ($adaRejected)
+                                                <span class="inline-block h-2.5 w-2.5 rounded-full bg-red-600"></span>
+                                            @else
+                                                <span class="text-xs text-slate-300">—</span>
+                                            @endif
+                                        </td>
+                                    @endfor
+                                    <td class="whitespace-nowrap px-3 py-3 text-right">
+                                        <a class="font-semibold text-[#005FAC] hover:underline" href="{{ route('risiko.show', $r) }}">Isi / Detail</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @empty
+            <section class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                Belum ada kejadian risiko aktif yang ditugaskan ke Bidang {{ $bidang->nama }}.
+            </section>
+        @endforelse
     </div>
 @endsection

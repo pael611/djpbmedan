@@ -17,6 +17,7 @@ class RencanaMitigasi extends Model
 
     protected $fillable = [
         'risiko_id',
+        'nomor_rencana',
         'user_id',
         'deskripsi_rencana',
         'bukti_path',
@@ -25,6 +26,18 @@ class RencanaMitigasi extends Model
         'diverifikasi_pada',
         'catatan_verifikasi',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (RencanaMitigasi $rencana): void {
+            if (! $rencana->nomor_rencana && $rencana->risiko_id) {
+                $maxNomor = self::query()
+                    ->where('risiko_id', $rencana->risiko_id)
+                    ->max('nomor_rencana');
+                $rencana->nomor_rencana = ((int) $maxNomor) + 1;
+            }
+        });
+    }
 
     public function getDeskripsiRencanaAttribute(?string $value): string
     {

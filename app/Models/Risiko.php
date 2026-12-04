@@ -249,15 +249,24 @@ class Risiko extends Model
 
     protected $attributes = [
         'jenis_risiko' => 'downside',
+        'is_aktif' => true,
+        'triwulan' => 1,
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_aktif' => 'boolean',
+        ];
+    }
 
     protected $table = 'risiko';
 
     protected $fillable = [
         'bidang_id', 'sasaran', 'kejadian_risiko', 'jenis_risiko',
         'level_kemungkinan', 'level_dampak',
-        'besaran_risiko', 'warna_risiko',
-        'triwulan', 'tahun', 'kategori_risiko', 'area_dampak',
+        'besaran_risiko', 'nilai_tahun_sebelumnya', 'warna_risiko',
+        'triwulan', 'tahun', 'is_aktif', 'kategori_risiko', 'area_dampak',
         'bobot_area_dampak', 'urutan_judgement',
     ];
 
@@ -354,6 +363,12 @@ class Risiko extends Model
      * 4. Judgement Pimpinan UPR (ASC, NULL terakhir)
      * 5. ID (ASC)
      */
+    #[Scope]
+    protected function aktif(Builder $query): void
+    {
+        $query->where('is_aktif', true);
+    }
+
     #[Scope]
     protected function orderByPriority(Builder $query): void
     {

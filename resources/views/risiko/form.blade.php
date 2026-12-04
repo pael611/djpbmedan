@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('title', $risiko->exists ? 'Ubah Risiko' : 'Tambah Risiko')
+@section('title', $risiko->exists ? 'Ubah Risiko' : 'Input Kejadian Risiko Baru')
 @section('content')
     @php
         $selectedKejadian = old('kejadian_risiko', $risiko->kejadian_risiko);
         $daftarKejadian = \App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO;
-        $sasaranTerpilih = \App\Models\Risiko::sasaranUntuk($selectedKejadian) ?? old('sasaran', $risiko->sasaran);
-        $kodeBidangPengguna = auth()->user()->bidang?->kode ?? '';
-        $tahunForm = old('tahun', $risiko->tahun ?? now()->year);
+        $sasaranTerpilih = old('sasaran', $risiko->sasaran ?: \App\Models\Risiko::sasaranUntuk($selectedKejadian));
+        $tahunForm = (int) old('tahun', $risiko->tahun ?? now()->year);
+        $tahunSebelumnya = $tahunForm - 1;
 
         $labelKemungkinan = [
             1 => '1 — Sangat Jarang',
@@ -28,12 +28,18 @@
     @endphp
 
     <div class="mx-auto max-w-3xl space-y-5">
-        <div>
-            <a href="{{ route('risiko.index') }}" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-[#005FAC]">
-                &larr; Kembali ke Daftar Kejadian Risiko
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <a href="{{ route('risiko.index') }}" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-[#005FAC]">
+                    &larr; Kembali ke Daftar Kejadian Risiko
+                </a>
+                <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-[#005FAC]">{{ $risiko->exists ? 'Ubah' : 'Input' }} Kejadian Risiko</h1>
+                <p class="mt-0.5 text-sm text-slate-500">Formulir rapat awal tahun untuk menambah kejadian risiko baru beserta prioritas, nilai tahun sebelumnya, dan ketetapan IRU.</p>
+            </div>
+            <a href="{{ route('risiko.penetapan', ['tahun' => $tahunForm]) }}"
+                class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                Penetapan &amp; Assign Tahunan
             </a>
-            <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-[#005FAC]">{{ $risiko->exists ? 'Ubah' : 'Tambah' }} Kejadian Risiko</h1>
-            <p class="mt-0.5 text-sm text-slate-500">Pilih kejadian risiko baku agar Bidang, Sasaran, Area Dampak, Kategori, dan Prioritas terisi otomatis.</p>
         </div>
 
         <form method="POST" action="{{ $risiko->exists ? route('risiko.update', $risiko) : route('risiko.store') }}"
@@ -42,27 +48,19 @@
             @if ($risiko->exists)
                 @method('PUT')
             @endif
+            <input type="hidden" name="triwulan" value="{{ old('triwulan', $risiko->triwulan ?? 1) }}">
 
-            {{-- Bagian 1: Informasi Dasar Risiko (saling terhubung otomatis) --}}
+            {{-- Bagian 1: Identitas Kejadian Risiko (a, b, c, d) --}}
             <div class="space-y-4">
-                <h2 class="text-sm font-bold text-[#005FAC]">1. Informasi Risiko (Terhubung Otomatis)</h2>
-
-                @if (auth()->user()->isPrivileged())
-                    <div>
-                        <label for="bidang_id" class="mb-1 block text-sm font-medium text-slate-700">Bidang</label>
-                        <select id="bidang_id" name="bidang_id" class="{{ $inputClass }}" required>
-                            @foreach ($bidangList as $b)
-                                <option value="{{ $b->id }}" data-kode="{{ $b->kode }}" @selected(old('bidang_id', $risiko->bidang_id) == $b->id)>{{ $b->nama }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endif
+                <h2 class="text-sm font-bold text-[#005FAC]">1. Informasi Kejadian Risiko</h2>
 
                 <div>
-                    <label for="kejadian_risiko" class="mb-1 block text-sm font-medium text-slate-700">Kejadian Risiko</label>
-                    <select id="kejadian_risiko" name="kejadian_risiko" required
-                        data-user-bidang="{{ $kodeBidangPengguna }}" data-is-edit="{{ $risiko->exists ? '1' : '0' }}" class="{{ $inputClass }}">
-                        <option value="">-- Pilih Kejadian Risiko --</option>
+                    <label for="kejadian_risiko" class="mb-1 block text-sm font-medium text-slate-700">a. Nama Kejadian Risiko</label>
+                    <input id="kejadian_risiko" name="kejadian_risiko" type="text" list="preset-kejadian-risiko"
+                        value="{{ $selectedKejadian }}" required maxlength="255"
+                        placeholder="Ketik nama kejadian risiko baru atau pilih dari daftar preset…"
+                        class="{{ $inputClass }}">
+                    <datalist id="preset-kejadian-risiko">
                         @foreach ($daftarKejadian as $nomor => $namaKejadian)
                             @php($profil = \App\Models\Risiko::profilUntuk($namaKejadian))
                             <option value="{{ $namaKejadian }}"
@@ -73,27 +71,31 @@
                                 data-kategori="{{ $profil['kategori_risiko'] ?? '' }}"
                                 data-lk="{{ $profil['level_kemungkinan'] ?? '' }}"
                                 data-ld="{{ $profil['level_dampak'] ?? '' }}"
-                                data-besaran-awal="{{ $profil['besaran_awal_2026'] ?? '' }}"
-                                @selected($selectedKejadian === $namaKejadian)>
-                                {{ $nomor }}. {{ $namaKejadian }}
+                                data-besaran-awal="{{ $profil['besaran_awal_2026'] ?? '' }}">
                             </option>
                         @endforeach
-                        @if ($selectedKejadian && !in_array($selectedKejadian, $daftarKejadian, true))
-                            <option value="{{ $selectedKejadian }}" selected disabled>{{ $selectedKejadian }} (data lama — silakan pilih dari 10 opsi baku)</option>
-                        @endif
+                    </datalist>
+                    <p class="mt-1 text-xs text-slate-500">Anda dapat mengetik nama kejadian risiko baru hasil rapat awal tahun, atau memilih dari daftar saran agar kolom terkait terisi otomatis.</p>
+                </div>
+
+                <div>
+                    <label for="bidang_id" class="mb-1 block text-sm font-medium text-slate-700">b. Bidang Penanggung Jawab</label>
+                    <select id="bidang_id" name="bidang_id" class="{{ $inputClass }}" required>
+                        @foreach ($bidangList as $b)
+                            <option value="{{ $b->id }}" data-kode="{{ $b->kode }}" @selected(old('bidang_id', $risiko->bidang_id) == $b->id)>{{ $b->nama }}</option>
+                        @endforeach
                     </select>
                 </div>
 
                 <div>
-                    <label for="sasaran" class="mb-1 block text-sm font-medium text-slate-700">Sasaran Organisasi</label>
-                    <textarea id="sasaran" name="sasaran" rows="2" required readonly
-                        placeholder="Otomatis terisi sesuai Kejadian Risiko yang dipilih…"
-                        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-[#005FAC] focus:outline-none">{{ $sasaranTerpilih }}</textarea>
-                    <p class="mt-1 text-xs text-slate-500">Hanya menampilkan kejadian risiko milik bidang terpilih; sasaran, area dampak, kategori, dan besaran awal terisi otomatis.</p>
+                    <label for="sasaran" class="mb-1 block text-sm font-medium text-slate-700">c. Sasaran Organisasi</label>
+                    <textarea id="sasaran" name="sasaran" rows="2" required
+                        placeholder="Tuliskan sasaran organisasi yang terkait dengan kejadian risiko ini…"
+                        class="{{ $inputClass }}">{{ $sasaranTerpilih }}</textarea>
                 </div>
 
                 <div>
-                    <label for="jenis_risiko" class="mb-1 block text-sm font-medium text-slate-700">Jenis Risiko</label>
+                    <label for="jenis_risiko" class="mb-1 block text-sm font-medium text-slate-700">d. Jenis Risiko</label>
                     <select id="jenis_risiko" name="jenis_risiko" class="{{ $inputClass }}" required>
                         @foreach (\App\Models\Risiko::JENIS_RISIKO as $jenis => $label)
                             <option value="{{ $jenis }}" @selected(old('jenis_risiko', $risiko->jenis_risiko) === $jenis)>{{ $label }}</option>
@@ -106,13 +108,13 @@
                 </div>
             </div>
 
-            {{-- Bagian 2: Penilaian Level & Periode --}}
+            {{-- Bagian 2: Penilaian Level & Tahun (e, f) --}}
             <div class="space-y-4 border-t border-slate-100 pt-5">
-                <h2 class="text-sm font-bold text-[#005FAC]">2. Penilaian Level &amp; Periode</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">2. Penilaian Level Risiko &amp; Tahun Berlaku</h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="k" class="mb-1 block text-sm font-medium text-slate-700">Level Kemungkinan</label>
+                        <label for="k" class="mb-1 block text-sm font-medium text-slate-700">e. Level Kemungkinan</label>
                         <select id="k" name="level_kemungkinan" class="{{ $inputClass }}" required>
                             @for ($i = 1; $i <= 5; $i++)
                                 <option value="{{ $i }}" @selected(old('level_kemungkinan', $risiko->level_kemungkinan ?? 1) == $i)>
@@ -121,7 +123,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="d" class="mb-1 block text-sm font-medium text-slate-700">Level Dampak</label>
+                        <label for="d" class="mb-1 block text-sm font-medium text-slate-700">e. Level Dampak</label>
                         <select id="d" name="level_dampak" class="{{ $inputClass }}" required>
                             @for ($i = 1; $i <= 5; $i++)
                                 <option value="{{ $i }}" @selected(old('level_dampak', $risiko->level_dampak ?? 1) == $i)>{{ $labelDampak[$i] }}</option>
@@ -140,28 +142,27 @@
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="triwulan" class="mb-1 block text-sm font-medium text-slate-700">Triwulan</label>
-                        <select id="triwulan" name="triwulan" class="{{ $inputClass }}" required>
-                            @for ($i = 1; $i <= 4; $i++)
-                                <option value="{{ $i }}" @selected(old('triwulan', $risiko->triwulan) == $i)>Triwulan {{ $i }}</option>
-                            @endfor
-                        </select>
-                    </div>
-                    <div>
-                        <label for="tahun" class="mb-1 block text-sm font-medium text-slate-700">Tahun</label>
+                        <label for="tahun" class="mb-1 block text-sm font-medium text-slate-700">f. Tahun Berlaku (1 Tahun / 4 Triwulan)</label>
                         <input id="tahun" type="number" name="tahun" min="2020" max="2100"
                             value="{{ $tahunForm }}" class="{{ $inputClass }}" required>
+                    </div>
+                    <div class="flex items-end pb-2">
+                        <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                            <input type="hidden" name="is_aktif" value="0">
+                            <input type="checkbox" name="is_aktif" value="1" @checked(old('is_aktif', $risiko->is_aktif ?? true)) class="h-4 w-4 accent-[#005FAC]">
+                            <span>Aktif berlaku pada tahun terpilih</span>
+                        </label>
                     </div>
                 </div>
             </div>
 
-            {{-- Bagian 3: Prioritas Mitigasi (Area Dampak & Kategori Risiko) --}}
+            {{-- Bagian 3: Prioritas Mitigasi & Nilai P(tahun-1) (g, h, i, j) --}}
             <div class="space-y-4 border-t border-slate-100 pt-5">
-                <h2 class="text-sm font-bold text-[#005FAC]">3. Penentuan Prioritas Mitigasi (Panduan Kemenkeu)</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">3. Prioritas Mitigasi &amp; Nilai Tahun Sebelumnya</h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="bobot_area_dampak" class="mb-1 block text-sm font-medium text-slate-700">Prioritas Area Dampak (1 Tertinggi – 7 Terendah)</label>
+                        <label for="bobot_area_dampak" class="mb-1 block text-sm font-medium text-slate-700">g. Area Dampak (7 Level Prioritas)</label>
                         <select id="bobot_area_dampak" name="bobot_area_dampak" class="{{ $inputClass }}">
                             <option value="">Tidak dipilih</option>
                             @foreach (\App\Models\Risiko::AREA_DAMPAK as $urutan => $namaArea)
@@ -172,7 +173,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="kategori_risiko" class="mb-1 block text-sm font-medium text-slate-700">Prioritas Kategori Risiko (1–6)</label>
+                        <label for="kategori_risiko" class="mb-1 block text-sm font-medium text-slate-700">h. Prioritas Kategori Risiko (6 Level)</label>
                         <select id="kategori_risiko" name="kategori_risiko" class="{{ $inputClass }}">
                             <option value="">Tidak dipilih</option>
                             @foreach (\App\Models\Risiko::KATEGORI_RISIKO as $kategori => $urutan)
@@ -186,24 +187,70 @@
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="urutan_judgement" class="mb-1 block text-sm font-medium text-slate-700">Urutan Judgement Pimpinan UPR (Opsional)</label>
+                        <label for="urutan_judgement" class="mb-1 block text-sm font-medium text-slate-700">i. Urutan Judgement Pimpinan UPR (Opsional)</label>
                         <input id="urutan_judgement" type="number" name="urutan_judgement" min="1" max="100"
                             placeholder="Diisi jika besaran, area, &amp; kategori sama"
                             value="{{ old('urutan_judgement', $risiko->urutan_judgement) }}"
                             class="{{ $inputClass }}">
                     </div>
-                    @if (auth()->user()->isAdministrator())
-                        <div>
-                            <label for="nilai_awal_tahun" class="mb-1 block text-sm font-medium text-slate-700">
-                                Nilai Risiko Awal Tahun (<span id="label-pxx">P{{ substr((string) $tahunForm, -2) }}</span>, skala 1–25)
-                            </label>
-                            <input id="nilai_awal_tahun" type="number" name="nilai_awal_tahun" min="1" max="25"
-                                placeholder="Khusus Admin" value="{{ old('nilai_awal_tahun', $nilaiAwalTahun ?? null) }}"
-                                class="{{ $inputClass }}">
-                        </div>
-                    @endif
+                    <div>
+                        <label for="nilai_tahun_sebelumnya" class="mb-1 block text-sm font-medium text-slate-700">
+                            j. Nilai Besaran <span id="label-pxx">P{{ substr((string) $tahunSebelumnya, -2) }}</span> (Skala 1–25)
+                        </label>
+                        <input id="nilai_tahun_sebelumnya" type="number" name="nilai_tahun_sebelumnya" min="1" max="25"
+                            placeholder="Nilai akhir tahun sebelumnya"
+                            value="{{ old('nilai_tahun_sebelumnya', $nilaiAwalTahun ?? $risiko->nilai_tahun_sebelumnya) }}"
+                            class="{{ $inputClass }}">
+                    </div>
                 </div>
             </div>
+
+            {{-- Bagian 4: Penetapan Nilai IRU Langsung (saat tambah risiko baru) --}}
+            @unless ($risiko->exists)
+                <div class="space-y-4 border-t border-slate-100 pt-5" data-inline-iru>
+                    <div>
+                        <h2 class="text-sm font-bold text-[#005FAC]">4. Penetapan Nilai IRU Awal Tahun (Opsional di sini / Wajib sebelum aktif)</h2>
+                        <p class="mt-0.5 text-xs text-slate-500">Isi langsung indikator IRU agar kejadian risiko siap ditugaskan ke bidang.</p>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <div class="sm:col-span-2">
+                            <label for="iru_nama_indikator" class="mb-1 block text-xs font-medium text-slate-700">Nama Indikator IRU</label>
+                            <input id="iru_nama_indikator" name="iru_nama_indikator" type="text" maxlength="150"
+                                value="{{ old('iru_nama_indikator') }}" placeholder="Contoh: Persentase ketepatan revisi DIPA"
+                                class="{{ $inputClass }}">
+                        </div>
+                        <div>
+                            <label for="iru_satuan" class="mb-1 block text-xs font-medium text-slate-700">Satuan</label>
+                            <input id="iru_satuan" name="iru_satuan" type="text" maxlength="50"
+                                value="{{ old('iru_satuan') }}" placeholder="%, jumlah, hari"
+                                class="{{ $inputClass }}">
+                        </div>
+                        <div>
+                            <label for="iru_polarisasi" class="mb-1 block text-xs font-medium text-slate-700">Polarisasi</label>
+                            <select id="iru_polarisasi" name="iru_polarisasi" class="{{ $inputClass }}">
+                                <option value="minimize" @selected(old('iru_polarisasi', 'minimize') === 'minimize')>Minimize (BM &amp; BA)</option>
+                                <option value="maximize" @selected(old('iru_polarisasi') === 'maximize')>Maximize (BM &amp; BB)</option>
+                                <option value="stabilize" @selected(old('iru_polarisasi') === 'stabilize')>Stabilize (BM A/B, BA, BB)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="iru_batas_aman" class="mb-1 block text-xs font-medium text-slate-700">BM (Batas Aman)</label>
+                            <input id="iru_batas_aman" name="iru_batas_aman" type="number" step="any"
+                                value="{{ old('iru_batas_aman') }}" class="{{ $inputClass }}">
+                        </div>
+                        <div>
+                            <label for="iru_batas_atas" class="mb-1 block text-xs font-medium text-slate-700">BA (Batas Atas)</label>
+                            <input id="iru_batas_atas" name="iru_batas_atas" type="number" step="any"
+                                value="{{ old('iru_batas_atas') }}" class="{{ $inputClass }}">
+                        </div>
+                        <div>
+                            <label for="iru_batas_bawah" class="mb-1 block text-xs font-medium text-slate-700">BB (Batas Bawah)</label>
+                            <input id="iru_batas_bawah" name="iru_batas_bawah" type="number" step="any"
+                                value="{{ old('iru_batas_bawah') }}" class="{{ $inputClass }}">
+                        </div>
+                    </div>
+                </div>
+            @endunless
 
             {{-- Tombol Aksi --}}
             <div class="flex items-center gap-3 border-t border-slate-100 pt-5">
@@ -253,84 +300,51 @@
         document.getElementById('d').addEventListener('change', hitung);
         hitung();
 
+        // Update dinamis label P($tahun - 1)
         const tahunInput = document.getElementById('tahun');
         const labelPxx = document.getElementById('label-pxx');
         if (tahunInput && labelPxx) {
             tahunInput.addEventListener('input', () => {
-                const val = tahunInput.value.trim();
-                if (val.length >= 2) {
-                    labelPxx.textContent = 'P' + val.slice(-2);
+                const yr = parseInt(tahunInput.value, 10);
+                if (!Number.isNaN(yr) && yr >= 2001) {
+                    labelPxx.textContent = 'P' + String(yr - 1).slice(-2);
                 }
             });
         }
 
+        // Auto-fill opsional jika Admin memilih nama dari datalist preset
+        const kejadianInput = document.getElementById('kejadian_risiko');
+        const presetList = document.getElementById('preset-kejadian-risiko');
         const bidangEl = document.getElementById('bidang_id');
-        const kejadianEl = document.getElementById('kejadian_risiko');
         const sasaranEl = document.getElementById('sasaran');
         const jenisEl = document.getElementById('jenis_risiko');
         const areaEl = document.getElementById('bobot_area_dampak');
         const kategoriEl = document.getElementById('kategori_risiko');
         const lkEl = document.getElementById('k');
         const ldEl = document.getElementById('d');
-        const nilaiAwalEl = document.getElementById('nilai_awal_tahun');
+        const nilaiPrevEl = document.getElementById('nilai_tahun_sebelumnya');
 
-        function syncProfil(applyDefaults = false) {
-            if (!kejadianEl || !sasaranEl) return;
-            const opt = kejadianEl.options[kejadianEl.selectedIndex];
-            sasaranEl.value = opt ? (opt.dataset.sasaran || '') : '';
+        if (kejadianInput && presetList) {
+            kejadianInput.addEventListener('change', () => {
+                const val = kejadianInput.value.trim();
+                const match = Array.from(presetList.options).find((o) => o.value === val);
+                if (!match) return;
 
-            if (!opt || !opt.value || !applyDefaults) return;
-
-            if (jenisEl && opt.dataset.jenis) jenisEl.value = opt.dataset.jenis;
-            if (areaEl && opt.dataset.areaUrutan) areaEl.value = opt.dataset.areaUrutan;
-            if (kategoriEl && opt.dataset.kategori) kategoriEl.value = opt.dataset.kategori;
-            if (lkEl && opt.dataset.lk) lkEl.value = opt.dataset.lk;
-            if (ldEl && opt.dataset.ld) ldEl.value = opt.dataset.ld;
-            if (nilaiAwalEl && !nilaiAwalEl.value && opt.dataset.besaranAwal) {
-                nilaiAwalEl.value = opt.dataset.besaranAwal;
-            }
-            hitung();
-        }
-
-        function filterKejadianByBidang(applyDefaults = false) {
-            if (!kejadianEl) return;
-
-            const activeBidangKode = bidangEl
-                ? (bidangEl.options[bidangEl.selectedIndex]?.dataset.kode || '')
-                : (kejadianEl.dataset.userBidang || '');
-
-            const itemOptions = Array.from(kejadianEl.options).filter(opt => opt.dataset.bidang);
-            const hasMatchingBidang = activeBidangKode !== '' && itemOptions.some(opt => opt.dataset.bidang === activeBidangKode);
-
-            let visibleOptions = [];
-            itemOptions.forEach(opt => {
-                const visible = !hasMatchingBidang || opt.dataset.bidang === activeBidangKode;
-                opt.hidden = !visible;
-                opt.disabled = !visible;
-                if (visible) {
-                    visibleOptions.push(opt);
+                if (sasaranEl && match.dataset.sasaran) sasaranEl.value = match.dataset.sasaran;
+                if (jenisEl && match.dataset.jenis) jenisEl.value = match.dataset.jenis;
+                if (areaEl && match.dataset.areaUrutan) areaEl.value = match.dataset.areaUrutan;
+                if (kategoriEl && match.dataset.kategori) kategoriEl.value = match.dataset.kategori;
+                if (lkEl && match.dataset.lk) lkEl.value = match.dataset.lk;
+                if (ldEl && match.dataset.ld) ldEl.value = match.dataset.ld;
+                if (nilaiPrevEl && !nilaiPrevEl.value && match.dataset.besaranAwal) {
+                    nilaiPrevEl.value = match.dataset.besaranAwal;
                 }
+                if (bidangEl && match.dataset.bidang) {
+                    const optBidang = Array.from(bidangEl.options).find((o) => o.dataset.kode === match.dataset.bidang);
+                    if (optBidang) bidangEl.value = optBidang.value;
+                }
+                hitung();
             });
-
-            const currentOption = kejadianEl.options[kejadianEl.selectedIndex];
-            if (currentOption && currentOption.dataset.bidang && currentOption.disabled) {
-                kejadianEl.value = '';
-            }
-
-            if (kejadianEl.value === '' && visibleOptions.length === 1) {
-                kejadianEl.value = visibleOptions[0].value;
-            }
-
-            syncProfil(applyDefaults);
-        }
-
-        if (bidangEl) {
-            bidangEl.addEventListener('change', () => filterKejadianByBidang(true));
-        }
-        if (kejadianEl) {
-            const isEdit = kejadianEl.dataset.isEdit === '1';
-            kejadianEl.addEventListener('change', () => syncProfil(true));
-            filterKejadianByBidang(!isEdit);
         }
     </script>
 @endsection

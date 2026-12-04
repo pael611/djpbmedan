@@ -9,7 +9,6 @@ use App\Models\Risiko;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\Rule;
 
 class DashboardController extends Controller
 {
@@ -36,85 +35,135 @@ class DashboardController extends Controller
             : redirect()->route('dashboard.bidang');
     }
 
-    /** Dashboard Master (ADMIN & SKKI): Matriks 5x5, Daftar Kejadian Risiko berurut Prioritas, dan Riwayat IRU. */
+    /**
+     * Dashboard Master (ADMIN & SKKI):
+     * - Matriks 5x5 per bulan/triwulan (kosong bila bulan terpilih belum memiliki isian)
+     * - Tabel Daftar Kejadian Risiko aktif tahun berjalan (urut Prioritas Mitigasi) dengan kolom P(Y-1) dan Q1..Q4
+     * - Riwayat IRU 3 tahun
+     */
     public function index(Request $request)
     {
         [$tahun, $triwulan, $bulan] = $this->filter($request);
         $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
         $kuartalAktif = $triwulanEfektif ?? now()->quarter;
+        $labelTahunSebelumnya = 'P'.substr((string) ($tahun - 1), -2);
         $labelAwalTahun = 'P'.substr((string) $tahun, -2);
         $labelKuartal = 'Q'.$kuartalAktif;
 
-        $risiko = Risiko::with([
-            'bidang',
-            'rekomendasiRisiko' => fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->when($triwulanEfektif, fn ($query) => $query->where('triwulan', $triwulanEfektif)),
-        ])
-            ->where('tahun', $tahun)
-            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
-            ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
-            ->orderByPriority()
-            ->get();
-
-        // Data seluruh risiko pada tahun terpilih untuk menyusun tabel 10 Daftar Kejadian Risiko
+        // Seluruh kejadian risiko aktif yang berlaku pada tahun berjalan
         $risikoTahunIni = Risiko::with([
+            'bidang',
+            'indikatorIru.pemantauanIru' => fn ($q) => $q
+                ->whereYear('tanggal_pengukuran', $tahun)
+                ->where('status_verifikasi', 'approved')
+                ->orderByDesc('tanggal_pengukuran'),
+            'rencana.progres' => fn ($q) => $q
+                ->where('tahun', $tahun)
+                ->where('status_verifikasi', 'approved')
+                ->orderByDesc('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query
                 ->where('tahun', $tahun)
                 ->orderByDesc('triwulan'),
         ])
             ->where('tahun', $tahun)
+            ->where('is_aktif', true)
             ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
-            ->orderByDesc('triwulan')
             ->orderByPriority()
-            ->get()
-            ->groupBy('kejadian_risiko');
+            ->get();
+
+        // Filter matriks sesuai periode bulan/triwulan yang dipilih
+        $risiko = $risikoTahunIni->filter(function (Risiko $item) use ($bulan, $triwulan): bool {
+            if ($bulan !== null) {
+                $adaProgresBulan = $item->rencana->flatMap->progres->contains('bulan', $bulan);
+                $adaIruBulan = $item->indikatorIru->flatMap->pemantauanIru
+                    ->contains(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->month === $bulan);
+                $cocokTriwulan = (int) $item->triwulan === (int) ceil($bulan / 3);
+
+                return $adaProgresBulan || $adaIruBulan || $cocokTriwulan;
+            }
+
+            if ($triwulan !== null) {
+                return (int) $item->triwulan === $triwulan
+                    || $item->rekomendasiRisiko->contains('triwulan', $triwulan)
+                    || $item->rencana->flatMap->progres->contains(fn ($p) => (int) ceil($p->bulan / 3) === $triwulan);
+            }
+
+            return true;
+        })->values();
 
         $nilaiAwalMap = NilaiAwalRisiko::query()
             ->where('tahun', $tahun)
             ->get()
             ->keyBy('kejadian_risiko');
 
+        // Susun tabel Daftar Kejadian Risiko dinamis (seluruh risiko aktif tahun berjalan + 10 baku jika tahun kosong)
         $daftarKejadian = [];
-        foreach (Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian) {
+        $groupedRisiko = $risikoTahunIni->groupBy('kejadian_risiko');
+        $semuaNamaKejadian = $risikoTahunIni->isNotEmpty()
+            ? $groupedRisiko->keys()->all()
+            : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO);
+
+        $nomorIndex = 1;
+        foreach ($semuaNamaKejadian as $namaKejadian) {
             $profil = Risiko::profilUntuk($namaKejadian);
-            $nilaiAwalRecord = $nilaiAwalMap->get($namaKejadian);
-            $nilaiAwal = $nilaiAwalRecord?->nilai_awal;
+            $kandidatRisiko = $groupedRisiko->get($namaKejadian, collect());
+            $risikoUtama = $kandidatRisiko->first();
 
-            $kandidatRisiko = $risikoTahunIni->get($namaKejadian, collect());
-            $risikoKuartal = $kandidatRisiko->firstWhere('triwulan', $kuartalAktif)
-                ?? $kandidatRisiko->first(fn (Risiko $item): bool => (int) $item->triwulan <= $kuartalAktif)
-                ?? $kandidatRisiko->first();
+            $nilaiAwal = $risikoUtama?->nilai_tahun_sebelumnya
+                ?? $nilaiAwalMap->get($namaKejadian)?->nilai_awal;
 
-            $nilaiKuartal = null;
-            if ($risikoKuartal) {
-                $rekomendasiKuartal = $risikoKuartal->rekomendasiRisiko
-                    ->firstWhere('triwulan', $kuartalAktif);
-                $nilaiKuartal = $rekomendasiKuartal?->rekomendasi_besaran
-                    ?? (int) $risikoKuartal->besaran_risiko;
+            // Nilai Q1..Q4: ambil nilai dari bulan terbaru pada kuartal tersebut; kosong (null) jika belum ada isian
+            $nilaiPerKuartal = [];
+            for ($q = 1; $q <= 4; $q++) {
+                $bulanAwalQ = ($q - 1) * 3 + 1;
+                $bulanAkhirQ = $q * 3;
+                $nilaiQ = null;
+
+                if ($risikoUtama) {
+                    $rekomQ = $risikoUtama->rekomendasiRisiko->firstWhere('triwulan', $q);
+                    if ($rekomQ && $rekomQ->rekomendasi_besaran) {
+                        $nilaiQ = (int) $rekomQ->rekomendasi_besaran;
+                    } else {
+                        $adaAktivitasBulanQ = $risikoUtama->rencana->flatMap->progres
+                            ->contains(fn ($p) => (int) $p->bulan >= $bulanAwalQ && (int) $p->bulan <= $bulanAkhirQ)
+                            || $risikoUtama->indikatorIru->flatMap->pemantauanIru
+                                ->contains(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->quarter === $q)
+                            || (int) $risikoUtama->triwulan === $q;
+
+                        if ($adaAktivitasBulanQ) {
+                            $nilaiQ = (int) $risikoUtama->besaran_risiko;
+                        }
+                    }
+                }
+
+                $nilaiPerKuartal[$q] = $nilaiQ;
             }
 
-            $besaranUntukUrut = $nilaiKuartal ?? $nilaiAwal ?? ($profil['besaran_awal_2026'] ?? 0);
-            $urutanArea = (int) ($risikoKuartal?->bobot_area_dampak ?? $profil['bobot_area_dampak'] ?? 99);
-            $kategori = $risikoKuartal?->kategori_risiko ?? ($profil['kategori_risiko'] ?? null);
+            $nilaiKuartalAktif = $nilaiPerKuartal[$kuartalAktif] ?? null;
+            $besaranUntukUrut = $nilaiKuartalAktif ?? $risikoUtama?->besaran_risiko ?? $nilaiAwal ?? ($profil['besaran_awal_2026'] ?? 0);
+            $urutanArea = (int) ($risikoUtama?->bobot_area_dampak ?? $profil['bobot_area_dampak'] ?? 99);
+            $kategori = $risikoUtama?->kategori_risiko ?? ($profil['kategori_risiko'] ?? null);
             $urutanKategori = $kategori ? (Risiko::KATEGORI_RISIKO[$kategori] ?? 7) : 7;
-            $urutanJudgement = (int) ($risikoKuartal?->urutan_judgement ?? 9999);
+            $urutanJudgement = (int) ($risikoUtama?->urutan_judgement ?? 9999);
 
             $daftarKejadian[] = [
-                'no' => $nomor,
+                'no' => array_search($namaKejadian, Risiko::DAFTAR_KEJADIAN_RISIKO, true) ?: $nomorIndex,
                 'kejadian_risiko' => $namaKejadian,
+                'bidang_nama' => $risikoUtama?->bidang?->nama,
                 'nilai_awal' => $nilaiAwal,
                 'klasifikasi_awal' => $nilaiAwal ? Risiko::klasifikasi($nilaiAwal) : null,
-                'nilai_kuartal' => $nilaiKuartal,
-                'klasifikasi_kuartal' => $nilaiKuartal ? Risiko::klasifikasi($nilaiKuartal) : null,
-                'risiko_id' => $risikoKuartal?->id,
-                'area_dampak' => $risikoKuartal?->area_dampak ?? ($profil['area_dampak'] ?? null),
+                'nilai_kuartal' => $nilaiKuartalAktif,
+                'klasifikasi_kuartal' => $nilaiKuartalAktif ? Risiko::klasifikasi($nilaiKuartalAktif) : null,
+                'kuartal' => $nilaiPerKuartal,
+                'risiko_id' => $risikoUtama?->id,
+                'area_dampak' => $risikoUtama?->area_dampak ?? ($profil['area_dampak'] ?? null),
                 'kategori_risiko' => $kategori,
                 'besaran_sort' => (int) $besaranUntukUrut,
                 'area_sort' => $urutanArea,
                 'kategori_sort' => $urutanKategori,
                 'judgement_sort' => $urutanJudgement,
             ];
+            $nomorIndex++;
         }
 
         // Urutkan Daftar Kejadian Risiko berdasarkan Prioritas Mitigasi (Besaran DESC -> Area Dampak 1..7 ASC -> Kategori 1..6 ASC -> Judgement ASC)
@@ -131,9 +180,14 @@ class DashboardController extends Controller
         }
         unset($item);
 
+        $opsiKejadianIru = collect($semuaNamaKejadian)
+            ->merge(Risiko::DAFTAR_KEJADIAN_RISIKO)
+            ->unique()
+            ->values();
+
         $kejadianTerpilih = $request->input('kejadian_risiko');
-        if (! in_array($kejadianTerpilih, Risiko::DAFTAR_KEJADIAN_RISIKO, true)) {
-            $kejadianTerpilih = Risiko::DAFTAR_KEJADIAN_RISIKO[1];
+        if (! $kejadianTerpilih || ! $opsiKejadianIru->contains($kejadianTerpilih)) {
+            $kejadianTerpilih = $opsiKejadianIru->first() ?? Risiko::DAFTAR_KEJADIAN_RISIKO[1];
         }
 
         $indikatorRiwayat = IndikatorRisiko::query()
@@ -164,16 +218,18 @@ class DashboardController extends Controller
             'bulan' => $bulan,
             'daftarBulan' => self::DAFTAR_BULAN,
             'kuartalAktif' => $kuartalAktif,
+            'labelTahunSebelumnya' => $labelTahunSebelumnya,
             'labelAwalTahun' => $labelAwalTahun,
             'labelKuartal' => $labelKuartal,
             'daftarKejadian' => $daftarKejadian,
+            'opsiKejadianIru' => $opsiKejadianIru,
             'kejadianTerpilih' => $kejadianTerpilih,
             'indikatorRiwayat' => $indikatorRiwayat,
             'ringkasan' => $risiko->groupBy('warna_risiko')->map->count(),
         ]);
     }
 
-    /** Simpan/perbarui nilai risiko awal tahun (P26, P27, dst.) — khusus ADMIN. */
+    /** Simpan/perbarui nilai risiko awal tahun (P25/P26, dst.) — khusus ADMIN. */
     public function updateNilaiAwal(Request $request): RedirectResponse
     {
         abort_unless($request->user()->isAdministrator(), 403);
@@ -185,12 +241,11 @@ class DashboardController extends Controller
                 'nilai_awal_batch.*' => ['nullable', 'integer', 'between:1,25'],
             ]);
 
-            foreach (Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian) {
-                if (! array_key_exists($nomor, $data['nilai_awal_batch'])) {
-                    continue;
-                }
+            foreach ($data['nilai_awal_batch'] as $kunci => $nilai) {
+                $namaKejadian = is_numeric($kunci) && isset(Risiko::DAFTAR_KEJADIAN_RISIKO[(int) $kunci])
+                    ? Risiko::DAFTAR_KEJADIAN_RISIKO[(int) $kunci]
+                    : (string) $kunci;
 
-                $nilai = $data['nilai_awal_batch'][$nomor];
                 if ($nilai === null || $nilai === '') {
                     NilaiAwalRisiko::query()
                         ->where('tahun', (int) $data['tahun'])
@@ -207,6 +262,10 @@ class DashboardController extends Controller
                             'updated_by' => $request->user()->id,
                         ]
                     );
+                    Risiko::query()
+                        ->where('tahun', (int) $data['tahun'])
+                        ->where('kejadian_risiko', $namaKejadian)
+                        ->update(['nilai_tahun_sebelumnya' => (int) $nilai]);
                 }
             }
 
@@ -217,7 +276,7 @@ class DashboardController extends Controller
 
         $data = $request->validate([
             'tahun' => ['required', 'integer', 'between:2020,2100'],
-            'kejadian_risiko' => ['required', 'string', Rule::in(Risiko::DAFTAR_KEJADIAN_RISIKO)],
+            'kejadian_risiko' => ['required', 'string', 'max:255'],
             'nilai_awal' => ['nullable', 'integer', 'between:1,25'],
         ]);
 
@@ -246,7 +305,7 @@ class DashboardController extends Controller
         return back()->with('success', "Nilai awal tahun ({$label}) berhasil disimpan.");
     }
 
-    /** Dashboard khusus bidang (semua role non-master, dan bisa dipakai SKKI juga). */
+    /** Dashboard khusus bidang: matriks + tabel kejadian risiko terpisah per tahun dengan progres per bulan (Jan–Des). */
     public function bidang(Request $request)
     {
         $user = $request->user();
@@ -255,20 +314,39 @@ class DashboardController extends Controller
         [$tahun, $triwulan, $bulan] = $this->filter($request);
         $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
 
-        $risiko = Risiko::with([
+        $semuaRisikoBidang = Risiko::with([
             'bidang',
-            'rekomendasiRisiko' => fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->when($triwulanEfektif, fn ($query) => $query->where('triwulan', $triwulanEfektif)),
+            'indikatorIru',
+            'rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan'),
+            'rekomendasiRisiko' => fn ($query) => $query->orderByDesc('tahun')->orderByDesc('triwulan'),
         ])
             ->where('bidang_id', $user->bidang_id)
-            ->where('tahun', $tahun)
-            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
+            ->where('is_aktif', true)
+            ->orderByDesc('tahun')
             ->orderByPriority()
             ->get();
 
+        $risiko = $semuaRisikoBidang
+            ->where('tahun', $tahun)
+            ->filter(function (Risiko $item) use ($bulan, $triwulanEfektif): bool {
+                if ($bulan !== null) {
+                    return $item->rencana->flatMap->progres->contains('bulan', $bulan)
+                        || (int) $item->triwulan === (int) ceil($bulan / 3);
+                }
+                if ($triwulanEfektif !== null) {
+                    return (int) $item->triwulan === $triwulanEfektif
+                        || $item->rencana->flatMap->progres->contains(fn ($p) => (int) ceil($p->bulan / 3) === $triwulanEfektif);
+                }
+
+                return true;
+            })
+            ->values();
+
+        $risikoPerTahun = $semuaRisikoBidang->groupBy('tahun')->sortKeysDesc();
+
         return view('dashboard.bidang', [
             'risiko' => $risiko,
+            'risikoPerTahun' => $risikoPerTahun,
             'matriksSaatIni' => $this->petakan($risiko, false),
             'matriksProyeksi' => $this->petakan($risiko, true),
             'bidang' => $user->bidang,

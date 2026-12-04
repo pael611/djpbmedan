@@ -510,13 +510,34 @@
             </div>
         </form>
 
+        {{-- Tambah Beberapa Rencana Mitigasi Sekaligus (per nomor rencana) --}}
+        <details class="mt-3">
+            <summary class="inline-flex cursor-pointer text-xs font-semibold text-[#005FAC] hover:underline">+ Tambah Beberapa Rencana Mitigasi Sekaligus (Input Jumlah)</summary>
+            <form method="POST" action="{{ route('rencana.store', $risiko) }}" id="form-multi-rencana"
+                  class="mt-2.5 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+                @csrf
+                <div class="flex flex-wrap items-center gap-3">
+                    <label for="jumlah-rencana-input" class="text-xs font-medium text-slate-700">Jumlah Rencana Mitigasi</label>
+                    <input id="jumlah-rencana-input" type="number" min="1" max="15" value="2"
+                           class="h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm text-slate-800">
+                    <span class="text-xs text-slate-500">Tiap nomor rencana akan memiliki kolom progres &amp; lampiran bukti masing-masing.</span>
+                </div>
+                <div id="multi-rencana-container" class="space-y-2.5"></div>
+                <div>
+                    <button type="submit" class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
+                        Simpan Semua Rencana
+                    </button>
+                </div>
+            </form>
+        </details>
+
         {{-- Daftar Rencana Mitigasi --}}
         <div class="mt-5 space-y-4">
             @forelse ($risiko->rencana as $rencana)
                 <article class="rounded-xl border {{ $rencana->status_verifikasi === 'rejected' ? 'border-red-200 bg-red-50/20' : 'border-slate-200' }} p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 text-sm">
                         <div class="font-semibold text-slate-900">
-                            Rencana #{{ $rencana->id }}
+                            Rencana #{{ $rencana->nomor_rencana ?? $loop->iteration }}
                             <span @class([
                                 'font-normal',
                                 'text-emerald-700' => $rencana->status_verifikasi === 'approved',
@@ -1138,6 +1159,38 @@
                 });
             });
         });
+    })();
+
+    (function () {
+        const countInput = document.getElementById('jumlah-rencana-input');
+        const container = document.getElementById('multi-rencana-container');
+        if (!countInput || !container) return;
+
+        const renderFields = () => {
+            const total = Math.max(1, Math.min(15, parseInt(countInput.value || '1', 10)));
+            const existingValues = Array.from(container.querySelectorAll('textarea')).map((el) => el.value);
+            container.innerHTML = '';
+
+            for (let i = 0; i < total; i++) {
+                const wrap = document.createElement('label');
+                wrap.className = 'block text-xs font-medium text-slate-700';
+                wrap.textContent = 'Rencana Mitigasi #' + (i + 1);
+
+                const ta = document.createElement('textarea');
+                ta.name = 'rencana_items[]';
+                ta.rows = 2;
+                ta.required = true;
+                ta.placeholder = 'Tuliskan langkah mitigasi nomor ' + (i + 1) + '…';
+                ta.value = existingValues[i] || '';
+                ta.className = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-[#005FAC] focus:outline-none';
+
+                wrap.appendChild(ta);
+                container.appendChild(wrap);
+            }
+        };
+
+        countInput.addEventListener('input', renderFields);
+        renderFields();
     })();
 </script>
 @endsection

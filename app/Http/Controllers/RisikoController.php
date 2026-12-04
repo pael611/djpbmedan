@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bidang;
+use App\Models\IndikatorRisiko;
 use App\Models\NilaiAwalRisiko;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
@@ -16,24 +17,35 @@ class RisikoController extends Controller
     {
         $user = $request->user();
 
-        return Risiko::with('bidang')
-            ->when(! $user->isPrivileged(), fn ($q) => $q->where('bidang_id', $user->bidang_id));
+        return Risiko::with(['bidang', 'indikatorIru'])
+            ->when(! $user->isPrivileged(), fn ($q) => $q->where('bidang_id', $user->bidang_id)->where('is_aktif', true));
     }
 
     private function aturan(Request $request): array
     {
         $rules = [
-            'sasaran' => ['nullable', 'string'],
-            'kejadian_risiko' => ['required', 'string', Rule::in(Risiko::DAFTAR_KEJADIAN_RISIKO)],
+            'sasaran' => ['required', 'string'],
+            'kejadian_risiko' => ['required', 'string', 'max:255'],
             'jenis_risiko' => ['required', Rule::in(array_keys(Risiko::JENIS_RISIKO))],
             'level_kemungkinan' => ['required', 'integer', 'between:1,5'],
             'level_dampak' => ['required', 'integer', 'between:1,5'],
-            'triwulan' => ['required', 'integer', 'between:1,4'],
+            'triwulan' => ['nullable', 'integer', 'between:1,4'],
             'tahun' => ['required', 'integer', 'between:2020,2100'],
+            'is_aktif' => ['nullable', 'boolean'],
             'kategori_risiko' => ['nullable', Rule::in(array_keys(Risiko::KATEGORI_RISIKO))],
             'area_dampak' => ['nullable', 'string', 'max:120'],
             'bobot_area_dampak' => ['nullable', 'integer', 'between:1,7'],
             'urutan_judgement' => ['nullable', 'integer', 'between:1,100'],
+            'nilai_tahun_sebelumnya' => ['nullable', 'integer', 'between:1,25'],
+            // Opsional penetapan IRU langsung saat tambah kejadian risiko baru
+            'iru_nama_indikator' => ['nullable', 'string', 'max:150'],
+            'iru_satuan' => ['nullable', 'required_with:iru_nama_indikator', 'string', 'max:50'],
+            'iru_polarisasi' => ['nullable', 'required_with:iru_nama_indikator', Rule::in(['minimize', 'maximize', 'stabilize'])],
+            'iru_batas_aman' => ['nullable', 'numeric'],
+            'iru_batas_atas' => ['nullable', 'numeric'],
+            'iru_batas_bawah' => ['nullable', 'numeric'],
+            'iru_batas_aman_atas' => ['nullable', 'numeric'],
+            'iru_batas_aman_bawah' => ['nullable', 'numeric'],
         ];
 
         if ($request->user()->isPrivileged()) {
@@ -53,20 +65,26 @@ class RisikoController extends Controller
         if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
             $bulan = null;
         }
-        $triwulanEfektif = $request->filled('triwulan')
-            ? (int) $request->input('triwulan')
-            : ($bulan ? (int) ceil($bulan / 3) : null);
+        $triwulanFilter = $request->filled('triwulan') ? (int) $request->input('triwulan') : null;
 
-        $risiko = $this->scope($request)
-            ->when($request->filled('tahun'), fn ($q) => $q->where('tahun', $request->tahun))
-            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
+        $query = $this->scope($request)
+            ->with(['rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan')])
+            ->when($request->filled('tahun'), fn ($q) => $q->where('tahun', (int) $request->tahun))
+            ->when($triwulanFilter, fn ($q) => $q->where('triwulan', $triwulanFilter))
             ->when($request->user()->isPrivileged() && $request->filled('bidang_id'),
                 fn ($q) => $q->where('bidang_id', $request->bidang_id))
-            ->orderByPriority()
-            ->paginate(15)->withQueryString();
+            ->orderByPriority();
+
+        $risiko = (clone $query)->paginate(20)->withQueryString();
+
+        // Untuk PIC (bidang), kelompokkan tabel kejadian risiko per Tahun dengan progres per bulan (Jan-Des)
+        $risikoPerTahun = ! $request->user()->isPrivileged()
+            ? (clone $query)->get()->groupBy('tahun')->sortKeysDesc()
+            : collect();
 
         return view('risiko.index', [
             'risiko' => $risiko,
+            'risikoPerTahun' => $risikoPerTahun,
             'bulan' => $bulan,
             'daftarBulan' => DashboardController::DAFTAR_BULAN,
             'bidangList' => Bidang::orderBy('id')->get(),
@@ -78,8 +96,12 @@ class RisikoController extends Controller
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat menambah kejadian risiko.');
 
         return view('risiko.form', [
-            'risiko' => new Risiko(['tahun' => now()->year, 'triwulan' => ceil(now()->month / 3)]),
-            'bidangList' => Bidang::all(),
+            'risiko' => new Risiko([
+                'tahun' => now()->year,
+                'triwulan' => 1,
+                'is_aktif' => true,
+            ]),
+            'bidangList' => Bidang::orderBy('id')->get(),
             'nilaiAwalTahun' => null,
         ]);
     }
@@ -90,7 +112,11 @@ class RisikoController extends Controller
 
         $data = $request->validate($this->aturan($request));
         $profil = Risiko::profilUntuk($data['kejadian_risiko']);
-        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
+        $data['sasaran'] = trim((string) ($data['sasaran'] ?? '')) !== ''
+            ? $data['sasaran']
+            : (Risiko::sasaranUntuk($data['kejadian_risiko']) ?? '');
+        $data['triwulan'] = (int) ($data['triwulan'] ?? 1);
+        $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : true;
 
         if ($profil) {
             $data['kategori_risiko'] = $data['kategori_risiko'] ?? $profil['kategori_risiko'];
@@ -102,8 +128,31 @@ class RisikoController extends Controller
             $data['area_dampak'] = Risiko::areaDampakUntuk((int) $data['bobot_area_dampak']);
         }
 
-        $nilaiAwalTahun = $data['nilai_awal_tahun'] ?? null;
-        unset($data['nilai_awal_tahun']);
+        $nilaiAwalTahun = $data['nilai_tahun_sebelumnya'] ?? $data['nilai_awal_tahun'] ?? null;
+        $data['nilai_tahun_sebelumnya'] = $nilaiAwalTahun !== null ? (int) $nilaiAwalTahun : null;
+
+        $iruInput = [
+            'nama_indikator' => $data['iru_nama_indikator'] ?? null,
+            'satuan' => $data['iru_satuan'] ?? null,
+            'polarisasi' => $data['iru_polarisasi'] ?? null,
+            'batas_aman' => $data['iru_batas_aman'] ?? null,
+            'batas_atas' => $data['iru_batas_atas'] ?? null,
+            'batas_bawah' => $data['iru_batas_bawah'] ?? null,
+            'batas_aman_atas' => $data['iru_batas_aman_atas'] ?? null,
+            'batas_aman_bawah' => $data['iru_batas_aman_bawah'] ?? null,
+        ];
+
+        unset(
+            $data['nilai_awal_tahun'],
+            $data['iru_nama_indikator'],
+            $data['iru_satuan'],
+            $data['iru_polarisasi'],
+            $data['iru_batas_aman'],
+            $data['iru_batas_atas'],
+            $data['iru_batas_bawah'],
+            $data['iru_batas_aman_atas'],
+            $data['iru_batas_aman_bawah']
+        );
 
         $risiko = Risiko::create($data);
 
@@ -112,6 +161,24 @@ class RisikoController extends Controller
                 ['tahun' => (int) $risiko->tahun, 'kejadian_risiko' => $risiko->kejadian_risiko],
                 ['nilai_awal' => (int) $nilaiAwalTahun, 'updated_by' => $request->user()->id]
             );
+        }
+
+        // Jika Admin langsung menetapkan Nilai IRU pada formulir input kejadian risiko
+        if (! empty($iruInput['nama_indikator']) && ! empty($iruInput['polarisasi'])) {
+            IndikatorRisiko::create([
+                'risiko_id' => $risiko->id,
+                'nama_indikator' => $iruInput['nama_indikator'],
+                'satuan' => $iruInput['satuan'] ?: 'unit',
+                'polarisasi' => $iruInput['polarisasi'],
+                'batas_aman' => $iruInput['polarisasi'] === 'stabilize' ? null : $iruInput['batas_aman'],
+                'batas_atas' => $iruInput['polarisasi'] === 'maximize' ? null : $iruInput['batas_atas'],
+                'batas_bawah' => $iruInput['polarisasi'] === 'minimize' ? null : $iruInput['batas_bawah'],
+                'batas_aman_atas' => $iruInput['polarisasi'] === 'stabilize' ? $iruInput['batas_aman_atas'] : null,
+                'batas_aman_bawah' => $iruInput['polarisasi'] === 'stabilize' ? $iruInput['batas_aman_bawah'] : null,
+                'periode_pemantauan' => 'bulanan',
+                'jenis_konsolidasi' => 'tidak_ada',
+                'penanggung_jawab' => 'Bidang '.($risiko->bidang?->nama ?? ''),
+            ]);
         }
 
         return redirect()->route('risiko.show', $risiko)->with('success', 'Kejadian risiko berhasil ditambahkan.');
@@ -130,7 +197,7 @@ class RisikoController extends Controller
         $triwulanEvaluasi = isset($periode['triwulan']) && $periode['triwulan'] !== ''
             ? (int) $periode['triwulan']
             : ($bulanEvaluasi ? (int) ceil($bulanEvaluasi / 3) : (int) ceil(now()->month / 3));
-        $tahunEvaluasi = (int) ($periode['tahun'] ?? now()->year);
+        $tahunEvaluasi = (int) ($periode['tahun'] ?? $risiko->tahun ?? now()->year);
 
         if ($bulanEvaluasi) {
             $awalPeriode = CarbonImmutable::create($tahunEvaluasi, $bulanEvaluasi, 1)->startOfDay();
@@ -143,6 +210,7 @@ class RisikoController extends Controller
 
         $risiko->load([
             'bidang',
+            'rencana' => fn ($query) => $query->orderBy('nomor_rencana')->orderBy('id'),
             'rencana.progres' => fn ($query) => $query
                 ->when($bulanEvaluasi, fn ($q) => $q->where('bulan', $bulanEvaluasi)->where('tahun', $tahunEvaluasi))
                 ->orderByDesc('tahun')
@@ -217,14 +285,15 @@ class RisikoController extends Controller
     {
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat mengubah kejadian risiko.');
 
-        $nilaiAwalTahun = NilaiAwalRisiko::query()
-            ->where('tahun', $risiko->tahun)
-            ->where('kejadian_risiko', $risiko->kejadian_risiko)
-            ->value('nilai_awal');
+        $nilaiAwalTahun = $risiko->nilai_tahun_sebelumnya
+            ?? NilaiAwalRisiko::query()
+                ->where('tahun', $risiko->tahun)
+                ->where('kejadian_risiko', $risiko->kejadian_risiko)
+                ->value('nilai_awal');
 
         return view('risiko.form', [
             'risiko' => $risiko,
-            'bidangList' => Bidang::all(),
+            'bidangList' => Bidang::orderBy('id')->get(),
             'nilaiAwalTahun' => $nilaiAwalTahun,
         ]);
     }
@@ -234,17 +303,37 @@ class RisikoController extends Controller
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat mengubah kejadian risiko.');
 
         $data = $request->validate($this->aturan($request));
-        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
+        $data['sasaran'] = trim((string) ($data['sasaran'] ?? '')) !== ''
+            ? $data['sasaran']
+            : (Risiko::sasaranUntuk($data['kejadian_risiko']) ?? $risiko->sasaran);
+        $data['triwulan'] = (int) ($data['triwulan'] ?? $risiko->triwulan ?? 1);
+        $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : $risiko->is_aktif;
+
         if (! empty($data['bobot_area_dampak']) && empty($data['area_dampak'])) {
             $data['area_dampak'] = Risiko::areaDampakUntuk((int) $data['bobot_area_dampak']);
         }
-        $nilaiAwalTahun = $data['nilai_awal_tahun'] ?? null;
-        unset($data['nilai_awal_tahun']);
+
+        $nilaiAwalTahun = $data['nilai_tahun_sebelumnya'] ?? $data['nilai_awal_tahun'] ?? null;
+        if ($request->has('nilai_tahun_sebelumnya') || $request->has('nilai_awal_tahun')) {
+            $data['nilai_tahun_sebelumnya'] = $nilaiAwalTahun !== null ? (int) $nilaiAwalTahun : null;
+        }
+
+        unset(
+            $data['nilai_awal_tahun'],
+            $data['iru_nama_indikator'],
+            $data['iru_satuan'],
+            $data['iru_polarisasi'],
+            $data['iru_batas_aman'],
+            $data['iru_batas_atas'],
+            $data['iru_batas_bawah'],
+            $data['iru_batas_aman_atas'],
+            $data['iru_batas_aman_bawah']
+        );
 
         $sebelum = $risiko->only([
             'bidang_id', 'kejadian_risiko', 'sasaran', 'jenis_risiko',
-            'level_kemungkinan', 'level_dampak', 'besaran_risiko',
-            'kategori_risiko', 'area_dampak', 'bobot_area_dampak', 'urutan_judgement',
+            'level_kemungkinan', 'level_dampak', 'besaran_risiko', 'nilai_tahun_sebelumnya',
+            'is_aktif', 'kategori_risiko', 'area_dampak', 'bobot_area_dampak', 'urutan_judgement',
         ]);
 
         $risiko->update($data);
@@ -260,7 +349,7 @@ class RisikoController extends Controller
             dilakukanOleh: $request->user()->id
         );
 
-        if ($request->user()->isAdministrator() && $request->has('nilai_awal_tahun')) {
+        if ($request->user()->isAdministrator() && ($request->has('nilai_tahun_sebelumnya') || $request->has('nilai_awal_tahun'))) {
             if ($nilaiAwalTahun === null) {
                 NilaiAwalRisiko::query()
                     ->where('tahun', (int) $risiko->tahun)
@@ -313,8 +402,9 @@ class RisikoController extends Controller
             : ($bulan ? (int) ceil($bulan / 3) : null);
 
         $risiko = $this->scope($request)
+            ->where('is_aktif', true)
             ->with([
-                'rencana' => fn ($q) => $q->where('status_verifikasi', 'approved'),
+                'rencana' => fn ($q) => $q->where('status_verifikasi', 'approved')->orderBy('nomor_rencana')->orderBy('id'),
                 'rencana.progres' => fn ($q) => $q
                     ->where('status_verifikasi', 'approved')
                     ->when($bulan, fn ($query) => $query->where('bulan', $bulan)->where('tahun', $tahun))
@@ -327,7 +417,6 @@ class RisikoController extends Controller
                     ->orderByDesc('triwulan'),
             ])
             ->where('tahun', $tahun)
-            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
             ->when($request->user()->isPrivileged() && $request->filled('bidang_id'),
                 fn ($q) => $q->where('bidang_id', $request->bidang_id))
             ->orderByPriority()
@@ -338,7 +427,7 @@ class RisikoController extends Controller
             'tahun' => $tahun,
             'bulan' => $bulan,
             'daftarBulan' => DashboardController::DAFTAR_BULAN,
-            'bidangList' => Bidang::all(),
+            'bidangList' => Bidang::orderBy('id')->get(),
         ]);
     }
 }

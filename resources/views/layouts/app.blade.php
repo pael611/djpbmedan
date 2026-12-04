@@ -80,6 +80,12 @@
                             Dashboard Bidang
                         </a>
                     @endif
+                    @if (auth()->user()->isPrivileged())
+                        <a href="{{ route('risiko.penetapan') }}"
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                            Penetapan Tahunan
+                        </a>
+                    @endif
                     <a href="{{ route('risiko.index') }}"
                         class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         Kejadian Risiko
@@ -155,6 +161,12 @@
                     <a href="{{ route('dashboard.bidang') }}"
                         class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('dashboard.bidang') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
                         Dashboard Bidang
+                    </a>
+                @endif
+                @if (auth()->user()->isPrivileged())
+                    <a href="{{ route('risiko.penetapan') }}"
+                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                        Penetapan Tahunan
                     </a>
                 @endif
                 <a href="{{ route('risiko.index') }}"

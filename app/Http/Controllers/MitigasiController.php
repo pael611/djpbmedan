@@ -20,6 +20,43 @@ class MitigasiController extends Controller
     {
         abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
 
+        // Mode tambah beberapa rencana mitigasi sekaligus (per nomor rencana)
+        if ($request->has('rencana_items') && is_array($request->input('rencana_items'))) {
+            $validated = $request->validate([
+                'rencana_items' => ['required', 'array', 'min:1', 'max:20'],
+                'rencana_items.*' => ['required', 'string'],
+            ]);
+
+            $nomorBerikutnya = ((int) $risiko->rencana()->max('nomor_rencana')) + 1;
+            $jumlahDibuat = 0;
+
+            foreach ($validated['rencana_items'] as $itemHtml) {
+                $clean = $this->sanitizeRichText($itemHtml);
+                if (trim(strip_tags($clean)) === '') {
+                    continue;
+                }
+
+                $risiko->rencana()->create(array_merge([
+                    'nomor_rencana' => $nomorBerikutnya++,
+                    'deskripsi_rencana' => $clean,
+                    'bukti_path' => null,
+                    'user_id' => $request->user()->id,
+                ], $this->verificationAttributes($request->user())));
+
+                $jumlahDibuat++;
+            }
+
+            if ($jumlahDibuat === 0) {
+                throw ValidationException::withMessages([
+                    'rencana_items' => 'Minimal satu deskripsi rencana mitigasi wajib diisi.',
+                ]);
+            }
+
+            return back()->with('success', $request->user()->isPrivileged()
+                ? "{$jumlahDibuat} rencana mitigasi ditambahkan dan disetujui."
+                : "{$jumlahDibuat} rencana mitigasi ditambahkan dan menunggu validasi Admin atau SKKI.");
+        }
+
         $data = $request->validate([
             'deskripsi_rencana' => ['required', 'string'],
             'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],

@@ -119,7 +119,8 @@ class UprPptxExportService
             $tahun,
             $triwulanEfektif,
             $kuartalAktif,
-            $bidangId
+            $bidangId,
+            $bulan
         );
 
         // Slide 2: Peta Risiko Kanwil (Matriks 5x5 + Legenda + Tabel 10 Kejadian Risiko)
@@ -142,7 +143,18 @@ class UprPptxExportService
             $risikoBidang = Risiko::query()
                 ->where('bidang_id', $bidang->id)
                 ->where('tahun', $tahun)
-                ->where('triwulan', $kuartalAktif)
+                ->where('is_aktif', true)
+                ->where(function (Builder $q) use ($kuartalAktif, $bulan, $tahun): void {
+                    $q->where('triwulan', $kuartalAktif)
+                        ->orWhereHas('rencana.progres', function (Builder $p) use ($kuartalAktif, $bulan, $tahun): void {
+                            $p->where('tahun', $tahun)->where('status_verifikasi', 'approved');
+                            if ($bulan !== null) {
+                                $p->where('bulan', $bulan);
+                            } else {
+                                $p->whereBetween('bulan', [($kuartalAktif - 1) * 3 + 1, $kuartalAktif * 3]);
+                            }
+                        });
+                })
                 ->with([
                     'bidang:id,kode,nama',
                     'rencana' => fn (HasMany $q) => $q
@@ -211,7 +223,8 @@ class UprPptxExportService
         int $tahun,
         ?int $triwulanEfektif,
         int $kuartalAktif,
-        ?int $bidangId
+        ?int $bidangId,
+        ?int $bulan = null
     ): array {
         $risiko = Risiko::with([
             'bidang',
@@ -220,7 +233,18 @@ class UprPptxExportService
                 ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif)),
         ])
             ->where('tahun', $tahun)
-            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
+            ->where('is_aktif', true)
+            ->where(function (Builder $q) use ($triwulanEfektif, $bulan, $tahun): void {
+                if ($bulan !== null) {
+                    $q->where('triwulan', (int) ceil($bulan / 3))
+                        ->orWhereHas('rencana.progres', fn (Builder $p) => $p
+                            ->where('tahun', $tahun)
+                            ->where('bulan', $bulan)
+                            ->where('status_verifikasi', 'approved'));
+                } elseif ($triwulanEfektif) {
+                    $q->where('triwulan', $triwulanEfektif);
+                }
+            })
             ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
             ->orderByPriority()
             ->get();

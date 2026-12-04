@@ -124,7 +124,7 @@ class MasterDashboardAndManualIruTest extends TestCase
         ]);
     }
 
-    public function test_risiko_store_rejects_free_text_outside_ten_enum_options(): void
+    public function test_risiko_store_accepts_new_free_text_risk_event_from_annual_meeting(): void
     {
         $bidang = Bidang::create(['kode' => 'UMUM', 'nama' => 'Umum']);
         $admin = User::create([
@@ -136,20 +136,22 @@ class MasterDashboardAndManualIruTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->from(route('risiko.create'))
             ->post(route('risiko.store'), [
                 'bidang_id' => $bidang->id,
                 'sasaran' => 'Meningkatkan tata kelola',
-                'kejadian_risiko' => 'Kejadian bebas tidak terdaftar',
+                'kejadian_risiko' => 'Kejadian risiko baru hasil rapat awal tahun',
                 'jenis_risiko' => 'downside',
                 'level_kemungkinan' => 2,
                 'level_dampak' => 3,
                 'triwulan' => 1,
                 'tahun' => 2026,
             ])
-            ->assertSessionHasErrors('kejadian_risiko');
+            ->assertRedirect();
 
-        $this->assertDatabaseCount('risiko', 0);
+        $this->assertDatabaseHas('risiko', [
+            'kejadian_risiko' => 'Kejadian risiko baru hasil rapat awal tahun',
+            'sasaran' => 'Meningkatkan tata kelola',
+        ]);
     }
 
     public function test_manual_iru_pdf_can_be_exported_per_indicator_and_per_risk_event(): void

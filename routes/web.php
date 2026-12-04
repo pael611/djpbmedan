@@ -7,6 +7,7 @@ use App\Http\Controllers\IndikatorRisikoController;
 use App\Http\Controllers\KejadianLedController;
 use App\Http\Controllers\MitigasiController;
 use App\Http\Controllers\PemantauanIruController;
+use App\Http\Controllers\PenetapanRisikoController;
 use App\Http\Controllers\PermintaanPersetujuanController;
 use App\Http\Controllers\RekomendasiRisikoController;
 use App\Http\Controllers\RisikoController;
@@ -41,6 +42,14 @@ Route::middleware('auth')->group(function () {
 
     // Dashboard per bidang
     Route::get('/dashboard/bidang', [DashboardController::class, 'bidang'])->name('dashboard.bidang');
+
+    // Penetapan Kejadian Risiko Berlaku Tahunan & Assign Bidang (Aksi 2 Admin)
+    Route::get('/risiko/penetapan', [PenetapanRisikoController::class, 'index'])
+        ->middleware('role.dashboard')->name('risiko.penetapan');
+    Route::post('/risiko/penetapan/terapkan', [PenetapanRisikoController::class, 'applyFromPrevious'])
+        ->middleware('role.dashboard')->name('risiko.penetapan.apply');
+    Route::put('/risiko/{risiko}/assign', [PenetapanRisikoController::class, 'updateAssignment'])
+        ->middleware('role.dashboard')->name('risiko.penetapan.assign');
 
     // Manajemen risiko & ekspor PDF
     Route::get('/risiko/laporan', [RisikoController::class, 'laporan'])->name('risiko.laporan');

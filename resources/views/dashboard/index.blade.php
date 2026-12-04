@@ -34,6 +34,10 @@
             </div>
             @if ($isAdmin)
                 <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('risiko.penetapan', ['tahun' => $tahun]) }}"
+                        class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                        Penetapan Tahunan
+                    </a>
                     <a href="{{ route(
                         'dashboard.export-pdf',
                         array_filter([
@@ -62,7 +66,7 @@
             @endif
         </div>
 
-        {{-- Bar Filter --}}
+        {{-- Bar Filter (Bulanan / Triwulanan / Tahunan) --}}
         <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
             @include('partials.filter')
         </div>
@@ -70,7 +74,7 @@
         {{-- Ringkasan Angka Cepat --}}
         <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-4 sm:divide-y-0">
             <div class="px-4 py-3">
-                <p class="text-xs font-medium text-slate-500">Total Risiko</p>
+                <p class="text-xs font-medium text-slate-500">Total Risiko Terpetakan</p>
                 <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $risiko->count() }}</p>
             </div>
             <div class="px-4 py-3">
@@ -94,22 +98,27 @@
         </div>
 
         <div class="ringkasan-dashboard">
-            {{-- 1 & 2. Matriks 5x5 + Tabel Daftar Kejadian Risiko berurut Prioritas Mitigasi --}}
+            {{-- 1 & 2. Matriks 5x5 + Tabel Daftar Kejadian Risiko (Prioritas, P(Y-1), Q1-Q4) --}}
             <div class="grid items-start gap-5 lg:grid-cols-12">
                 {{-- 1. Matriks 5x5 --}}
-                <div class="min-w-0 space-y-3 lg:col-span-6">
+                <div class="min-w-0 space-y-3 lg:col-span-5">
                     @include('partials.matriks', [
                         'matriks' => $matriksSaatIni,
                         'judul' => 'Matriks Analisis Risiko 5×5 — ' . $labelPeriodeMatriks,
                     ])
+                    @if ($risiko->isEmpty())
+                        <p class="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-2.5 text-center text-xs text-slate-500">
+                            Belum ada data kejadian/progres risiko pada periode {{ $labelPeriodeMatriks }}.
+                        </p>
+                    @endif
                     <div class="rounded-xl border border-slate-200 bg-white p-3">
                         <img src="{{ asset('image/legenda.png') }}" alt="Legenda Matriks Risiko"
                             class="w-full max-w-md rounded">
                     </div>
                 </div>
 
-                {{-- 2. Tabel Daftar Kejadian Risiko berurut Prioritas Mitigasi --}}
-                <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-6"
+                {{-- 2. Tabel Daftar Kejadian Risiko (Urut Prioritas, P(Y-1)/P(Y), Q1, Q2, Q3, Q4) --}}
+                <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-7"
                     data-nilai-awal-section data-edit-mode="{{ $sedangEditAwal ? 'true' : 'false' }}">
                     @if ($isAdmin)
                         <form method="POST" action="{{ route('dashboard.nilai-awal.update') }}" data-nilai-awal-form>
@@ -122,8 +131,8 @@
                         <div>
                             <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko (Urut Prioritas)</h2>
                             <p class="mt-0.5 text-xs text-slate-500">
-                                Diurutkan otomatis: Besaran &rarr; Area Dampak &rarr; Kategori.
-                                <strong>{{ $labelAwalTahun }}</strong> = awal {{ $tahun }} · <strong>{{ $labelKuartal }}</strong> = periode aktif.
+                                <strong>{{ $labelTahunSebelumnya }} / {{ $labelAwalTahun }}</strong> = nilai awal ·
+                                <strong>Q1–Q4</strong> = nilai bulan terbaru per kuartal (kosong jika belum ada isian).
                             </p>
                         </div>
 
@@ -131,7 +140,7 @@
                             <div class="flex items-center gap-2">
                                 <button type="button" data-btn-edit-awal
                                     class="{{ $sedangEditAwal ? 'hidden' : '' }} rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                                    Update {{ $labelAwalTahun }}
+                                    Update {{ $labelTahunSebelumnya }}
                                 </button>
                                 <button type="submit" data-btn-save-awal
                                     class="{{ $sedangEditAwal ? '' : 'hidden' }} rounded-lg bg-[#005FAC] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
@@ -149,10 +158,13 @@
                         <table class="w-full border-collapse text-sm">
                             <thead>
                                 <tr class="bg-[#005FAC] text-white">
-                                    <th class="w-16 border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold">Prioritas</th>
+                                    <th class="w-12 border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold">#</th>
                                     <th class="border-b border-r border-white/20 px-3 py-2 text-left text-xs font-semibold">Kejadian Risiko</th>
-                                    <th class="w-18 border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold">{{ $labelAwalTahun }}</th>
-                                    <th class="w-16 border-b border-white/20 px-2 py-2 text-center text-xs font-semibold">{{ $labelKuartal }}</th>
+                                    <th class="w-14 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">{{ $labelTahunSebelumnya }}</th>
+                                    <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q1</th>
+                                    <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q2</th>
+                                    <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q3</th>
+                                    <th class="w-11 border-b border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q4</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -168,16 +180,13 @@
                                         $styleAwal = $kodeAwal
                                             ? $warnaSel[$kodeAwal] ?? ''
                                             : 'background-color: #F8FAFC; color: #475569;';
-                                        $styleKuartal = $kodeKuartal
-                                            ? $warnaSel[$kodeKuartal] ?? ''
-                                            : 'background-color: #F8FAFC; color: #475569;';
                                     @endphp
                                     <tr>
                                         <td class="border-b border-r border-white px-2 py-2 text-center text-xs font-bold"
                                             style="{{ $styleBaris }}">
-                                            #{{ $item['prioritas'] }}
+                                            {{ $item['prioritas'] }}
                                         </td>
-                                        <td class="border-b border-r border-white px-3 py-2 text-xs font-medium leading-snug sm:text-sm"
+                                        <td class="border-b border-r border-white px-3 py-2 text-xs font-medium leading-snug"
                                             style="{{ $styleBaris }}">
                                             @if ($item['risiko_id'])
                                                 <a href="{{ route('risiko.show', $item['risiko_id']) }}" class="hover:underline">
@@ -186,32 +195,41 @@
                                             @else
                                                 {{ $item['kejadian_risiko'] }}
                                             @endif
-                                            @if (!empty($item['area_dampak']) || !empty($item['kategori_risiko']))
-                                                <div class="mt-0.5 text-[11px] opacity-85">
-                                                    {{ $item['area_dampak'] ?? '—' }} · {{ $item['kategori_risiko'] ?? '—' }}
+                                            @if (!empty($item['bidang_nama']) || !empty($item['kategori_risiko']))
+                                                <div class="mt-0.5 text-[10px] opacity-85">
+                                                    {{ $item['bidang_nama'] ?? '—' }} · {{ $item['kategori_risiko'] ?? '—' }}
                                                 </div>
                                             @endif
                                         </td>
-                                        <td class="border-b border-r border-white px-2 py-2 text-center text-sm font-bold"
+                                        <td class="border-b border-r border-white px-1.5 py-2 text-center text-xs font-bold"
                                             style="{{ $styleAwal }}">
                                             <span data-awal-display class="{{ $sedangEditAwal ? 'hidden' : '' }}">
                                                 {{ $item['nilai_awal'] ?? '—' }}
                                             </span>
                                             @if ($isAdmin)
-                                                <input type="number" name="nilai_awal_batch[{{ $item['no'] }}]"
+                                                <input type="number" name="nilai_awal_batch[{{ $item['kejadian_risiko'] }}]"
                                                     min="1" max="25"
-                                                    value="{{ old('nilai_awal_batch.' . $item['no'], $item['nilai_awal']) }}"
+                                                    value="{{ old('nilai_awal_batch.' . $item['kejadian_risiko'], $item['nilai_awal']) }}"
                                                     data-initial-value="{{ $item['nilai_awal'] ?? '' }}" data-awal-input
                                                     placeholder="1-25"
-                                                    aria-label="Nilai {{ $labelAwalTahun }} untuk {{ $item['kejadian_risiko'] }}"
+                                                    aria-label="Nilai {{ $labelTahunSebelumnya }} untuk {{ $item['kejadian_risiko'] }}"
                                                     @disabled(!$sedangEditAwal)
-                                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} w-14 rounded border border-slate-400 bg-white px-1.5 py-1 text-center text-sm font-semibold text-slate-900">
+                                                    class="{{ $sedangEditAwal ? '' : 'hidden' }} w-12 rounded border border-slate-400 bg-white px-1 py-0.5 text-center text-xs font-semibold text-slate-900">
                                             @endif
                                         </td>
-                                        <td class="border-b border-white px-2 py-2 text-center text-sm font-bold"
-                                            style="{{ $styleKuartal }}">
-                                            {{ $item['nilai_kuartal'] ?? '—' }}
-                                        </td>
+                                        @for ($q = 1; $q <= 4; $q++)
+                                            @php
+                                                $valQ = $item['kuartal'][$q] ?? null;
+                                                $kodeQ = $valQ ? \App\Models\Risiko::klasifikasi($valQ)['kode'] : null;
+                                                $styleQ = $kodeQ
+                                                    ? $warnaSel[$kodeQ] ?? ''
+                                                    : 'background-color: #F8FAFC; color: #94A3B8;';
+                                            @endphp
+                                            <td class="border-b {{ $q < 4 ? 'border-r' : '' }} border-white px-1.5 py-2 text-center text-xs font-bold"
+                                                style="{{ $styleQ }}">
+                                                {{ $valQ ?? '—' }}
+                                            </td>
+                                        @endfor
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -248,9 +266,9 @@
                             <span class="mb-1 block">Kejadian Risiko</span>
                             <select name="kejadian_risiko" onchange="this.form.requestSubmit()"
                                 class="h-9 w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
-                                @foreach (\App\Models\Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian)
+                                @foreach ($opsiKejadianIru as $idx => $namaKejadian)
                                     <option value="{{ $namaKejadian }}" @selected($kejadianTerpilih === $namaKejadian)>
-                                        {{ $nomor }}. {{ $namaKejadian }}
+                                        {{ $idx + 1 }}. {{ $namaKejadian }}
                                     </option>
                                 @endforeach
                             </select>
