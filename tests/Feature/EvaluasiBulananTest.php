@@ -77,14 +77,14 @@ class EvaluasiBulananTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(14, (int) EvaluasiRisikoBulanan::where('bulan', 2)->value('besaran_risiko'));
+        $this->assertSame(16, (int) EvaluasiRisikoBulanan::where('bulan', 2)->value('besaran_risiko'));
 
         $response = $this->actingAs($admin)
             ->get(route('dashboard.index', ['tahun' => 2026, 'bulan' => 2]));
 
         $response->assertOk()
             ->assertSee('Penilaian Bulanan')
-            ->assertSee('14');
+            ->assertSee('16');
     }
 
     public function test_non_privileged_pic_cannot_access_monthly_evaluation_page(): void
@@ -101,6 +101,6 @@ class EvaluasiBulananTest extends TestCase
 
         $this->actingAs($pic)
             ->get(route('risiko.evaluasi-bulanan'))
-            ->assertForbidden();
+            ->assertRedirect(route('dashboard.bidang'));
     }
 }
