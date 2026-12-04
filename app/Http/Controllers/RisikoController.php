@@ -112,9 +112,7 @@ class RisikoController extends Controller
 
         $data = $request->validate($this->aturan($request));
         $profil = Risiko::profilUntuk($data['kejadian_risiko']);
-        $data['sasaran'] = trim((string) ($data['sasaran'] ?? '')) !== ''
-            ? $data['sasaran']
-            : (Risiko::sasaranUntuk($data['kejadian_risiko']) ?? '');
+        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
         $data['triwulan'] = (int) ($data['triwulan'] ?? 1);
         $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : true;
 
@@ -303,9 +301,7 @@ class RisikoController extends Controller
         abort_unless($request->user()->isPrivileged(), 403, 'Hanya Admin atau SKKI yang dapat mengubah kejadian risiko.');
 
         $data = $request->validate($this->aturan($request));
-        $data['sasaran'] = trim((string) ($data['sasaran'] ?? '')) !== ''
-            ? $data['sasaran']
-            : (Risiko::sasaranUntuk($data['kejadian_risiko']) ?? $risiko->sasaran);
+        $data['sasaran'] = Risiko::sasaranUntuk($data['kejadian_risiko']) ?? (string) ($data['sasaran'] ?? '');
         $data['triwulan'] = (int) ($data['triwulan'] ?? $risiko->triwulan ?? 1);
         $data['is_aktif'] = $request->has('is_aktif') ? $request->boolean('is_aktif') : $risiko->is_aktif;
 
