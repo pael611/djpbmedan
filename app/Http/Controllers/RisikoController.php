@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bidang;
 use App\Models\IndikatorRisiko;
 use App\Models\NilaiAwalRisiko;
+use App\Models\PemantauanIru;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
 use Carbon\CarbonImmutable;
@@ -200,9 +201,11 @@ class RisikoController extends Controller
             'tahun' => ['sometimes', 'integer', 'between:2020,2100'],
         ]);
         $bulanEvaluasi = isset($periode['bulan']) && $periode['bulan'] !== '' ? (int) $periode['bulan'] : null;
-        $triwulanEvaluasi = isset($periode['triwulan']) && $periode['triwulan'] !== ''
-            ? (int) $periode['triwulan']
-            : ($bulanEvaluasi ? (int) ceil($bulanEvaluasi / 3) : (int) ceil(now()->month / 3));
+        $triwulanEvaluasi = $bulanEvaluasi
+            ? (int) ceil($bulanEvaluasi / 3)
+            : (isset($periode['triwulan']) && $periode['triwulan'] !== ''
+                ? (int) $periode['triwulan']
+                : (int) ceil(now()->month / 3));
         $tahunEvaluasi = (int) ($periode['tahun'] ?? $risiko->tahun ?? now()->year);
 
         if ($bulanEvaluasi) {
@@ -266,11 +269,18 @@ class RisikoController extends Controller
         $triwulanRekomendasiBerikutnya = $triwulanBasisRekomendasi === 4 ? 1 : $triwulanBasisRekomendasi + 1;
         $tahunRekomendasiBerikutnya = $triwulanBasisRekomendasi === 4 ? $tahunBasisRekomendasi + 1 : $tahunBasisRekomendasi;
         $daftarBulan = DashboardController::DAFTAR_BULAN;
+        $iruTahunanPerIndikator = PemantauanIru::query()
+            ->whereIn('indikator_risiko_id', $risiko->indikatorIru->pluck('id'))
+            ->whereYear('tanggal_pengukuran', $tahunEvaluasi)
+            ->orderByDesc('tanggal_pengukuran')
+            ->get()
+            ->groupBy('indikator_risiko_id');
 
         return view('risiko.show', compact(
             'risiko',
             'bulanEvaluasi',
             'daftarBulan',
+            'iruTahunanPerIndikator',
             'triwulanEvaluasi',
             'tahunEvaluasi',
             'triwulanRekomendasiBerikutnya',

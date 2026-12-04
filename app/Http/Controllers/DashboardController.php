@@ -373,10 +373,13 @@ class DashboardController extends Controller
         if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
             $bulan = null;
         }
+        $triwulan = $bulan !== null
+            ? (int) ceil($bulan / 3)
+            : ($request->filled('triwulan') ? (int) $request->triwulan : null);
 
         return [
             (int) $request->input('tahun', now()->year),
-            $request->filled('triwulan') ? (int) $request->triwulan : null,
+            $triwulan,
             $bulan,
         ];
     }

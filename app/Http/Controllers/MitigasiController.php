@@ -229,16 +229,11 @@ class MitigasiController extends Controller
     {
         abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
 
-        $triwulan = max(1, min(4, (int) ($risiko->triwulan ?? 1)));
-        $bulanAwal = ($triwulan - 1) * 3 + 1;
-        $bulanValid = [$bulanAwal, $bulanAwal + 1, $bulanAwal + 2];
-
         $validated = $request->validate([
-            'bulan' => ['required', 'integer', Rule::in($bulanValid)],
+            'bulan' => ['required', 'integer', 'between:1,12'],
             'tahun' => ['required', 'integer', 'between:2020,2100'],
             'progres_items' => ['required', 'array', 'min:1'],
         ], [
-            'bulan.in' => "Bulan progres harus sesuai Triwulan {$triwulan} kejadian risiko.",
             'progres_items.required' => 'Minimal satu progres rencana mitigasi wajib diisi.',
         ]);
 

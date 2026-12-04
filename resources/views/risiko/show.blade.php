@@ -3,15 +3,9 @@
 @section('content')
 @php
     $bulan = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    $triwulanRisiko = max(1, min(4, (int) ($risiko->triwulan ?? 1)));
-    $bulanAwalTriwulan = ($triwulanRisiko - 1) * 3 + 1;
-    $bulanTriwulanRisiko = array_intersect_key(
-        $daftarBulan,
-        array_flip([$bulanAwalTriwulan, $bulanAwalTriwulan + 1, $bulanAwalTriwulan + 2])
-    );
-    $bulanDefaultTriwulan = ($bulanEvaluasi && isset($bulanTriwulanRisiko[$bulanEvaluasi]))
-        ? $bulanEvaluasi
-        : (isset($bulanTriwulanRisiko[now()->month]) ? now()->month : $bulanAwalTriwulan);
+    $romawiTw = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV'];
+    $bulanAktifInput = $bulanEvaluasi ?? now()->month;
+    $triwulanAktifInput = (int) ceil($bulanAktifInput / 3);
     $statusLabel = [
         'pending' => 'Menunggu validasi',
         'approved' => 'Disetujui',
@@ -36,7 +30,7 @@
             </a>
             <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{{ $risiko->kejadian_risiko }}</h1>
             <p class="text-sm text-slate-500">
-                {{ $risiko->bidang->nama }} · Triwulan {{ $triwulanRisiko }}/{{ $risiko->tahun }}
+                {{ $risiko->bidang->nama }} · Tahun {{ $risiko->tahun }} (4 Triwulan)
             </p>
         </div>
         @if (auth()->user()->isPrivileged())
@@ -128,15 +122,7 @@
                     <select name="bulan" onchange="this.form.submit()" class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                         <option value="">Semua Bulan</option>
                         @foreach ($daftarBulan as $nomorBulan => $namaBulan)
-                            <option value="{{ $nomorBulan }}" @selected($bulanEvaluasi === $nomorBulan)>{{ $namaBulan }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label class="text-xs font-medium text-slate-600">
-                    <span class="mb-1 block">Triwulan</span>
-                    <select name="triwulan" onchange="this.form.submit()" class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
-                        @foreach ([1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV'] as $nomor => $nama)
-                            <option value="{{ $nomor }}" @selected($triwulanEvaluasi === $nomor)>Triwulan {{ $nama }}</option>
+                            <option value="{{ $nomorBulan }}" @selected($bulanEvaluasi === $nomorBulan)>{{ $namaBulan }} (TW {{ $romawiTw[(int) ceil($nomorBulan / 3)] }})</option>
                         @endforeach
                     </select>
                 </label>
@@ -145,6 +131,9 @@
                     <input type="number" name="tahun" min="2020" max="2100" value="{{ $tahunEvaluasi }}"
                            onchange="this.form.submit()" class="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                 </label>
+                <div class="flex h-9 items-center rounded-lg border border-[#005FAC]/20 bg-[#005FAC]/5 px-3 text-xs font-semibold text-[#005FAC]">
+                    Triwulan {{ $romawiTw[$triwulanEvaluasi] ?? $triwulanEvaluasi }} (otomatis)
+                </div>
                 <noscript><button class="h-9 rounded-lg border border-slate-300 px-3 text-sm">Tampilkan</button></noscript>
             </form>
         </div>
@@ -451,19 +440,44 @@
                         </div>
                     @endif
 
+                    {{-- Ringkasan Pengisian IRU Bulanan (Jan–Des) --}}
+                    @php
+                        $catatanIruTahun = ($iruTahunanPerIndikator ?? collect())->get($indikator->id, collect());
+                    @endphp
+                    <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+                        <div class="mb-1.5 text-[11px] font-semibold text-slate-500">Status Pengisian IRU Bulanan ({{ $tahunEvaluasi }})</div>
+                        <div class="grid grid-cols-6 gap-1.5 text-center text-[11px] sm:grid-cols-12">
+                            @for ($m = 1; $m <= 12; $m++)
+                                @php
+                                    $itemBulan = $catatanIruTahun->first(fn ($x) => $x->tanggal_pengukuran && (int) $x->tanggal_pengukuran->month === $m);
+                                @endphp
+                                <div @class([
+                                    'rounded-md border px-1 py-1 font-medium',
+                                    'border-emerald-200 bg-emerald-50 text-emerald-800' => $itemBulan && $itemBulan->status_verifikasi === 'approved',
+                                    'border-amber-200 bg-amber-50 text-amber-800' => $itemBulan && $itemBulan->status_verifikasi === 'pending',
+                                    'border-red-200 bg-red-50 text-red-700' => $itemBulan && $itemBulan->status_verifikasi === 'rejected',
+                                    'border-slate-200 bg-white text-slate-400' => ! $itemBulan,
+                                ]) title="{{ $daftarBulan[$m] }} {{ $tahunEvaluasi }}: {{ $itemBulan ? ($itemBulan->nilai_aktual . ' (' . ($statusLabel[$itemBulan->status_verifikasi] ?? $itemBulan->status_verifikasi) . ')') : 'Belum diisi' }}">
+                                    <div>{{ $bulan[$m] }}</div>
+                                    <div class="text-[10px]">{{ $itemBulan ? $itemBulan->nilai_aktual : '—' }}</div>
+                                </div>
+                            @endfor
+                        </div>
+                    </div>
+
                     <details class="mt-3">
                         <summary class="inline-flex cursor-pointer text-xs font-semibold text-[#005FAC] hover:underline">+ Catat Nilai Aktual Bulanan</summary>
-                        <form method="POST" action="{{ route('pemantauan-iru.store', $indikator) }}" enctype="multipart/form-data" class="mt-2 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm md:grid-cols-4">
+                        <form method="POST" action="{{ route('pemantauan-iru.store', $indikator) }}" enctype="multipart/form-data" data-iru-monthly-form data-iru-year="{{ $tahunEvaluasi }}" class="mt-2 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm md:grid-cols-4">
                             @csrf
                             <input type="hidden" name="tahun" value="{{ $tahunEvaluasi }}">
                             <label class="block text-xs font-medium text-slate-600">Bulan laporan
-                                <select name="bulan" class="{{ $fieldClass }}">
+                                <select name="bulan" data-iru-month-select class="{{ $fieldClass }}">
                                     @foreach ($daftarBulan as $n => $nama)
-                                        <option value="{{ $n }}" @selected(($bulanEvaluasi ?? now()->month) == $n)>{{ $nama }}</option>
+                                        <option value="{{ $n }}" @selected($bulanAktifInput == $n)>{{ $nama }} (TW {{ $romawiTw[(int) ceil($n / 3)] }})</option>
                                     @endforeach
                                 </select>
                             </label>
-                            <label class="block text-xs font-medium text-slate-600">Tanggal pengukuran<input type="date" name="tanggal_pengukuran" max="{{ now()->toDateString() }}" required class="{{ $fieldClass }}"></label>
+                            <label class="block text-xs font-medium text-slate-600">Tanggal pengukuran<input type="date" name="tanggal_pengukuran" data-iru-date-input max="{{ now()->toDateString() }}" required class="{{ $fieldClass }}"></label>
                             <label class="block text-xs font-medium text-slate-600">Nilai aktual<input type="number" step="any" name="nilai_aktual" required class="{{ $fieldClass }}"></label>
                             <label class="block text-xs font-medium text-slate-600">Jumlah pegawai<input type="number" name="jumlah_pegawai_perbaikan" min="1" max="65535" class="{{ $fieldClass }}"></label>
                             <label class="block text-xs font-medium text-slate-600 md:col-span-2">Jenis pegawai perbaikan<input name="jenis_pegawai_perbaikan" maxlength="150" placeholder="Opsional" class="{{ $fieldClass }}"></label>
@@ -485,7 +499,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
                 <h2 class="text-base font-bold text-[#005FAC]">Rencana &amp; Progres Mitigasi</h2>
-                <p class="mt-0.5 text-xs text-slate-500">Periode Triwulan {{ $triwulanRisiko }}/{{ $risiko->tahun }} ({{ implode(', ', $bulanTriwulanRisiko) }}).</p>
+                <p class="mt-0.5 text-xs text-slate-500">Berlaku 1 tahun penuh ({{ $risiko->tahun }} · 4 Triwulan). Laporkan progres rencana tiap bulan.</p>
             </div>
         </div>
 
@@ -702,10 +716,10 @@
                                             <form method="POST" action="{{ route('progres.resubmit', $p) }}" enctype="multipart/form-data"
                                                   data-quill-form class="grid gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-sm md:grid-cols-2">
                                                 @csrf @method('PUT')
-                                                <label class="block text-xs font-medium text-slate-600">Bulan (Triwulan {{ $triwulanRisiko }})
+                                                <label class="block text-xs font-medium text-slate-600">Bulan
                                                     <select name="bulan" required class="{{ $fieldClass }}">
-                                                        @foreach ($bulanTriwulanRisiko as $n => $nama)
-                                                            <option value="{{ $n }}" @selected((int) $p->bulan === $n)>{{ $nama }}</option>
+                                                        @foreach ($daftarBulan as $n => $nama)
+                                                            <option value="{{ $n }}" @selected((int) $p->bulan === $n)>{{ $nama }} (TW {{ $romawiTw[(int) ceil($n / 3)] }})</option>
                                                         @endforeach
                                                     </select>
                                                 </label>
@@ -734,10 +748,10 @@
                                             <form method="POST" action="{{ route('progres.update', $p) }}" enctype="multipart/form-data"
                                                   data-quill-form class="grid gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-sm md:grid-cols-2">
                                                 @csrf @method('PUT')
-                                                <label class="block text-xs font-medium text-slate-600">Bulan (Triwulan {{ $triwulanRisiko }})
+                                                <label class="block text-xs font-medium text-slate-600">Bulan
                                                     <select name="bulan" required class="{{ $fieldClass }}">
-                                                        @foreach ($bulanTriwulanRisiko as $n => $nama)
-                                                            <option value="{{ $n }}" @selected((int) $p->bulan === $n)>{{ $nama }}</option>
+                                                        @foreach ($daftarBulan as $n => $nama)
+                                                            <option value="{{ $n }}" @selected((int) $p->bulan === $n)>{{ $nama }} (TW {{ $romawiTw[(int) ceil($n / 3)] }})</option>
                                                         @endforeach
                                                     </select>
                                                 </label>
@@ -787,15 +801,15 @@
                 @csrf
                 <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3.5">
                     <div>
-                        <h3 class="text-sm font-bold text-[#005FAC]">Tambah Progres Mitigasi (Triwulan {{ $triwulanRisiko }})</h3>
+                        <h3 class="text-sm font-bold text-[#005FAC]">Tambah Progres Mitigasi Bulanan</h3>
                         <p class="mt-0.5 text-xs text-slate-500">Isi hanya rencana yang memiliki progres bulan ini. Kolom yang kosong tidak akan dikirim ke database.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
                         <label class="text-xs font-medium text-slate-600">
                             Bulan
                             <select name="bulan" required class="ml-1.5 h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
-                                @foreach ($bulanTriwulanRisiko as $n => $nama)
-                                    <option value="{{ $n }}" @selected($bulanDefaultTriwulan === $n)>{{ $nama }}</option>
+                                @foreach ($daftarBulan as $n => $nama)
+                                    <option value="{{ $n }}" @selected($bulanAktifInput === $n)>{{ $nama }} (TW {{ $romawiTw[(int) ceil($n / 3)] }})</option>
                                 @endforeach
                             </select>
                         </label>
@@ -1154,6 +1168,29 @@
             ['link'],
             [{ list: 'ordered' }, { list: 'bullet' }]
         ];
+
+        document.querySelectorAll('form[data-iru-monthly-form]').forEach((form) => {
+            const monthSel = form.querySelector('[data-iru-month-select]');
+            const dateInput = form.querySelector('[data-iru-date-input]');
+            const year = parseInt(form.getAttribute('data-iru-year') || String(new Date().getFullYear()), 10);
+            if (!monthSel || !dateInput) return;
+
+            const syncDate = () => {
+                const m = parseInt(monthSel.value || '1', 10);
+                const today = new Date();
+                const lastDay = new Date(year, m, 0).getDate();
+                let day = lastDay;
+                if (year === today.getFullYear() && m === (today.getMonth() + 1)) {
+                    day = Math.min(today.getDate(), lastDay);
+                }
+                const mm = String(m).padStart(2, '0');
+                const dd = String(day).padStart(2, '0');
+                dateInput.value = `${year}-${mm}-${dd}`;
+            };
+
+            monthSel.addEventListener('change', syncDate);
+            if (!dateInput.value) syncDate();
+        });
 
         document.querySelectorAll('[data-toggle-target]').forEach((btn) => {
             btn.addEventListener('click', () => {

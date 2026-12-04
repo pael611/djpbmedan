@@ -4,6 +4,9 @@
         5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
         9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
     ];
+    $bulanTerpilih = request()->filled('bulan') ? (int) request('bulan') : null;
+    $triwulanOtomatis = $bulanTerpilih ? (int) ceil($bulanTerpilih / 3) : null;
+    $romawiTw = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV'];
 @endphp
 <form method="GET" class="flex flex-wrap items-end gap-3">
     @if (request()->filled('kejadian_risiko'))
@@ -18,22 +21,18 @@
         <label class="mb-1 block text-xs font-medium text-slate-600">Bulan</label>
         <select name="bulan" onchange="this.form.requestSubmit()"
             class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none focus:ring-2 focus:ring-[#005FAC]/15">
-            <option value="">Semua Bulan</option>
+            <option value="">Semua Bulan (1 Tahun)</option>
             @foreach ($listBulan as $nomorBulan => $namaBulan)
-                <option value="{{ $nomorBulan }}" @selected((int) request('bulan') === $nomorBulan)>{{ $namaBulan }}</option>
+                @php($tw = (int) ceil($nomorBulan / 3))
+                <option value="{{ $nomorBulan }}" @selected($bulanTerpilih === $nomorBulan)>{{ $namaBulan }} (TW {{ $romawiTw[$tw] }})</option>
             @endforeach
         </select>
     </div>
-    <div>
-        <label class="mb-1 block text-xs font-medium text-slate-600">Triwulan</label>
-        <select name="triwulan" onchange="this.form.requestSubmit()"
-            class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none focus:ring-2 focus:ring-[#005FAC]/15">
-            <option value="">Semua</option>
-            @for ($i = 1; $i <= 4; $i++)
-                <option value="{{ $i }}" @selected(request('triwulan') == $i)>Triwulan {{ $i }}</option>
-            @endfor
-        </select>
-    </div>
+    @if ($triwulanOtomatis)
+        <div class="flex h-9 items-center rounded-lg border border-[#005FAC]/20 bg-[#005FAC]/5 px-3 text-xs font-semibold text-[#005FAC]">
+            Triwulan {{ $romawiTw[$triwulanOtomatis] }} (otomatis)
+        </div>
+    @endif
     @isset($bidangList)
         @if (auth()->user()->isPrivileged())
             <div>

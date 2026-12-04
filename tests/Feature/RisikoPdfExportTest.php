@@ -27,7 +27,7 @@ class RisikoPdfExportTest extends TestCase
 
         $response->assertOk();
         $this->assertSame(
-            5,
+            4,
             substr_count($response->getContent(), 'onchange="this.form.requestSubmit()"')
         );
     }

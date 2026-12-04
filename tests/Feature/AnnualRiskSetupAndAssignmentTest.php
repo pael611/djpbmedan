@@ -253,46 +253,56 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         ]);
     }
 
-    public function test_progres_batch_restricts_months_to_risiko_triwulan(): void
+    public function test_progres_batch_supports_all_twelve_months_and_dashboard_derives_quarter_from_month(): void
     {
         Storage::fake('local');
 
         $bidang = Bidang::create(['kode' => 'SKKI', 'nama' => 'Bidang SKKI']);
         $admin = User::create([
-            'name' => 'Admin Q2',
-            'username' => 'admin-q2-test',
-            'email' => 'admin-q2@example.test',
+            'name' => 'Admin Full Year',
+            'username' => 'admin-fy-test',
+            'email' => 'admin-fy@example.test',
             'password' => 'password',
             'role' => 'ADMIN',
         ]);
 
         $risiko = Risiko::create([
             'bidang_id' => $bidang->id,
-            'sasaran' => 'Sasaran Triwulan II',
-            'kejadian_risiko' => 'Risiko Triwulan II',
+            'sasaran' => 'Sasaran Tahunan',
+            'kejadian_risiko' => 'Risiko Berlaku 1 Tahun Penuh',
             'jenis_risiko' => 'downside',
             'level_kemungkinan' => 3,
             'level_dampak' => 4,
-            'triwulan' => 2,
+            'triwulan' => 1,
             'tahun' => 2026,
             'is_aktif' => true,
         ]);
 
-        $r1 = $risiko->rencana()->create(['nomor_rencana' => 1, 'deskripsi_rencana' => '<p>Rencana Q2</p>']);
+        $r1 = $risiko->rencana()->create(['nomor_rencana' => 1, 'deskripsi_rencana' => '<p>Rencana Tahunan</p>']);
 
         $this->actingAs($admin)
             ->post(route('progres.store-batch', $risiko), [
-                'bulan' => 1,
+                'bulan' => 10,
                 'tahun' => 2026,
                 'progres_items' => [
                     $r1->id => [
-                        'deskripsi_progres' => '<p>Bulan di luar Q2</p>',
-                        'bukti_mitigasi' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
+                        'deskripsi_progres' => '<p>Progres Oktober (TW IV)</p>',
+                        'bukti_mitigasi' => UploadedFile::fake()->create('bukti-okt.pdf', 100, 'application/pdf'),
                     ],
                 ],
             ])
-            ->assertSessionHasErrors('bulan');
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseCount('progres_mitigasi', 0);
+        $this->assertDatabaseHas('progres_mitigasi', [
+            'rencana_mitigasi_id' => $r1->id,
+            'bulan' => 10,
+            'tahun' => 2026,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.index', ['tahun' => 2026, 'bulan' => 10]))
+            ->assertOk()
+            ->assertSee('Triwulan IV (otomatis)');
     }
 }
