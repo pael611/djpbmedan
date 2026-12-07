@@ -30,7 +30,7 @@
             </a>
             <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{{ $risiko->kejadian_risiko }}</h1>
             <p class="text-sm text-slate-500">
-                {{ $risiko->bidang->nama }} · Tahun {{ $risiko->tahun }} (4 Triwulan)
+                {{ $risiko->bidang?->nama ?? 'Tidak di-assign' }} · Tahun {{ $risiko->tahun }} (4 Triwulan)
             </p>
         </div>
         @if (auth()->user()->isPrivileged())
@@ -71,6 +71,11 @@
                 <div class="text-xs font-medium text-slate-400">Kategori &amp; Area Dampak</div>
                 <div class="mt-1 font-medium text-slate-800">{{ $risiko->kategori_risiko ?? '—' }}</div>
                 <div class="text-xs text-slate-500">{{ $risiko->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($risiko->bobot_area_dampak) ?? '—') }}</div>
+                @if ($risiko->residual_lk || $risiko->residual_ld || $risiko->residual_lr)
+                    <div class="mt-1.5 text-[11px] text-slate-500">
+                        Residual Harapan: <strong>LK {{ $risiko->residual_lk ?? '-' }} · LD {{ $risiko->residual_ld ?? '-' }} · LR {{ $risiko->residual_lr ?? '-' }}</strong>
+                    </div>
+                @endif
             </div>
         </div>
     </section>

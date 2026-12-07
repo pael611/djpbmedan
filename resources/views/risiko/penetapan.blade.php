@@ -15,6 +15,12 @@
                         onchange="this.form.requestSubmit()"
                         class="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                 </form>
+                @if (auth()->user()->isAdministrator())
+                    <a href="{{ route('risiko.import-profil') }}"
+                        class="inline-flex h-9 items-center rounded-lg border border-[#005FAC]/30 bg-[#005FAC]/5 px-3.5 text-sm font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/10">
+                        Impor PDF Profil
+                    </a>
+                @endif
                 <a href="{{ route('risiko.create') }}"
                     class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
                     + Input Kejadian Risiko Baru

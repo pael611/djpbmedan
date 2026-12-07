@@ -13,6 +13,12 @@
             </div>
             @if (auth()->user()->isPrivileged())
                 <div class="flex flex-wrap items-center gap-2">
+                    @if (auth()->user()->isAdministrator())
+                        <a href="{{ route('risiko.import-profil') }}"
+                            class="inline-flex h-9 items-center rounded-lg border border-[#005FAC]/30 bg-[#005FAC]/5 px-3.5 text-sm font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/10">
+                            Impor PDF Profil
+                        </a>
+                    @endif
                     <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => request('tahun', now()->year), 'bulan' => request('bulan', now()->month)])) }}"
                         class="inline-flex h-9 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
                         Penilaian Bulanan
@@ -135,7 +141,7 @@
                                         <div class="text-xs text-slate-400">ID {{ $r->id }}</div>
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3">
-                                        <div class="font-medium text-slate-900">{{ $r->bidang->nama }}</div>
+                                        <div class="font-medium text-slate-900">{{ $r->bidang?->nama ?? 'Tidak di-assign' }}</div>
                                         <div class="text-xs text-slate-500">Tahun {{ $r->tahun }}</div>
                                     </td>
                                     <td class="px-4 py-3">

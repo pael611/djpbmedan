@@ -257,6 +257,12 @@ class Risiko extends Model
     {
         return [
             'is_aktif' => 'boolean',
+            'keputusan_mitigasi' => 'boolean',
+            'level_risiko' => 'integer',
+            'prioritas_risiko' => 'integer',
+            'residual_lk' => 'integer',
+            'residual_ld' => 'integer',
+            'residual_lr' => 'integer',
         ];
     }
 
@@ -268,6 +274,8 @@ class Risiko extends Model
         'besaran_risiko', 'nilai_tahun_sebelumnya', 'warna_risiko',
         'triwulan', 'tahun', 'is_aktif', 'kategori_risiko', 'area_dampak',
         'bobot_area_dampak', 'urutan_judgement',
+        'kode_risiko', 'level_risiko', 'prioritas_risiko', 'keputusan_mitigasi',
+        'residual_lk', 'residual_ld', 'residual_lr',
     ];
 
     protected static function booted(): void
@@ -359,7 +367,7 @@ class Risiko extends Model
 
     public function bolehDiaksesOleh(User $user): bool
     {
-        return $user->isPrivileged() || $user->bidang_id === $this->bidang_id;
+        return $user->isPrivileged() || ($this->bidang_id !== null && $user->bidang_id === $this->bidang_id);
     }
 
     /**

@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvaluasiBulananController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\ImportProfilRisikoController;
 use App\Http\Controllers\IndikatorRisikoController;
 use App\Http\Controllers\KejadianLedController;
 use App\Http\Controllers\MitigasiController;
@@ -54,6 +55,14 @@ Route::middleware('auth')->group(function () {
         ->middleware('role.dashboard')->name('risiko.evaluasi-bulanan');
     Route::post('/risiko/evaluasi-bulanan', [EvaluasiBulananController::class, 'store'])
         ->middleware('role.dashboard')->name('risiko.evaluasi-bulanan.store');
+
+    // Impor Otomatis Dokumen PDF Profil dan Peta Risiko (INCRIMA) — khusus Admin
+    Route::get('/risiko/import-profil', [ImportProfilRisikoController::class, 'index'])
+        ->middleware('role.dashboard')->name('risiko.import-profil');
+    Route::post('/risiko/import-profil/preview', [ImportProfilRisikoController::class, 'preview'])
+        ->middleware('role.dashboard')->name('risiko.import-profil.preview');
+    Route::post('/risiko/import-profil/store', [ImportProfilRisikoController::class, 'store'])
+        ->middleware('role.dashboard')->name('risiko.import-profil.store');
 
     // Penetapan Kejadian Risiko Berlaku Tahunan & Assign Bidang (Aksi 2 Admin)
     Route::get('/risiko/penetapan', [PenetapanRisikoController::class, 'index'])
