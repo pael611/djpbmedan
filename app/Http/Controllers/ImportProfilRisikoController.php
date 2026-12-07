@@ -122,10 +122,10 @@ class ImportProfilRisikoController extends Controller
                     'kejadian_risiko' => trim((string) $item['kejadian_risiko']),
                 ],
                 [
-                    'kode_risiko' => $item['kode_risiko'] ?: null,
+                    'kode_risiko' => ($item['kode_risiko'] ?? null) ?: null,
                     'bidang_id' => $keputusanMitigasi ? $bidangId : null,
                     'sasaran' => trim((string) $item['sasaran']),
-                    'jenis_risiko' => $item['jenis_risiko'] ?? 'downside',
+                    'jenis_risiko' => ($item['jenis_risiko'] ?? null) ?: 'downside',
                     'level_kemungkinan' => $lk,
                     'level_dampak' => $ld,
                     'besaran_risiko' => $besaran,
@@ -138,7 +138,7 @@ class ImportProfilRisikoController extends Controller
                     'residual_lr' => ! empty($item['residual_lr']) ? (int) $item['residual_lr'] : null,
                     'bobot_area_dampak' => $bobotArea,
                     'area_dampak' => ($item['area_dampak'] ?? null) ?: Risiko::areaDampakUntuk($bobotArea),
-                    'kategori_risiko' => $item['kategori_risiko'] ?: null,
+                    'kategori_risiko' => ($item['kategori_risiko'] ?? null) ?: null,
                     'triwulan' => 1,
                     'is_aktif' => $keputusanMitigasi,
                 ]
@@ -167,9 +167,9 @@ class ImportProfilRisikoController extends Controller
                         [
                             'satuan' => trim((string) ($item['iru_satuan'] ?? 'jumlah')) ?: 'jumlah',
                             'polarisasi' => $item['iru_polarisasi'],
-                            'batas_aman' => $item['iru_batas_aman'] !== null && $item['iru_batas_aman'] !== '' ? (float) $item['iru_batas_aman'] : null,
-                            'batas_atas' => $item['iru_batas_atas'] !== null && $item['iru_batas_atas'] !== '' ? (float) $item['iru_batas_atas'] : null,
-                            'batas_bawah' => $item['iru_batas_bawah'] !== null && $item['iru_batas_bawah'] !== '' ? (float) $item['iru_batas_bawah'] : null,
+                            'batas_aman' => isset($item['iru_batas_aman']) && $item['iru_batas_aman'] !== '' ? (float) $item['iru_batas_aman'] : null,
+                            'batas_atas' => isset($item['iru_batas_atas']) && $item['iru_batas_atas'] !== '' ? (float) $item['iru_batas_atas'] : null,
+                            'batas_bawah' => isset($item['iru_batas_bawah']) && $item['iru_batas_bawah'] !== '' ? (float) $item['iru_batas_bawah'] : null,
                             'periode_pemantauan' => 'bulanan',
                         ]
                     );
