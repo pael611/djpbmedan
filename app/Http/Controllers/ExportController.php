@@ -225,17 +225,20 @@ class ExportController extends Controller
 
         $risiko = Risiko::with([
             'bidang',
+            'evaluasiBulanan' => fn ($query) => $query
+                ->where('tahun', $tahun)
+                ->orderByDesc('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query
                 ->where('tahun', $tahun)
                 ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif)),
         ])
             ->where('tahun', $tahun)
-            ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif))
+            ->where('is_aktif', true)
             ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
             ->orderByPriority()
             ->get();
 
-        // Petakan ke matriks 5x5 [kemungkinan][dampak]
+        // Petakan ke matriks 5x5 [kemungkinan][dampak] (sinkron dengan evaluasi bulanan terbaru)
         $matriksSaatIni = [];
         for ($k = 1; $k <= 5; $k++) {
             for ($d = 1; $d <= 5; $d++) {
@@ -243,43 +246,72 @@ class ExportController extends Controller
             }
         }
         foreach ($risiko as $r) {
-            $matriksSaatIni[$r->level_kemungkinan][$r->level_dampak]->push($r);
+            $evalAktif = $bulan !== null
+                ? $r->evaluasiBulanan->firstWhere('bulan', $bulan)
+                : ($triwulanEfektif
+                    ? $r->evaluasiBulanan->first(fn ($e) => (int) ceil($e->bulan / 3) === $triwulanEfektif)
+                    : $r->evaluasiBulanan->first());
+            $lk = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
+            $ld = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
+            $matriksSaatIni[$lk][$ld]->push($r);
         }
 
-        // Susun tabel 10 Daftar Kejadian Risiko (Pxx & Qx)
-        $risikoTahunIni = Risiko::with([
+        // Susun tabel Daftar Kejadian Risiko dinamis (seluruh risiko aktif tahun berjalan; fallback ke 10 baku jika kosong)
+        $risikoTahunIniCollection = Risiko::with([
+            'evaluasiBulanan' => fn ($query) => $query
+                ->where('tahun', $tahun)
+                ->orderByDesc('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query
                 ->where('tahun', $tahun)
                 ->orderByDesc('triwulan'),
         ])
             ->where('tahun', $tahun)
+            ->where('is_aktif', true)
             ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
-            ->orderByDesc('triwulan')
             ->orderByPriority()
-            ->get()
-            ->groupBy('kejadian_risiko');
+            ->get();
+
+        $risikoTahunIni = $risikoTahunIniCollection->groupBy('kejadian_risiko');
 
         $nilaiAwalMap = NilaiAwalRisiko::query()
             ->where('tahun', $tahun)
             ->get()
-            ->keyBy('kejadian_risiko');
+            ->keyBy(fn (NilaiAwalRisiko $item): string => mb_strtolower(trim($item->kejadian_risiko)));
+
+        $semuaNamaKejadian = $risikoTahunIniCollection->isNotEmpty()
+            ? $risikoTahunIni->keys()->all()
+            : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO);
 
         $daftarKejadian = [];
-        foreach (Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian) {
-            $nilaiAwal = $nilaiAwalMap->get($namaKejadian)?->nilai_awal;
+        $nomorUrut = 1;
+        foreach ($semuaNamaKejadian as $namaKejadian) {
+            $kunciNorm = mb_strtolower(trim((string) $namaKejadian));
             $kandidat = $risikoTahunIni->get($namaKejadian, collect());
             $risikoKuartal = $kandidat->firstWhere('triwulan', $kuartalAktif)
                 ?? $kandidat->first(fn (Risiko $item): bool => (int) $item->triwulan <= $kuartalAktif)
                 ?? $kandidat->first();
 
+            $nilaiAwal = $nilaiAwalMap->get($kunciNorm)?->nilai_awal
+                ?? $risikoKuartal?->nilai_tahun_sebelumnya
+                ?? ($risikoKuartal ? (int) $risikoKuartal->besaran_risiko : null);
+
             $nilaiKuartal = null;
             if ($risikoKuartal) {
-                $rekomendasiKuartal = $risikoKuartal->rekomendasiRisiko->firstWhere('triwulan', $kuartalAktif);
-                $nilaiKuartal = $rekomendasiKuartal?->rekomendasi_besaran ?? (int) $risikoKuartal->besaran_risiko;
+                $bulanAwalQ = ($kuartalAktif - 1) * 3 + 1;
+                $bulanAkhirQ = $kuartalAktif * 3;
+                $evalKuartal = $risikoKuartal->evaluasiBulanan->first(
+                    fn ($e) => (int) $e->bulan >= $bulanAwalQ && (int) $e->bulan <= $bulanAkhirQ
+                );
+                if ($evalKuartal) {
+                    $nilaiKuartal = (int) $evalKuartal->besaran_risiko;
+                } else {
+                    $rekomendasiKuartal = $risikoKuartal->rekomendasiRisiko->firstWhere('triwulan', $kuartalAktif);
+                    $nilaiKuartal = $rekomendasiKuartal?->rekomendasi_besaran ?? (int) $risikoKuartal->besaran_risiko;
+                }
             }
 
             $daftarKejadian[] = [
-                'no' => $nomor,
+                'no' => $nomorUrut++,
                 'kejadian_risiko' => $namaKejadian,
                 'nilai_awal' => $nilaiAwal,
                 'klasifikasi_awal' => $nilaiAwal ? Risiko::klasifikasi($nilaiAwal) : null,

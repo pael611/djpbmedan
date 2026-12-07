@@ -275,7 +275,7 @@ class UprPptxExportService
             $matriks[$lk][$ld]->push($r);
         }
 
-        $risikoTahunIni = Risiko::with([
+        $risikoTahunIniCollection = Risiko::with([
             'evaluasiBulanan' => fn ($query) => $query
                 ->where('tahun', $tahun)
                 ->orderByDesc('bulan'),
@@ -284,24 +284,34 @@ class UprPptxExportService
                 ->orderByDesc('triwulan'),
         ])
             ->where('tahun', $tahun)
+            ->where('is_aktif', true)
             ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
-            ->orderByDesc('triwulan')
             ->orderByPriority()
-            ->get()
-            ->groupBy('kejadian_risiko');
+            ->get();
+
+        $risikoTahunIni = $risikoTahunIniCollection->groupBy('kejadian_risiko');
 
         $nilaiAwalMap = NilaiAwalRisiko::query()
             ->where('tahun', $tahun)
             ->get()
-            ->keyBy('kejadian_risiko');
+            ->keyBy(fn (NilaiAwalRisiko $item): string => mb_strtolower(trim($item->kejadian_risiko)));
+
+        $semuaNamaKejadian = $risikoTahunIniCollection->isNotEmpty()
+            ? $risikoTahunIni->keys()->all()
+            : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO);
 
         $daftarKejadian = [];
-        foreach (Risiko::DAFTAR_KEJADIAN_RISIKO as $nomor => $namaKejadian) {
-            $nilaiAwal = $nilaiAwalMap->get($namaKejadian)?->nilai_awal;
+        $nomorUrut = 1;
+        foreach ($semuaNamaKejadian as $namaKejadian) {
+            $kunciNorm = mb_strtolower(trim((string) $namaKejadian));
             $kandidat = $risikoTahunIni->get($namaKejadian, collect());
             $risikoKuartal = $kandidat->firstWhere('triwulan', $kuartalAktif)
                 ?? $kandidat->first(fn (Risiko $item): bool => (int) $item->triwulan <= $kuartalAktif)
                 ?? $kandidat->first();
+
+            $nilaiAwal = $nilaiAwalMap->get($kunciNorm)?->nilai_awal
+                ?? $risikoKuartal?->nilai_tahun_sebelumnya
+                ?? ($risikoKuartal ? (int) $risikoKuartal->besaran_risiko : null);
 
             $nilaiKuartal = null;
             if ($risikoKuartal) {
@@ -319,7 +329,7 @@ class UprPptxExportService
             }
 
             $daftarKejadian[] = [
-                'no' => $nomor,
+                'no' => $nomorUrut++,
                 'kejadian_risiko' => $namaKejadian,
                 'nilai_awal' => $nilaiAwal,
                 'kode_awal' => $nilaiAwal ? Risiko::klasifikasi($nilaiAwal)['kode'] : null,
@@ -487,6 +497,7 @@ class UprPptxExportService
         $this->styleCell($dh->nextCell()->setWidth($dWidths[2]), $labelAwalTahun, 'FF4BACC6', 'FFFFFFFF', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
         $this->styleCell($dh->nextCell()->setWidth($dWidths[3]), $labelKuartal, 'FF4BACC6', 'FFFFFFFF', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
 
+        $rowHeight = max(24, min(48, (int) floor(480 / max(1, count($daftarKejadian)))));
         foreach ($daftarKejadian as $item) {
             $bgBaris = $item['kode_awal']
                 ? (self::WARNA_DAFTAR[$item['kode_awal']] ?? 'FFF8FAFC')
@@ -494,7 +505,7 @@ class UprPptxExportService
             $bgAwal = $item['kode_awal'] ? (self::WARNA_DAFTAR[$item['kode_awal']] ?? 'FFF8FAFC') : 'FFF8FAFC';
             $bgKuartal = $item['kode_kuartal'] ? (self::WARNA_DAFTAR[$item['kode_kuartal']] ?? 'FFF8FAFC') : 'FFF8FAFC';
 
-            $dr = $daftar->createRow()->setHeight(48);
+            $dr = $daftar->createRow()->setHeight($rowHeight);
             $this->styleCell($dr->nextCell()->setWidth($dWidths[0]), (string) $item['no'], $bgBaris, 'FF111827', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
             $this->styleCell($dr->nextCell()->setWidth($dWidths[1]), (string) $item['kejadian_risiko'], $bgBaris, 'FF111827', 10, false, Alignment::HORIZONTAL_LEFT, 'FFFFFFFF');
             $this->styleCell($dr->nextCell()->setWidth($dWidths[2]), $item['nilai_awal'] !== null ? (string) $item['nilai_awal'] : '-', $bgAwal, 'FF111827', 11, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
