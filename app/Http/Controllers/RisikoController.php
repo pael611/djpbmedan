@@ -93,9 +93,16 @@ class RisikoController extends Controller
                 ->sortKeysDesc()
             : collect();
 
+        $nilaiAwalMap = NilaiAwalRisiko::query()
+            ->get()
+            ->mapWithKeys(fn (NilaiAwalRisiko $n): array => [
+                $n->tahun.'|'.mb_strtolower(trim($n->kejadian_risiko)) => (int) $n->nilai_awal,
+            ]);
+
         return view('risiko.index', [
             'risiko' => $risiko,
             'risikoPerTahun' => $risikoPerTahun,
+            'nilaiAwalMap' => $nilaiAwalMap,
             'bulan' => $bulan,
             'daftarBulan' => DashboardController::DAFTAR_BULAN,
             'bidangList' => Bidang::orderBy('id')->get(),
