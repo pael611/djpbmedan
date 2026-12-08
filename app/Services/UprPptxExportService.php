@@ -90,6 +90,8 @@ class UprPptxExportService
         $bulanAktual = $bulan ?? ($triwulan ? min(12, $triwulan * 3) : now()->month);
         $tahunAktual = $tahun;
         $triwulanEfektif = $kuartalAktif;
+        $bulanAwalTriwulan = ($kuartalAktif - 1) * 3 + 1;
+        $bulanAkhirTriwulan = $kuartalAktif * 3;
         $triwulanRekomendasi = $kuartalAktif === 4 ? 1 : $kuartalAktif + 1;
         $tahunRekomendasi = $kuartalAktif === 4 ? $tahun + 1 : $tahun;
 
@@ -144,41 +146,26 @@ class UprPptxExportService
                 ->where('bidang_id', $bidang->id)
                 ->where('tahun', $tahun)
                 ->where('is_aktif', true)
-                ->where(function (Builder $q) use ($kuartalAktif, $bulan, $tahun): void {
+                ->where(function (Builder $q) use ($kuartalAktif, $bulanAwalTriwulan, $bulanAkhirTriwulan, $tahun): void {
                     $q->where('triwulan', $kuartalAktif)
-                        ->orWhereHas('evaluasiBulanan', function (Builder $e) use ($kuartalAktif, $bulan, $tahun): void {
-                            $e->where('tahun', $tahun);
-                            if ($bulan !== null) {
-                                $e->where('bulan', $bulan);
-                            } else {
-                                $e->whereBetween('bulan', [($kuartalAktif - 1) * 3 + 1, $kuartalAktif * 3]);
-                            }
-                        })
-                        ->orWhereHas('rencana.progres', function (Builder $p) use ($kuartalAktif, $bulan, $tahun): void {
-                            $p->where('tahun', $tahun)->where('status_verifikasi', 'approved');
-                            if ($bulan !== null) {
-                                $p->where('bulan', $bulan);
-                            } else {
-                                $p->whereBetween('bulan', [($kuartalAktif - 1) * 3 + 1, $kuartalAktif * 3]);
-                            }
-                        });
+                        ->orWhereHas('evaluasiBulanan', fn (Builder $e) => $e
+                            ->where('tahun', $tahun)
+                            ->whereBetween('bulan', [$bulanAwalTriwulan, $bulanAkhirTriwulan]))
+                        ->orWhereHas('rencana.progres', fn (Builder $p) => $p
+                            ->where('tahun', $tahun)
+                            ->where('status_verifikasi', 'approved')
+                            ->whereBetween('bulan', [$bulanAwalTriwulan, $bulanAkhirTriwulan]));
                 })
                 ->with([
                     'bidang:id,kode,nama',
                     'rencana' => fn (HasMany $q) => $q
                         ->select(['id', 'risiko_id', 'deskripsi_rencana', 'status_verifikasi'])
                         ->orderBy('id'),
-                    'rencana.progres' => function (HasMany $q) use ($bulanAktual, $tahunAktual): void {
+                    'rencana.progres' => function (HasMany $q) use ($tahun, $bulanAwalTriwulan, $bulanAkhirTriwulan): void {
                         $q->select(['id', 'rencana_id', 'deskripsi_progres', 'bulan', 'tahun', 'status_verifikasi'])
-                            ->getQuery()
-                            ->where(function (Builder $sub) use ($bulanAktual, $tahunAktual): void {
-                                $sub->where('tahun', '<', $tahunAktual)
-                                    ->orWhere(function (Builder $sameYear) use ($bulanAktual, $tahunAktual): void {
-                                        $sameYear->where('tahun', $tahunAktual)
-                                            ->where('bulan', '<=', $bulanAktual);
-                                    });
-                            })
-                            ->orderBy('tahun')
+                            ->where('tahun', $tahun)
+                            ->where('status_verifikasi', 'approved')
+                            ->whereBetween('bulan', [$bulanAwalTriwulan, $bulanAkhirTriwulan])
                             ->orderBy('bulan')
                             ->orderBy('id');
                     },

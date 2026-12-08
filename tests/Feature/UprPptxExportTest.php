@@ -271,6 +271,89 @@ class UprPptxExportTest extends TestCase
         $this->assertStringContainsString('Monitoring RPD satker untuk Triwulan II 2026.', $textFeb);
     }
 
+
+    public function test_pptx_export_only_includes_approved_progress_within_selected_quarter(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Q Progress',
+            'username' => 'admin-q-prog',
+            'email' => 'admin-q-prog@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        $risiko = Risiko::factory()->create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran berkualitas',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[1],
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'triwulan' => 2,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        $rencana = $risiko->rencana()->create([
+            'user_id' => $admin->id,
+            'deskripsi_rencana' => '<p>Rencana mitigasi utama</p>',
+            'status_verifikasi' => 'approved',
+        ]);
+
+        // Progres Q1 (Maret) -> TIDAK boleh muncul saat export bulan Mei (Q2)
+        $rencana->progres()->create([
+            'user_id' => $admin->id,
+            'deskripsi_progres' => '<p>Progres Maret Q1 Lama</p>',
+            'bulan' => 3,
+            'tahun' => 2026,
+            'status_verifikasi' => 'approved',
+        ]);
+
+        // Progres Q2 (April, Mei, Juni) -> HARUS muncul saat export bulan Mei (akumulasi awal s.d. akhir TW II)
+        $rencana->progres()->create([
+            'user_id' => $admin->id,
+            'deskripsi_progres' => '<p>Progres April Awal TW2</p>',
+            'bulan' => 4,
+            'tahun' => 2026,
+            'status_verifikasi' => 'approved',
+        ]);
+        $rencana->progres()->create([
+            'user_id' => $admin->id,
+            'deskripsi_progres' => '<p>Progres Mei Tengah TW2</p>',
+            'bulan' => 5,
+            'tahun' => 2026,
+            'status_verifikasi' => 'approved',
+        ]);
+        $rencana->progres()->create([
+            'user_id' => $admin->id,
+            'deskripsi_progres' => '<p>Progres Juni Akhir TW2</p>',
+            'bulan' => 6,
+            'tahun' => 2026,
+            'status_verifikasi' => 'approved',
+        ]);
+
+        // Progres Q3 (Juli) -> TIDAK boleh muncul saat export bulan Mei (Q2)
+        $rencana->progres()->create([
+            'user_id' => $admin->id,
+            'deskripsi_progres' => '<p>Progres Juli Q3 Berikutnya</p>',
+            'bulan' => 7,
+            'tahun' => 2026,
+            'status_verifikasi' => 'approved',
+        ]);
+
+        $pptxMei = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2026,
+            'bulan' => 5,
+        ]))->assertOk();
+
+        $textMei = $this->extractPptxText($pptxMei->getFile()->getPathname());
+        $this->assertStringContainsString('Progres April Awal TW2', $textMei);
+        $this->assertStringContainsString('Progres Mei Tengah TW2', $textMei);
+        $this->assertStringContainsString('Progres Juni Akhir TW2', $textMei);
+        $this->assertStringNotContainsString('Progres Maret Q1 Lama', $textMei);
+        $this->assertStringNotContainsString('Progres Juli Q3 Berikutnya', $textMei);
+    }
+
     private function extractPptxText(string $path): string
     {
         $zip = new \ZipArchive();
