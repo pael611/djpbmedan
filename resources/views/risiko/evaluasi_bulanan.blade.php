@@ -89,7 +89,13 @@
                         <table class="w-full text-left text-sm">
                             <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                                 <tr>
-                                    <th class="w-10 px-3 py-2.5 text-center">Pilih</th>
+                                    <th class="w-28 whitespace-nowrap px-3 py-2.5 text-center">
+                                        <label class="inline-flex cursor-pointer select-none items-center justify-center gap-1.5">
+                                            <input type="checkbox" id="eval-select-all" checked
+                                                class="h-4 w-4 accent-[#005FAC]" aria-label="Pilih semua kejadian risiko">
+                                            <span>Pilih Semua</span>
+                                        </label>
+                                    </th>
                                     <th class="min-w-[230px] px-3 py-2.5">Kejadian Risiko &amp; Bidang</th>
                                     <th class="whitespace-nowrap px-3 py-2.5 text-center">Acuan</th>
                                     <th class="whitespace-nowrap px-3 py-2.5 text-center">IRU / Progres</th>
@@ -110,7 +116,7 @@
                                     <tr class="align-middle transition hover:bg-slate-50/70" data-eval-row="{{ $r->id }}">
                                         <td class="px-3 py-3 text-center">
                                             <input type="hidden" name="items[{{ $r->id }}][simpan]" value="0">
-                                            <input type="checkbox" name="items[{{ $r->id }}][simpan]" value="1" checked
+                                            <input type="checkbox" name="items[{{ $r->id }}][simpan]" value="1" checked data-eval-check
                                                 class="h-4 w-4 accent-[#005FAC]" aria-label="Simpan penilaian {{ $r->kejadian_risiko }}">
                                         </td>
                                         <td class="px-3 py-3">
@@ -119,7 +125,7 @@
                                                 {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 80) }}
                                             </a>
                                             <div class="mt-0.5 text-xs text-slate-500">
-                                                {{ $r->bidang->nama }}
+                                                {{ $r->bidang?->nama ?? 'Belum di-assign' }}
                                                 @if ($eval)
                                                     · <span class="font-medium text-emerald-700">Sudah dinilai</span>
                                                 @else
@@ -223,6 +229,29 @@
                 lkEl.addEventListener('change', update);
                 ldEl.addEventListener('change', update);
             });
+
+            const selectAll = document.getElementById('eval-select-all');
+            const rowChecks = Array.from(document.querySelectorAll('[data-eval-check]'));
+            if (selectAll && rowChecks.length > 0) {
+                const syncHeaderState = () => {
+                    const checkedCount = rowChecks.filter((cb) => cb.checked).length;
+                    selectAll.checked = checkedCount === rowChecks.length;
+                    selectAll.indeterminate = checkedCount > 0 && checkedCount < rowChecks.length;
+                };
+
+                selectAll.addEventListener('change', () => {
+                    rowChecks.forEach((cb) => {
+                        cb.checked = selectAll.checked;
+                    });
+                    selectAll.indeterminate = false;
+                });
+
+                rowChecks.forEach((cb) => {
+                    cb.addEventListener('change', syncHeaderState);
+                });
+
+                syncHeaderState();
+            }
         })();
     </script>
 @endsection

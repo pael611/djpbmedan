@@ -1013,12 +1013,17 @@
         @if (auth()->user()->isPrivileged())
             <form method="POST" action="{{ route('rekomendasi.store', $risiko) }}" class="mt-4 grid gap-3 text-sm md:grid-cols-4">
                 @csrf
-                <input type="hidden" name="triwulan" value="{{ $triwulanRekomendasiBerikutnya }}">
-                <input type="hidden" name="tahun" value="{{ $tahunRekomendasiBerikutnya }}">
-                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 md:col-span-2">
-                    <div class="text-xs text-slate-500">Periode Rekomendasi Berikutnya</div>
-                    <div class="font-semibold text-slate-900">Triwulan {{ ['I', 'II', 'III', 'IV'][$triwulanRekomendasiBerikutnya - 1] }} / {{ $tahunRekomendasiBerikutnya }}</div>
-                </div>
+                <label class="block text-xs font-medium text-slate-600">Triwulan rekomendasi
+                    <select name="triwulan" required class="{{ $fieldClass }}">
+                        @foreach ([1 => 'Triwulan I', 2 => 'Triwulan II', 3 => 'Triwulan III', 4 => 'Triwulan IV'] as $noTw => $labelTw)
+                            <option value="{{ $noTw }}" @selected((int) old('triwulan', $triwulanRekomendasiBerikutnya) === $noTw)>{{ $labelTw }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block text-xs font-medium text-slate-600">Tahun rekomendasi
+                    <input type="number" name="tahun" min="2020" max="2100" required
+                        value="{{ old('tahun', $tahunRekomendasiBerikutnya) }}" class="{{ $fieldClass }}">
+                </label>
                 <label class="block text-xs font-medium text-slate-600">Level kemungkinan (opsional)
                     <select name="rekomendasi_level_kemungkinan" class="{{ $fieldClass }}">
                         <option value="">Tidak diisi</option>

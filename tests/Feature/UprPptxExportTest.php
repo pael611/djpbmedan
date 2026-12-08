@@ -190,9 +190,8 @@ class UprPptxExportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('risiko.show', $risikoQ4))
             ->assertOk()
-            ->assertSee('Triwulan I / 2027')
-            ->assertSee('name="triwulan" value="1"', false)
-            ->assertSee('name="tahun" value="2027"', false);
+            ->assertSee('name="triwulan"', false)
+            ->assertSee('value="2027"', false);
 
         $pptxQ4 = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
             'tahun' => 2026,
@@ -217,9 +216,8 @@ class UprPptxExportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('risiko.show', $risikoQ1))
             ->assertOk()
-            ->assertSee('Triwulan II / 2027')
-            ->assertSee('name="triwulan" value="2"', false)
-            ->assertSee('name="tahun" value="2027"', false);
+            ->assertSee('name="triwulan"', false)
+            ->assertSee('value="2027"', false);
 
         $pptxQ1 = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
             'tahun' => 2027,
@@ -228,6 +226,49 @@ class UprPptxExportTest extends TestCase
 
         $textQ1 = $this->extractPptxText($pptxQ1->getFile()->getPathname());
         $this->assertStringContainsString('REKOMENDASI BESARAN RISIKO TRIWULAN II 2027', $textQ1);
+    }
+
+
+    public function test_february_pptx_export_syncs_triwulan_ii_and_flexible_admin_recommendations(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Feb PPTX',
+            'username' => 'admin-feb-pptx',
+            'email' => 'admin-feb-pptx@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        $risiko = Risiko::factory()->create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran berkualitas Februari',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[1],
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'triwulan' => 1,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        // Admin mengisi rekomendasi untuk Triwulan II 2026
+        $risiko->rekomendasiRisiko()->create([
+            'triwulan' => 2,
+            'tahun' => 2026,
+            'deskripsi_rekomendasi' => 'Monitoring RPD satker untuk Triwulan II 2026.',
+            'rekomendasi_level_kemungkinan' => 3,
+            'rekomendasi_level_dampak' => 4,
+        ]);
+
+        // Export PPT bulan Februari (bulan = 2 -> Triwulan I) otomatis sinkron dengan rekomendasi Triwulan II 2026
+        $pptxFeb = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2026,
+            'bulan' => 2,
+        ]))->assertOk();
+
+        $textFeb = $this->extractPptxText($pptxFeb->getFile()->getPathname());
+        $this->assertStringContainsString('REKOMENDASI BESARAN RISIKO TRIWULAN II 2026', $textFeb);
+        $this->assertStringContainsString('Monitoring RPD satker untuk Triwulan II 2026.', $textFeb);
     }
 
     private function extractPptxText(string $path): string

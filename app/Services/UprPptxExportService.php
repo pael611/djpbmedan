@@ -146,6 +146,14 @@ class UprPptxExportService
                 ->where('is_aktif', true)
                 ->where(function (Builder $q) use ($kuartalAktif, $bulan, $tahun): void {
                     $q->where('triwulan', $kuartalAktif)
+                        ->orWhereHas('evaluasiBulanan', function (Builder $e) use ($kuartalAktif, $bulan, $tahun): void {
+                            $e->where('tahun', $tahun);
+                            if ($bulan !== null) {
+                                $e->where('bulan', $bulan);
+                            } else {
+                                $e->whereBetween('bulan', [($kuartalAktif - 1) * 3 + 1, $kuartalAktif * 3]);
+                            }
+                        })
                         ->orWhereHas('rencana.progres', function (Builder $p) use ($kuartalAktif, $bulan, $tahun): void {
                             $p->where('tahun', $tahun)->where('status_verifikasi', 'approved');
                             if ($bulan !== null) {
@@ -175,8 +183,8 @@ class UprPptxExportService
                             ->orderBy('id');
                     },
                     'rekomendasiRisiko' => fn (HasMany $q) => $q
-                        ->where('tahun', $tahunRekomendasi)
-                        ->where('triwulan', $triwulanRekomendasi)
+                        ->orderByDesc('tahun')
+                        ->orderByDesc('triwulan')
                         ->orderByDesc('id'),
                 ])
                 ->orderByPriority()
@@ -189,13 +197,31 @@ class UprPptxExportService
             $this->buildBidangDividerSlide($presentation->createSlide(), $bidang->nama, $tahun);
 
             foreach ($risikoBidang as $risiko) {
+                // Prioritas pencocokan rekomendasi fleksibel:
+                // 1. Tepat pada periode default (triwulan berjalan + 1), misal Feb (TW I) -> TW II
+                // 2. Rekomendasi periode terdekat >= triwulan aktif pada tahun berjalan (hasil input fleksibel Admin)
+                // 3. Rekomendasi terbaru pada tahun berjalan jika ada
+                $rekDipilih = $risiko->rekomendasiRisiko->first(
+                    fn ($rek): bool => (int) $rek->tahun === $tahunRekomendasi && (int) $rek->triwulan === $triwulanRekomendasi
+                ) ?? $risiko->rekomendasiRisiko
+                    ->filter(fn ($rek): bool => (int) $rek->tahun === $tahun && (int) $rek->triwulan >= $kuartalAktif)
+                    ->sortBy('triwulan')
+                    ->first()
+                  ?? $risiko->rekomendasiRisiko->first(
+                      fn ($rek): bool => (int) $rek->tahun === $tahun
+                  );
+
+                $twRekTampil = $rekDipilih ? (int) $rekDipilih->triwulan : $triwulanRekomendasi;
+                $thnRekTampil = $rekDipilih ? (int) $rekDipilih->tahun : $tahunRekomendasi;
+                $risiko->setRelation('rekomendasiRisiko', $rekDipilih ? collect([$rekDipilih]) : collect());
+
                 $this->buildRisikoSlides(
                     $presentation,
                     $risiko,
                     $namaBulanAktual,
                     $tahunAktual,
-                    self::ROMAWI[$triwulanRekomendasi] ?? 'I',
-                    $tahunRekomendasi
+                    self::ROMAWI[$twRekTampil] ?? 'I',
+                    $thnRekTampil
                 );
             }
         }

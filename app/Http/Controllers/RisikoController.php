@@ -284,7 +284,7 @@ class RisikoController extends Controller
             ? min(5, (int) $levelKemungkinanSebelumnya + 1)
             : null;
 
-        $triwulanBasisRekomendasi = $request->filled('triwulan') || $bulanEvaluasi ? $triwulanEvaluasi : (int) $risiko->triwulan;
+        $triwulanBasisRekomendasi = $request->filled('triwulan') || $bulanEvaluasi ? $triwulanEvaluasi : ((int) $risiko->tahun === now()->year ? now()->quarter : (int) $risiko->triwulan);
         $tahunBasisRekomendasi = $request->filled('tahun') ? $tahunEvaluasi : (int) $risiko->tahun;
         $triwulanRekomendasiBerikutnya = $triwulanBasisRekomendasi === 4 ? 1 : $triwulanBasisRekomendasi + 1;
         $tahunRekomendasiBerikutnya = $triwulanBasisRekomendasi === 4 ? $tahunBasisRekomendasi + 1 : $tahunBasisRekomendasi;
