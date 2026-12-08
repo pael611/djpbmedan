@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Risiko extends Model
 {
@@ -368,6 +369,11 @@ class Risiko extends Model
         $klon->warna_risiko = $eval->warna_risiko;
 
         return $klon;
+    }
+
+    public function formulirMitigasi(): HasOne
+    {
+        return $this->hasOne(FormulirMitigasi::class);
     }
 
     public function evaluasiBulanan(): HasMany

@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvaluasiBulananController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\FormulirMitigasiController;
 use App\Http\Controllers\ImportProfilRisikoController;
 use App\Http\Controllers\IndikatorRisikoController;
 use App\Http\Controllers\KejadianLedController;
@@ -69,6 +70,16 @@ Route::middleware('auth')->group(function () {
         ->middleware('role.dashboard')->name('risiko.penetapan.apply');
     Route::put('/risiko/{risiko}/assign', [PenetapanRisikoController::class, 'updateAssignment'])
         ->middleware('role.dashboard')->name('risiko.penetapan.assign');
+
+    // Formulir Mitigasi Risiko (Diisi tiap bidang & Admin, Cross-Check Admin, Export PDF)
+    Route::get('/formulir-mitigasi', [FormulirMitigasiController::class, 'index'])
+        ->name('formulir-mitigasi.index');
+    Route::get('/formulir-mitigasi/export-pdf', [FormulirMitigasiController::class, 'exportPdf'])
+        ->name('formulir-mitigasi.export-pdf');
+    Route::post('/formulir-mitigasi/{risiko}', [FormulirMitigasiController::class, 'upsert'])
+        ->name('formulir-mitigasi.upsert');
+    Route::post('/formulir-mitigasi/{formulirMitigasi}/verifikasi', [FormulirMitigasiController::class, 'verify'])
+        ->name('formulir-mitigasi.verify');
 
     // Manajemen risiko & ekspor PDF
     Route::get('/risiko/laporan', [RisikoController::class, 'laporan'])->name('risiko.laporan');
