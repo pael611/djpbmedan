@@ -103,9 +103,16 @@ class GovernanceWorkflowTest extends TestCase
             'tahun' => 2026,
             'is_aktif' => true,
         ]);
-        $risiko->rencana()->create([
+        $rencana = $risiko->rencana()->create([
             'nomor_rencana' => 1,
-            'deskripsi_rencana' => '<p>Rencana ditolak</p>',
+            'deskripsi_rencana' => '<p>Rencana mitigasi aktif</p>',
+            'status_verifikasi' => 'approved',
+        ]);
+        $rencana->progres()->create([
+            'user_id' => $pic->id,
+            'bulan' => 4,
+            'tahun' => 2026,
+            'deskripsi_progres' => '<p>Progres ditolak</p>',
             'status_verifikasi' => 'rejected',
             'catatan_verifikasi' => 'Lengkapi target waktu',
         ]);
@@ -140,9 +147,16 @@ class GovernanceWorkflowTest extends TestCase
             'tahun' => 2026,
             'is_aktif' => true,
         ]);
-        $risiko->rencana()->create([
+        $rencana = $risiko->rencana()->create([
             'nomor_rencana' => 1,
-            'deskripsi_rencana' => '<p>Menunggu validasi</p>',
+            'deskripsi_rencana' => '<p>Rencana aktif</p>',
+            'status_verifikasi' => 'approved',
+        ]);
+        $rencana->progres()->create([
+            'user_id' => $admin->id,
+            'bulan' => 4,
+            'tahun' => 2026,
+            'deskripsi_progres' => '<p>Progres menunggu validasi</p>',
             'status_verifikasi' => 'pending',
         ]);
 

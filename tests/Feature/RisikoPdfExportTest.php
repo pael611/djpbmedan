@@ -140,7 +140,6 @@ class RisikoPdfExportTest extends TestCase
 
         $this->get(route('persetujuan.index'))
             ->assertOk()
-            ->assertSee('<strong>Rencana terformat</strong>', false)
             ->assertSee('<em>Progres terformat</em>', false);
 
         $rencana->update(['status_verifikasi' => 'approved']);

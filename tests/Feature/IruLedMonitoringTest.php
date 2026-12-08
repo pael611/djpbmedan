@@ -188,16 +188,7 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $measurement = $indikator->pemantauanIru()->firstOrFail();
-        $admin = User::create([
-            'name' => 'Admin IRU',
-            'username' => 'admin-waspada-verify',
-            'email' => 'admin-waspada-verify@example.test',
-            'password' => 'password',
-            'role' => 'ADMIN',
-        ]);
-        $this->actingAs($admin)->post(route('pemantauan-iru.verify', $measurement), [
-            'status_verifikasi' => 'approved',
-        ])->assertRedirect();
+        $this->assertSame('approved', $measurement->status_verifikasi);
 
         $this->actingAs($user)->get(route('risiko.show', [
             'risiko' => $risiko,
@@ -306,26 +297,7 @@ class IruLedMonitoringTest extends TestCase
         $event = $risiko->kejadianLed()->firstOrFail();
         $this->assertSame('approved', $event->status_verifikasi);
 
-        $admin = User::create([
-            'name' => 'Supervisor',
-            'username' => 'supervisor-led-review',
-            'email' => 'supervisor-led-review@example.test',
-            'password' => 'password',
-            'role' => 'SKKI',
-        ]);
-        $this->actingAs($admin)
-            ->get(route('persetujuan.index'))
-            ->assertOk()
-            ->assertSee('Lihat Bukti Kejadian')
-            ->assertSee('Setuju')
-            ->assertSee('Tolak');
-
-        $this->actingAs($admin)
-            ->post(route('kejadian-led.verify', $event), [
-                'status_verifikasi' => 'approved',
-                'catatan_verifikasi' => 'Bukti sesuai.',
-            ])
-            ->assertRedirect();
+        // LED langsung tersimpan disetujui tanpa verifikasi Admin
 
         $this->get(route('risiko.show', [
             'risiko' => $risiko,
@@ -588,28 +560,9 @@ class IruLedMonitoringTest extends TestCase
         $this->get(route('rencana.evidence', $rencana))->assertOk();
         $this->actingAs($otherField)->get(route('rencana.evidence', $rencana))->assertForbidden();
 
-        $supervisor = User::create([
-            'name' => 'Supervisor',
-            'username' => 'supervisor-plan-review',
-            'email' => 'supervisor-plan-review@example.test',
-            'password' => 'password',
-            'role' => 'SKKI',
-        ]);
-        $this->actingAs($supervisor)
-            ->get(route('persetujuan.index'))
-            ->assertOk()
-            ->assertSee('Rencana baru.')
-            ->assertSee('Lihat Bukti Rencana');
-        $this->post(route('rencana.verify', $rencana), [
-            'status_verifikasi' => 'approved',
-            'catatan_verifikasi' => 'Bukti sesuai.',
-        ])->assertRedirect();
-
         $this->assertDatabaseHas('rencana_mitigasi', [
             'id' => $rencana->id,
             'status_verifikasi' => 'approved',
-            'diverifikasi_oleh' => $supervisor->id,
-            'catatan_verifikasi' => 'Bukti sesuai.',
         ]);
     }
 
