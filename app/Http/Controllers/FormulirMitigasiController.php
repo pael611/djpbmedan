@@ -6,6 +6,7 @@ use App\Models\Bidang;
 use App\Models\FormulirMitigasi;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
+use App\Services\MitigasiSyncService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -114,6 +115,10 @@ class FormulirMitigasiController extends Controller
             $payload
         );
 
+        if ($isPrivileged) {
+            app(MitigasiSyncService::class)->syncFromFormulirToRencana($formulir, $user->id);
+        }
+
         RiwayatPerubahan::catat(
             modelType: 'formulir_mitigasi',
             modelId: $formulir->id,
@@ -149,6 +154,11 @@ class FormulirMitigasiController extends Controller
             'diverifikasi_pada' => now(),
         ]);
 
+        $jumlahRencanaBaru = 0;
+        if ($data['status_verifikasi'] === 'approved') {
+            $jumlahRencanaBaru = app(MitigasiSyncService::class)->syncFromFormulirToRencana($formulirMitigasi->fresh(), $user->id);
+        }
+
         RiwayatPerubahan::catat(
             modelType: 'formulir_mitigasi',
             modelId: $formulirMitigasi->id,
@@ -159,7 +169,7 @@ class FormulirMitigasiController extends Controller
         );
 
         return back()->with('success', $data['status_verifikasi'] === 'approved'
-            ? 'Formulir mitigasi risiko disetujui.'
+            ? ('Formulir mitigasi risiko disetujui' . ($jumlahRencanaBaru > 0 ? " dan {$jumlahRencanaBaru} rencana aksi otomatis ditambahkan ke Rencana Mitigasi." : ' dan tersinkron dengan Rencana Mitigasi.'))
             : 'Formulir mitigasi risiko ditolak dan dikembalikan ke bidang dengan catatan perbaikan.');
     }
 

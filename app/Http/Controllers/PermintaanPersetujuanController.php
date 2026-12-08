@@ -8,6 +8,7 @@ use App\Models\PermintaanPersetujuan;
 use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
 use App\Models\RiwayatPerubahan;
+use App\Services\MitigasiSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -191,6 +192,14 @@ class PermintaanPersetujuanController extends Controller
                     Storage::disk('public')->delete($publicFileSubjectLama);
                 }
             }
+        }
+
+        if ($subject instanceof RencanaMitigasi && $requestRisk) {
+            app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+                $requestRisk,
+                $request->user()->id,
+                true
+            );
         }
 
         return back()->with('success', 'Permintaan perubahan telah disetujui.');

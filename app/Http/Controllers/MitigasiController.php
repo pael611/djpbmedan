@@ -8,6 +8,7 @@ use App\Models\RencanaMitigasi;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
 use App\Models\User;
+use App\Services\MitigasiSyncService;
 use App\Support\RichTextSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -56,7 +57,13 @@ class MitigasiController extends Controller
                 ]);
             }
 
-            return back()->with('success', "{$jumlahDibuat} rencana mitigasi berhasil ditambahkan.");
+            app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+                $risiko,
+                $request->user()->id,
+                $request->user()->isPrivileged()
+            );
+
+            return back()->with('success', "{$jumlahDibuat} rencana mitigasi berhasil ditambahkan dan disinkronkan ke Formulir Mitigasi.");
         }
 
         $data = $request->validate([
@@ -74,7 +81,13 @@ class MitigasiController extends Controller
 
         $risiko->rencana()->create($data);
 
-        return back()->with('success', 'Rencana mitigasi berhasil ditambahkan.');
+        app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+            $risiko,
+            $request->user()->id,
+            $request->user()->isPrivileged()
+        );
+
+        return back()->with('success', 'Rencana mitigasi berhasil ditambahkan dan disinkronkan ke Formulir Mitigasi.');
     }
 
     public function updateRencana(Request $request, RencanaMitigasi $rencana)
@@ -123,6 +136,12 @@ class MitigasiController extends Controller
         if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
             Storage::disk('local')->delete($buktiLama);
         }
+
+        app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+            $rencana->risiko,
+            $request->user()->id,
+            true
+        );
 
         return back()->with('success', 'Rencana mitigasi diperbarui dan disetujui.');
     }
@@ -203,6 +222,14 @@ class MitigasiController extends Controller
             dataSebelum: $snapshot,
             dilakukanOleh: $request->user()->id
         );
+
+        if ($risikoTerkait = Risiko::find($risikoId)) {
+            app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+                $risikoTerkait,
+                $request->user()->id,
+                true
+            );
+        }
 
         return back()->with('success', 'Rencana mitigasi dihapus.');
     }
@@ -464,6 +491,14 @@ class MitigasiController extends Controller
                 dataSebelum: $sebelum,
                 alasan: $data['catatan_verifikasi'] ?? null,
                 dilakukanOleh: $request->user()->id
+            );
+        }
+
+        if ($data['status_verifikasi'] === 'approved') {
+            app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+                $rencana->risiko,
+                $request->user()->id,
+                true
             );
         }
 
