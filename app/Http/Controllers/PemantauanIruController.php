@@ -29,14 +29,20 @@ class PemantauanIruController extends Controller
             $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
         }
 
-        $data['status_verifikasi'] = 'approved';
-        $data['diverifikasi_oleh'] = $request->user()->id;
-        $data['diverifikasi_pada'] = now();
+        if ($request->user()->isPrivileged()) {
+            $data['status_verifikasi'] = 'approved';
+            $data['diverifikasi_oleh'] = $request->user()->id;
+            $data['diverifikasi_pada'] = now();
+        } else {
+            $data['status_verifikasi'] = 'pending';
+        }
 
         unset($data['bulan'], $data['triwulan'], $data['tahun'], $data['bukti_iru']);
         $indikatorRisiko->pemantauanIru()->create($data);
 
-        return back()->with('success', 'Nilai aktual IRU berhasil dicatat.');
+        return back()->with('success', $request->user()->isPrivileged()
+            ? 'Nilai aktual IRU berhasil dicatat dan disetujui.'
+            : 'Nilai aktual IRU berhasil dikirim dan menunggu persetujuan Admin.');
     }
 
     public function update(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
@@ -44,7 +50,7 @@ class PemantauanIruController extends Controller
         $indikatorRisiko = $pemantauanIru->indikatorRisiko;
         abort_unless($indikatorRisiko->risiko->bolehDiaksesOleh($request->user()), 403);
 
-        $requireEvidence = ! $request->user()->isAdministrator();
+        $requireEvidence = ! $request->user()->isAdministrator() && empty($pemantauanIru->bukti_path);
         $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru, $requireEvidence);
         unset($data['bulan'], $data['triwulan'], $data['tahun']);
 

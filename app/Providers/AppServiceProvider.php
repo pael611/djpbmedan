@@ -41,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
 
             if (auth()->check() && auth()->user()->isPrivileged() && Schema::hasTable('progres_mitigasi')) {
                 $jumlahAntrean = ProgresMitigasi::where('status_verifikasi', 'pending')->count()
+                    + PemantauanIru::where('status_verifikasi', 'pending')->count()
                     + PermintaanPersetujuan::where('status', 'pending')->count();
             }
 

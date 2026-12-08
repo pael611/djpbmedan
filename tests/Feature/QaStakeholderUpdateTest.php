@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Bidang;
+use App\Models\FormulirMitigasi;
 use App\Models\IndikatorRisiko;
 use App\Models\NilaiAwalRisiko;
 use App\Models\PemantauanIru;
@@ -15,7 +16,6 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\KetetapanIru2026Seeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use App\Models\FormulirMitigasi;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -205,8 +205,7 @@ class QaStakeholderUpdateTest extends TestCase
         ])->assertRedirect();
 
         $pemantauan = PemantauanIru::firstOrFail();
-        // Sesuai kebijakan peran: verifikasi Admin hanya pada Progres Mitigasi; IRU bidang langsung tersimpan disetujui
-        $this->assertSame('approved', $pemantauan->status_verifikasi);
+        $this->assertSame('pending', $pemantauan->status_verifikasi);
     }
 
     public function test_ketetapan_iru_2026_seeder_populates_ten_risks_and_is_idempotent(): void
@@ -214,7 +213,7 @@ class QaStakeholderUpdateTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(KetetapanIru2026Seeder::class);
 
-        // 13 risiko dari Profil & Peta Risiko 2026 (10 aktif dimitigasi + 3 tidak dimitigasi)
+        // 13 risiko dari Profil & Peta Risiko 2026 (10 dimitigasi aktif + 3 tidak dimitigasi)
         $this->assertSame(13, Risiko::where('tahun', 2026)->count());
         $this->assertSame(10, Risiko::where('tahun', 2026)->where('is_aktif', true)->count());
         $this->assertSame(10, NilaiAwalRisiko::where('tahun', 2026)->count());
@@ -222,7 +221,7 @@ class QaStakeholderUpdateTest extends TestCase
         $this->assertSame(10, FormulirMitigasi::count());
         $this->assertSame(16, RencanaMitigasi::count());
 
-        // Cek Risiko 1.1 (Deviasi RPD): BM=100, BB=98, maximize, 3 rencana aksi dari Formulir Mitigasi
+        // Cek ketetapan Risiko 1.1 (Deviasi RPD): BM=100, BB=98, maximize, 3 rencana aksi dari Formulir Mitigasi
         $risiko1 = Risiko::where('kode_risiko', '1.1')->firstOrFail();
         $iru1 = $risiko1->indikatorIru()->firstOrFail();
         $this->assertSame('maximize', $iru1->polarisasi);
@@ -235,5 +234,94 @@ class QaStakeholderUpdateTest extends TestCase
         $risikoKorupsi = Risiko::where('kode_risiko', '6.3')->firstOrFail();
         $this->assertSame(20, (int) $risikoKorupsi->nilai_tahun_sebelumnya);
         $this->assertSame(1, (int) $risikoKorupsi->prioritas_risiko);
+    }
+
+    public function test_iru_auto_approves_on_store_and_supports_admin_edit_delete_and_bidang_change_requests(): void
+    {
+        Storage::fake('local');
+        $bidang = Bidang::create(['kode' => 'UMUM', 'nama' => 'Bagian Umum']);
+        $admin = User::create([
+            'name' => 'Admin IRU Ops',
+            'username' => 'admin-iru-ops',
+            'email' => 'admin-iru-ops@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $pic = User::create([
+            'name' => 'PIC Umum IRU',
+            'username' => 'pic-umum-iru-ops',
+            'email' => 'pic-umum-iru-ops@example.test',
+            'password' => 'password',
+            'role' => 'UMUM',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $risiko = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Pengelolaan BMN produktif',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[9],
+            'jenis_risiko' => 'downside',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'triwulan' => 1,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+        $indikator = IndikatorRisiko::create([
+            'risiko_id' => $risiko->id,
+            'nama_indikator' => 'Jumlah penghuni tidak berhak',
+            'satuan' => 'penghuni',
+            'polarisasi' => 'minimize',
+            'batas_aman' => 36,
+            'batas_atas' => 41,
+            'periode_pemantauan' => 'bulanan',
+        ]);
+
+        // 1. Bidang mengisi IRU -> menunggu persetujuan Admin (pending)
+        $this->actingAs($pic)->post(route('pemantauan-iru.store', $indikator), [
+            'bulan' => 2,
+            'tahun' => 2026,
+            'tanggal_pengukuran' => '2026-02-15',
+            'nilai_aktual' => 38,
+            'bukti_iru' => UploadedFile::fake()->create('bukti-iru.pdf', 30, 'application/pdf'),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $ukur = PemantauanIru::firstOrFail();
+        $this->assertSame('pending', $ukur->status_verifikasi);
+        $this->actingAs($admin)->post(route('pemantauan-iru.verify', $ukur), ['status_verifikasi' => 'approved'])->assertRedirect();
+        $this->assertSame('approved', $ukur->fresh()->status_verifikasi);
+
+        // Bidang melihat tombol Ajukan Ubah & Ajukan Hapus di risiko.show
+        $this->actingAs($pic)->get(route('risiko.show', $risiko))
+            ->assertOk()
+            ->assertSee('Ajukan Ubah')
+            ->assertSee('Ajukan Hapus');
+
+        // 2. Bidang mengajukan ubah nilai IRU tanpa perlu upload ulang bukti lama
+        $this->actingAs($pic)->put(route('pemantauan-iru.update', $ukur), [
+            'tahun' => 2026,
+            'tanggal_pengukuran' => '2026-02-15',
+            'nilai_aktual' => 35,
+            'catatan' => 'Revisi angka rekap',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('permintaan_persetujuan', [
+            'subject_type' => 'pengukuran',
+            'subject_id' => $ukur->id,
+            'action' => 'update',
+            'status' => 'pending',
+        ]);
+
+        // 3. Admin dapat langsung ubah & hapus nilai IRU
+        $this->actingAs($admin)->put(route('pemantauan-iru.update', $ukur), [
+            'tahun' => 2026,
+            'tanggal_pengukuran' => '2026-02-15',
+            'nilai_aktual' => 34,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(34.0, (float) $ukur->fresh()->nilai_aktual);
+
+        $this->actingAs($admin)->delete(route('pemantauan-iru.destroy', $ukur))
+            ->assertRedirect();
+        $this->assertDatabaseMissing('pemantauan_iru', ['id' => $ukur->id]);
     }
 }

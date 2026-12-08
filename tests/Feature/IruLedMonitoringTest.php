@@ -188,7 +188,17 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $measurement = $indikator->pemantauanIru()->firstOrFail();
-        $this->assertSame('approved', $measurement->status_verifikasi);
+        $this->assertSame('pending', $measurement->status_verifikasi);
+        $admin = User::create([
+            'name' => 'Admin IRU',
+            'username' => 'admin-waspada-verify',
+            'email' => 'admin-waspada-verify@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $this->actingAs($admin)->post(route('pemantauan-iru.verify', $measurement), [
+            'status_verifikasi' => 'approved',
+        ])->assertRedirect();
 
         $this->actingAs($user)->get(route('risiko.show', [
             'risiko' => $risiko,
