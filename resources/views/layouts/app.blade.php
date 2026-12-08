@@ -86,7 +86,11 @@
                     @if (auth()->user()->isPrivileged())
                         <a href="{{ route('risiko.penetapan') }}"
                             class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            Penetapan Tahunan
+                            Penetapan
+                        </a>
+                        <a href="{{ route('risiko.evaluasi-bulanan') }}"
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.evaluasi-bulanan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                            Evaluasi Bulanan
                         </a>
                     @endif
                     <a href="{{ route('risiko.index') }}"
@@ -173,6 +177,10 @@
                     <a href="{{ route('risiko.penetapan') }}"
                         class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
                         Penetapan Tahunan
+                    </a>
+                    <a href="{{ route('risiko.evaluasi-bulanan') }}"
+                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.evaluasi-bulanan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                        Evaluasi Bulanan
                     </a>
                 @endif
                 <a href="{{ route('risiko.index') }}"

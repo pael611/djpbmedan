@@ -38,8 +38,6 @@ Route::middleware('auth')->group(function () {
         ->middleware('role.dashboard')->name('dashboard.index');
     Route::put('/dashboard/nilai-awal', [DashboardController::class, 'updateNilaiAwal'])
         ->middleware('role.dashboard')->name('dashboard.nilai-awal.update');
-    Route::get('/dashboard/export-pdf', [ExportController::class, 'exportDashboardPdf'])
-        ->middleware('role.dashboard')->name('dashboard.export-pdf');
     Route::get('/dashboard/export-pptx', [ExportController::class, 'exportRapatUprPptx'])
         ->middleware('role.dashboard')->name('dashboard.export-pptx');
 
@@ -76,6 +74,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/risiko/laporan', [RisikoController::class, 'laporan'])->name('risiko.laporan');
     Route::get('/risiko/laporan/pdf', [ExportController::class, 'exportRisikoPdf'])
         ->name('risiko.export-pdf');
+    Route::get('/risiko/profil/pdf', [ExportController::class, 'exportProfilRisikoPdf'])
+        ->name('risiko.export-profil-pdf');
     Route::get('/risiko/manual-iru/pdf', [ExportController::class, 'exportManualIruByKejadianPdf'])
         ->name('risiko.manual-iru-pdf');
     Route::resource('risiko', RisikoController::class)->parameters(['risiko' => 'risiko']);

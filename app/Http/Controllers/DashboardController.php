@@ -94,25 +94,7 @@ class DashboardController extends Controller
             }
 
             return true;
-        })->map(function (Risiko $item) use ($bulan, $triwulan): Risiko {
-            $evalAktif = $bulan !== null
-                ? $item->evaluasiBulanan->firstWhere('bulan', $bulan)
-                : ($triwulan !== null
-                    ? $item->evaluasiBulanan->first(fn ($e) => (int) ceil($e->bulan / 3) === $triwulan)
-                    : $item->evaluasiBulanan->first());
-
-            if ($evalAktif) {
-                $klon = clone $item;
-                $klon->level_kemungkinan = $evalAktif->level_kemungkinan;
-                $klon->level_dampak = $evalAktif->level_dampak;
-                $klon->besaran_risiko = $evalAktif->besaran_risiko;
-                $klon->warna_risiko = $evalAktif->warna_risiko;
-
-                return $klon;
-            }
-
-            return $item;
-        })->values();
+        })->map(fn (Risiko $item): Risiko => $item->denganSkorPeriode($bulan, $triwulan, $tahun))->values();
 
         $nilaiAwalMap = NilaiAwalRisiko::query()
             ->where('tahun', $tahun)
@@ -393,6 +375,7 @@ class DashboardController extends Controller
 
         $semuaRisikoBidang = Risiko::with([
             'bidang',
+            'evaluasiBulanan' => fn ($q) => $q->orderByDesc('tahun')->orderByDesc('bulan'),
             'indikatorIru.pemantauanIru' => fn ($q) => $q->orderByDesc('tanggal_pengukuran'),
             'rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan'),
             'rekomendasiRisiko' => fn ($query) => $query->orderByDesc('tahun')->orderByDesc('triwulan'),
@@ -403,20 +386,11 @@ class DashboardController extends Controller
             ->orderByPriority()
             ->get();
 
+        // Seluruh risiko aktif tahun berjalan tetap tampil di Matriks Bidang pada setiap bulan/triwulan,
+        // dengan skor LK/LD/Besaran otomatis mengikuti evaluasi bulanan Admin untuk periode terpilih.
         $risiko = $semuaRisikoBidang
             ->where('tahun', $tahun)
-            ->filter(function (Risiko $item) use ($bulan, $triwulanEfektif): bool {
-                if ($bulan !== null) {
-                    return $item->rencana->flatMap->progres->contains('bulan', $bulan)
-                        || (int) $item->triwulan === (int) ceil($bulan / 3);
-                }
-                if ($triwulanEfektif !== null) {
-                    return (int) $item->triwulan === $triwulanEfektif
-                        || $item->rencana->flatMap->progres->contains(fn ($p) => (int) ceil($p->bulan / 3) === $triwulanEfektif);
-                }
-
-                return true;
-            })
+            ->map(fn (Risiko $item): Risiko => $item->denganSkorPeriode($bulan, $triwulanEfektif, $tahun))
             ->values();
 
         $risikoPerTahun = $semuaRisikoBidang->groupBy('tahun')->sortKeysDesc();

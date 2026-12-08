@@ -38,11 +38,8 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view): void {
             $jumlahAntrean = 0;
 
-            if (auth()->check() && auth()->user()->isPrivileged() && Schema::hasTable('rencana_mitigasi')) {
-                $jumlahAntrean = RencanaMitigasi::where('status_verifikasi', 'pending')->count()
-                    + ProgresMitigasi::where('status_verifikasi', 'pending')->count()
-                    + PemantauanIru::where('status_verifikasi', 'pending')->count()
-                    + KejadianLed::where('status_verifikasi', 'pending')->count()
+            if (auth()->check() && auth()->user()->isPrivileged() && Schema::hasTable('progres_mitigasi')) {
+                $jumlahAntrean = ProgresMitigasi::where('status_verifikasi', 'pending')->count()
                     + PermintaanPersetujuan::where('status', 'pending')->count();
             }
 

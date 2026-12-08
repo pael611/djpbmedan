@@ -70,7 +70,10 @@ class RisikoController extends Controller
         $triwulanFilter = $request->filled('triwulan') ? (int) $request->input('triwulan') : null;
 
         $query = $this->scope($request)
-            ->with(['rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan')])
+            ->with([
+                'evaluasiBulanan' => fn ($q) => $q->orderByDesc('tahun')->orderByDesc('bulan'),
+                'rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan'),
+            ])
             ->when($request->filled('tahun'), fn ($q) => $q->where('tahun', (int) $request->tahun))
             ->when($triwulanFilter, fn ($q) => $q->where('triwulan', $triwulanFilter))
             ->when($request->user()->isPrivileged() && $request->filled('bidang_id'),
@@ -78,10 +81,16 @@ class RisikoController extends Controller
             ->orderByPriority();
 
         $risiko = (clone $query)->paginate(20)->withQueryString();
+        $risiko->setCollection(
+            $risiko->getCollection()->map(fn (Risiko $item): Risiko => $item->denganSkorPeriode($bulan, $triwulanFilter, (int) $item->tahun))
+        );
 
         // Untuk PIC (bidang), kelompokkan tabel kejadian risiko per Tahun dengan progres per bulan (Jan-Des)
         $risikoPerTahun = ! $request->user()->isPrivileged()
-            ? (clone $query)->get()->groupBy('tahun')->sortKeysDesc()
+            ? (clone $query)->get()
+                ->map(fn (Risiko $item): Risiko => $item->denganSkorPeriode($bulan, $triwulanFilter, (int) $item->tahun))
+                ->groupBy('tahun')
+                ->sortKeysDesc()
             : collect();
 
         return view('risiko.index', [
@@ -220,6 +229,9 @@ class RisikoController extends Controller
 
         $risiko->load([
             'bidang',
+            'evaluasiBulanan' => fn ($query) => $query
+                ->where('tahun', $tahunEvaluasi)
+                ->orderBy('bulan'),
             'rencana' => fn ($query) => $query->orderBy('nomor_rencana')->orderBy('id'),
             'rencana.progres' => fn ($query) => $query
                 ->when($bulanEvaluasi, fn ($q) => $q->where('bulan', $bulanEvaluasi)->where('tahun', $tahunEvaluasi))
@@ -277,9 +289,11 @@ class RisikoController extends Controller
             ->get()
             ->groupBy('indikator_risiko_id');
         $periodeTerkunci = PeriodeTerkunci::isTerkunci($tahunEvaluasi, $bulanEvaluasi ?? now()->month);
+        $evaluasiBulanAktif = $risiko->evaluasiUntukPeriode($bulanEvaluasi, $triwulanEvaluasi, $tahunEvaluasi);
 
         return view('risiko.show', compact(
             'risiko',
+            'evaluasiBulanAktif',
             'bulanEvaluasi',
             'daftarBulan',
             'iruTahunanPerIndikator',
@@ -422,6 +436,7 @@ class RisikoController extends Controller
         $risiko = $this->scope($request)
             ->where('is_aktif', true)
             ->with([
+                'evaluasiBulanan' => fn ($q) => $q->where('tahun', $tahun)->orderByDesc('bulan'),
                 'rencana' => fn ($q) => $q->where('status_verifikasi', 'approved')->orderBy('nomor_rencana')->orderBy('id'),
                 'rencana.progres' => fn ($q) => $q
                     ->where('status_verifikasi', 'approved')
@@ -438,7 +453,9 @@ class RisikoController extends Controller
             ->when($request->user()->isPrivileged() && $request->filled('bidang_id'),
                 fn ($q) => $q->where('bidang_id', $request->bidang_id))
             ->orderByPriority()
-            ->get();
+            ->get()
+            ->map(fn (Risiko $item): Risiko => $item->denganSkorPeriode($bulan, $triwulanEfektif, $tahun))
+            ->values();
 
         return view('risiko.laporan', [
             'risiko' => $risiko,

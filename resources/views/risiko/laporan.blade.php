@@ -18,9 +18,15 @@
 
     <div class="space-y-5">
         {{-- Header --}}
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi — {{ $labelPeriode }}</h1>
-            <p class="mt-0.5 text-sm text-slate-500">Menampilkan rencana &amp; progres terverifikasi (disetujui), diurutkan berdasarkan prioritas mitigasi.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi — {{ $labelPeriode }}</h1>
+                <p class="mt-0.5 text-sm text-slate-500">Menampilkan rencana &amp; progres mitigasi terverifikasi, beserta besaran risiko bulanan terkini.</p>
+            </div>
+            <a href="{{ route('risiko.export-profil-pdf', array_filter(['tahun' => $tahun, 'bulan' => $bulan, 'bidang_id' => request('bidang_id')])) }}"
+                class="inline-flex h-9 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
+                Export PDF Profil Risiko
+            </a>
         </div>
 
         {{-- Filter (termasuk opsi perbulanan) --}}
@@ -152,7 +158,7 @@
                                         </td>
                                         <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 font-medium text-slate-800"
                                             rowspan="{{ $total }}">
-                                            {{ $r->bidang->nama }}
+                                            {{ $r->bidang?->nama ?? 'Tidak di-assign' }}
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             <div data-expandable-wrap>

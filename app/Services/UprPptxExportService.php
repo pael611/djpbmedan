@@ -265,11 +265,7 @@ class UprPptxExportService
             }
         }
         foreach ($risiko as $r) {
-            $evalAktif = $bulan !== null
-                ? $r->evaluasiBulanan->firstWhere('bulan', $bulan)
-                : ($triwulanEfektif
-                    ? $r->evaluasiBulanan->first(fn ($e) => (int) ceil($e->bulan / 3) === $triwulanEfektif)
-                    : $r->evaluasiBulanan->first());
+            $evalAktif = $r->evaluasiUntukPeriode($bulan, $triwulanEfektif, $tahun);
             $lk = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
             $ld = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
             $matriks[$lk][$ld]->push($r);

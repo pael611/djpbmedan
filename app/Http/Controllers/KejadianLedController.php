@@ -18,27 +18,17 @@ class KejadianLedController extends Controller
         $data = $this->validatedData($request, ! $request->user()->isPrivileged());
         $data['user_id'] = $request->user()->id;
 
-        if ($request->user()->isPrivileged()) {
-            $data['status_verifikasi'] = 'approved';
-            $data['diverifikasi_oleh'] = $request->user()->id;
-            $data['diverifikasi_pada'] = now();
-            if ($request->hasFile('bukti_kejadian')) {
-                $data['bukti_path'] = $request->file('bukti_kejadian')->store('bukti-kejadian', 'local');
-            }
-        } else {
+        $data['status_verifikasi'] = 'approved';
+        $data['diverifikasi_oleh'] = $request->user()->id;
+        $data['diverifikasi_pada'] = now();
+        if ($request->hasFile('bukti_kejadian')) {
             $data['bukti_path'] = $request->file('bukti_kejadian')->store('bukti-kejadian', 'local');
-            $data['status_verifikasi'] = 'pending';
         }
 
         unset($data['bukti_kejadian']);
         $risiko->kejadianLed()->create($data);
 
-        return back()->with(
-            'success',
-            $request->user()->isPrivileged()
-                ? 'Kejadian LED berhasil dicatat.'
-                : 'Kejadian beserta bukti dikirim dan menunggu verifikasi Admin atau SKKI.'
-        );
+        return back()->with('success', 'Kejadian LED berhasil dicatat.');
     }
 
     public function update(Request $request, KejadianLed $kejadianLed): RedirectResponse

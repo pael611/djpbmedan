@@ -140,6 +140,11 @@ class EvaluasiBulananController extends Controller
                 ->first();
             $sebelum = $lama?->only(['level_kemungkinan', 'level_dampak', 'besaran_risiko', 'catatan']);
 
+            if ($risiko->nilai_tahun_sebelumnya === null) {
+                $risiko->nilai_tahun_sebelumnya = (int) $risiko->besaran_risiko;
+                $risiko->save();
+            }
+
             $evaluasi = EvaluasiRisikoBulanan::query()->updateOrCreate(
                 [
                     'risiko_id' => $risiko->id,
@@ -153,6 +158,18 @@ class EvaluasiBulananController extends Controller
                     'updated_by' => $request->user()->id,
                 ]
             );
+
+            $evalTerbaru = EvaluasiRisikoBulanan::query()
+                ->where('risiko_id', $risiko->id)
+                ->where('tahun', $tahun)
+                ->orderByDesc('bulan')
+                ->first();
+            if ($evalTerbaru) {
+                $risiko->update([
+                    'level_kemungkinan' => (int) $evalTerbaru->level_kemungkinan,
+                    'level_dampak' => (int) $evalTerbaru->level_dampak,
+                ]);
+            }
 
             RiwayatPerubahan::catat(
                 modelType: 'evaluasi_bulanan',

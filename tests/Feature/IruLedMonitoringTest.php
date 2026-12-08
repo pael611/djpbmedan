@@ -304,12 +304,7 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $event = $risiko->kejadianLed()->firstOrFail();
-        $this->assertSame('pending', $event->status_verifikasi);
-        $this->get(route('risiko.show', [
-            'risiko' => $risiko,
-            'triwulan' => 2,
-            'tahun' => 2026,
-        ]))->assertDontSee('Terdapat 1 kejadian LED terverifikasi');
+        $this->assertSame('approved', $event->status_verifikasi);
 
         $admin = User::create([
             'name' => 'Supervisor',
@@ -580,7 +575,7 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $rencana = $risiko->rencana()->firstOrFail();
-        $this->assertSame('pending', $rencana->status_verifikasi);
+        $this->assertSame('approved', $rencana->status_verifikasi);
         $this->assertSame($user->id, $rencana->user_id);
         Storage::disk('local')->assertExists($rencana->bukti_path);
 
@@ -589,8 +584,7 @@ class IruLedMonitoringTest extends TestCase
             ->get(route('risiko.show', $risiko))
             ->assertOk()
             ->assertSee('Tambah Rencana')
-            ->assertSee('Tambah Progres')
-            ->assertSee('Menunggu validasi');
+            ->assertSee('Tambah Progres');
         $this->get(route('rencana.evidence', $rencana))->assertOk();
         $this->actingAs($otherField)->get(route('rencana.evidence', $rencana))->assertForbidden();
 
@@ -752,7 +746,7 @@ class IruLedMonitoringTest extends TestCase
         $this->assertDatabaseHas('rencana_mitigasi', [
             'risiko_id' => $risiko->id,
             'bukti_path' => null,
-            'status_verifikasi' => 'pending',
+            'status_verifikasi' => 'approved',
         ]);
     }
 

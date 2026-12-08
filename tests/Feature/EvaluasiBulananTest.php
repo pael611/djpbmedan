@@ -121,4 +121,123 @@ class EvaluasiBulananTest extends TestCase
             ->assertSee('Penilaian Besaran Risiko Bulanan')
             ->assertSee('Desember 2026');
     }
+
+    public function test_monthly_evaluation_appears_on_bidang_matrix_and_other_menus_across_all_months(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PAPK', 'nama' => 'Bidang PAPK']);
+        $admin = User::create([
+            'name' => 'Admin Sync',
+            'username' => 'admin-sync-eval-v2',
+            'email' => 'admin-sync-v2@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $pic = User::create([
+            'name' => 'PIC PAPK',
+            'username' => 'pic-papk-eval-v2',
+            'email' => 'pic-papk-v2@example.test',
+            'password' => 'password',
+            'role' => 'PAPK',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        // Risiko dibuat dengan triwulan=1, nilai awal LK 4 x LD 4 = 19
+        $risiko = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Pelaksanaan anggaran yang optimal',
+            'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[3],
+            'jenis_risiko' => 'downside',
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'triwulan' => 1,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        // Admin menilai bulan Mei (Q2) -> LK 2 x LD 3 = 11
+        $this->actingAs($admin)
+            ->post(route('risiko.evaluasi-bulanan.store'), [
+                'tahun' => 2026,
+                'bulan' => 5,
+                'items' => [
+                    $risiko->id => [
+                        'simpan' => 1,
+                        'level_kemungkinan' => 2,
+                        'level_dampak' => 3,
+                        'catatan' => 'Penurunan risiko bulan Mei',
+                    ],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $risiko->refresh();
+        $this->assertSame(19, (int) $risiko->nilai_tahun_sebelumnya);
+        $this->assertSame(11, (int) $risiko->besaran_risiko);
+
+        // PIC Bidang membuka Dashboard Bidang pada bulan Mei (meskipun triwulan risiko = 1 & belum ada progres Mei)
+        $this->actingAs($pic)
+            ->get(route('dashboard.bidang', ['tahun' => 2026, 'bulan' => 5]))
+            ->assertOk()
+            ->assertSee('11')
+            ->assertSee('Mei');
+
+        // PIC Bidang membuka Daftar Kejadian Risiko & Laporan pada bulan Mei -> nilai besaran 11 tampil
+        $this->actingAs($pic)
+            ->get(route('risiko.index', ['tahun' => 2026, 'bulan' => 5]))
+            ->assertOk()
+            ->assertSee('11');
+
+        $this->actingAs($pic)
+            ->get(route('risiko.laporan', ['tahun' => 2026, 'bulan' => 5]))
+            ->assertOk()
+            ->assertSee('11');
+    }
+
+    public function test_admin_and_bidang_can_export_profil_dan_kejadian_risiko_pdf(): void
+    {
+        $bidang = Bidang::create(['kode' => 'SKKI', 'nama' => 'Bidang SKKI']);
+        $admin = User::create([
+            'name' => 'Admin Profil PDF',
+            'username' => 'admin-profil-pdf',
+            'email' => 'admin-profil-pdf@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $pic = User::create([
+            'name' => 'PIC SKKI',
+            'username' => 'pic-skki-pdf',
+            'email' => 'pic-skki-pdf@example.test',
+            'password' => 'password',
+            'role' => 'UMUM',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        Risiko::create([
+            'kode_risiko' => '1.1',
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran berkualitas',
+            'kejadian_risiko' => 'Kejadian Uji Profil PDF',
+            'jenis_risiko' => 'downside',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 4,
+            'keputusan_mitigasi' => true,
+            'residual_lk' => 2,
+            'residual_ld' => 3,
+            'residual_lr' => 2,
+            'triwulan' => 1,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        $adminPdf = $this->actingAs($admin)
+            ->get(route('risiko.export-profil-pdf', ['tahun' => 2026]));
+        $adminPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', $adminPdf->getContent());
+
+        $picPdf = $this->actingAs($pic)
+            ->get(route('risiko.export-profil-pdf', ['tahun' => 2026]));
+        $picPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', $picPdf->getContent());
+    }
 }

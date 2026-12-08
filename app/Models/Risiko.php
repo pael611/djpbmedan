@@ -320,6 +320,56 @@ class Risiko extends Model
         return $this->hasMany(KejadianLed::class);
     }
 
+    /**
+     * Ambil evaluasi besaran risiko bulanan yang berlaku untuk periode tertentu.
+     * Prioritas: bulan persis -> bulan terakhir <= bulan terpilih -> kuartal terpilih -> evaluasi terbaru di tahun tsb.
+     */
+    public function evaluasiUntukPeriode(?int $bulan = null, ?int $triwulan = null, ?int $tahun = null): ?EvaluasiRisikoBulanan
+    {
+        if (! $this->relationLoaded('evaluasiBulanan')) {
+            return null;
+        }
+
+        $tahunTarget = $tahun ?? (int) $this->tahun;
+        $kandidat = $this->evaluasiBulanan
+            ->where('tahun', $tahunTarget)
+            ->sortByDesc('bulan')
+            ->values();
+
+        if ($kandidat->isEmpty()) {
+            return null;
+        }
+
+        if ($bulan !== null) {
+            return $kandidat->firstWhere('bulan', $bulan)
+                ?? $kandidat->first(fn (EvaluasiRisikoBulanan $e): bool => (int) $e->bulan <= $bulan);
+        }
+
+        if ($triwulan !== null) {
+            return $kandidat->first(fn (EvaluasiRisikoBulanan $e): bool => (int) ceil($e->bulan / 3) === $triwulan)
+                ?? $kandidat->first(fn (EvaluasiRisikoBulanan $e): bool => (int) ceil($e->bulan / 3) <= $triwulan);
+        }
+
+        return $kandidat->first();
+    }
+
+    /** Kembalikan klon Risiko dengan skor LK/LD/Besaran/Warna sesuai evaluasi bulanan periode aktif. */
+    public function denganSkorPeriode(?int $bulan = null, ?int $triwulan = null, ?int $tahun = null): self
+    {
+        $eval = $this->evaluasiUntukPeriode($bulan, $triwulan, $tahun);
+        if (! $eval) {
+            return $this;
+        }
+
+        $klon = clone $this;
+        $klon->level_kemungkinan = (int) $eval->level_kemungkinan;
+        $klon->level_dampak = (int) $eval->level_dampak;
+        $klon->besaran_risiko = (int) $eval->besaran_risiko;
+        $klon->warna_risiko = $eval->warna_risiko;
+
+        return $klon;
+    }
+
     public function evaluasiBulanan(): HasMany
     {
         return $this->hasMany(EvaluasiRisikoBulanan::class, 'risiko_id')

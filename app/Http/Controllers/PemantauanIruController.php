@@ -29,20 +29,14 @@ class PemantauanIruController extends Controller
             $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
         }
 
-        if ($request->user()->isPrivileged()) {
-            $data['status_verifikasi'] = 'approved';
-            $data['diverifikasi_oleh'] = $request->user()->id;
-            $data['diverifikasi_pada'] = now();
-        } else {
-            $data['status_verifikasi'] = 'pending';
-        }
+        $data['status_verifikasi'] = 'approved';
+        $data['diverifikasi_oleh'] = $request->user()->id;
+        $data['diverifikasi_pada'] = now();
 
         unset($data['bulan'], $data['triwulan'], $data['tahun'], $data['bukti_iru']);
         $indikatorRisiko->pemantauanIru()->create($data);
 
-        return back()->with('success', $request->user()->isPrivileged()
-            ? 'Nilai aktual IRU berhasil dicatat dan disetujui.'
-            : 'Laporan nilai aktual IRU berhasil dikirim dan menunggu validasi Admin atau SKKI.');
+        return back()->with('success', 'Nilai aktual IRU berhasil dicatat.');
     }
 
     public function update(Request $request, PemantauanIru $pemantauanIru): RedirectResponse

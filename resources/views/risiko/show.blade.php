@@ -60,7 +60,7 @@
             <div class="min-w-0">
                 <div class="text-xs font-medium text-slate-400">Besaran Risiko</div>
                 <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                    @include('partials.badge', ['besaran' => $risiko->besaran_risiko])
+                    @include('partials.badge', ['besaran' => !empty($evaluasiBulanAktif) ? (int) $evaluasiBulanAktif->besaran_risiko : (int) $risiko->besaran_risiko])
                     <span class="text-xs text-slate-500">(LK {{ $risiko->level_kemungkinan }} × LD {{ $risiko->level_dampak }})</span>
                 </div>
                 <div class="mt-1 text-xs {{ $risiko->isRisikoUtama() ? 'font-medium text-amber-700' : 'text-slate-500' }}">
@@ -157,10 +157,23 @@
             </form>
         </div>
 
-        <div class="mt-4 grid gap-3 text-sm md:grid-cols-2">
+        <div class="mt-4 grid gap-3 text-sm md:grid-cols-3">
             <div class="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
-                <div class="text-xs font-medium text-slate-500">Risiko Awal Tahun (P<sub>y</sub>)</div>
-                <div class="mt-1 font-semibold text-slate-900">LK {{ $risiko->level_kemungkinan }} · LD {{ $risiko->level_dampak }} · Besaran {{ $risiko->besaran_risiko }} ({{ $risiko->klasifikasi['label'] }})</div>
+                <div class="text-xs font-medium text-slate-500">Risiko Awal Tahun (P{{ substr((string) $tahunEvaluasi, -2) }})</div>
+                <div class="mt-1 font-semibold text-slate-900">Besaran {{ $risiko->nilai_tahun_sebelumnya ?? $risiko->besaran_risiko }}</div>
+            </div>
+            <div class="rounded-lg border border-[#005FAC]/20 bg-[#005FAC]/5 px-4 py-3">
+                <div class="text-xs font-medium text-[#005FAC]">Nilai Bulanan Terkini (Admin)</div>
+                @if (!empty($evaluasiBulanAktif))
+                    @php
+                        $klasEvalAktif = \App\Models\Risiko::klasifikasi((int) $evaluasiBulanAktif->besaran_risiko);
+                    @endphp
+                    <div class="mt-1 font-semibold text-slate-900">
+                        {{ $daftarBulan[$evaluasiBulanAktif->bulan] ?? '' }}: LK {{ $evaluasiBulanAktif->level_kemungkinan }} · LD {{ $evaluasiBulanAktif->level_dampak }} · Besaran {{ $evaluasiBulanAktif->besaran_risiko }} ({{ $klasEvalAktif['label'] }})
+                    </div>
+                @else
+                    <div class="mt-1 font-semibold text-slate-900">LK {{ $risiko->level_kemungkinan }} · LD {{ $risiko->level_dampak }} · Besaran {{ $risiko->besaran_risiko }} ({{ $risiko->klasifikasi['label'] }})</div>
+                @endif
             </div>
             <div class="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
                 <div class="text-xs font-medium text-slate-500">Acuan LK Sebelum Evaluasi</div>
@@ -173,6 +186,31 @@
                 @endif
             </div>
         </div>
+
+        @if ($risiko->evaluasiBulanan->isNotEmpty())
+            <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-3">
+                <div class="mb-2 text-xs font-semibold text-slate-600">Riwayat Besaran Risiko Bulanan ({{ $tahunEvaluasi }})</div>
+                <div class="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-12">
+                    @foreach ($daftarBulan as $noBln => $namaBln)
+                        @php
+                            $evBln = $risiko->evaluasiBulanan->firstWhere('bulan', $noBln);
+                            $klBln = $evBln ? \App\Models\Risiko::klasifikasi((int) $evBln->besaran_risiko) : null;
+                        @endphp
+                        <div class="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center" title="{{ $namaBln }} {{ $tahunEvaluasi }}{{ $evBln ? ': LK ' . $evBln->level_kemungkinan . ' × LD ' . $evBln->level_dampak . ' = ' . $evBln->besaran_risiko : ': Belum dinilai' }}">
+                            <div class="text-[10px] font-medium text-slate-500">{{ substr($namaBln, 0, 3) }}</div>
+                            @if ($evBln && $klBln)
+                                <span class="mt-1 inline-flex min-w-[22px] items-center justify-center rounded px-1 py-0.5 text-[11px] font-bold {{ $klBln['teks'] }}"
+                                    style="background-color: {{ $klBln['hex'] }}">
+                                    {{ $evBln->besaran_risiko }}
+                                </span>
+                            @else
+                                <div class="mt-1 text-[11px] text-slate-300">—</div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         @if ($adaPeringatanKemungkinan)
             <div role="alert" class="mt-4 rounded-lg border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/80 p-3.5 text-sm text-amber-950">

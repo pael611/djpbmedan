@@ -37,12 +37,15 @@ class MitigasiController extends Controller
                     continue;
                 }
 
-                $risiko->rencana()->create(array_merge([
+                $risiko->rencana()->create([
                     'nomor_rencana' => $nomorBerikutnya++,
                     'deskripsi_rencana' => $clean,
                     'bukti_path' => null,
                     'user_id' => $request->user()->id,
-                ], $this->verificationAttributes($request->user())));
+                    'status_verifikasi' => 'approved',
+                    'diverifikasi_oleh' => $request->user()->id,
+                    'diverifikasi_pada' => now(),
+                ]);
 
                 $jumlahDibuat++;
             }
@@ -53,9 +56,7 @@ class MitigasiController extends Controller
                 ]);
             }
 
-            return back()->with('success', $request->user()->isPrivileged()
-                ? "{$jumlahDibuat} rencana mitigasi ditambahkan dan disetujui."
-                : "{$jumlahDibuat} rencana mitigasi ditambahkan dan menunggu validasi Admin atau SKKI.");
+            return back()->with('success', "{$jumlahDibuat} rencana mitigasi berhasil ditambahkan.");
         }
 
         $data = $request->validate([
@@ -67,13 +68,13 @@ class MitigasiController extends Controller
         $data['bukti_path'] = $request->hasFile('bukti_mitigasi') ? $this->storeEvidence($request) : null;
         $data['user_id'] = $request->user()->id;
         unset($data['bukti_mitigasi']);
-        $data = array_merge($data, $this->verificationAttributes($request->user()));
+        $data['status_verifikasi'] = 'approved';
+        $data['diverifikasi_oleh'] = $request->user()->id;
+        $data['diverifikasi_pada'] = now();
 
         $risiko->rencana()->create($data);
 
-        return back()->with('success', $request->user()->isPrivileged()
-            ? 'Rencana mitigasi ditambahkan dan disetujui.'
-            : 'Rencana mitigasi ditambahkan dan menunggu validasi Admin atau SKKI.');
+        return back()->with('success', 'Rencana mitigasi berhasil ditambahkan.');
     }
 
     public function updateRencana(Request $request, RencanaMitigasi $rencana)

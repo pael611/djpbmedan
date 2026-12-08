@@ -207,128 +207,77 @@ class ExportController extends Controller
 
         return $pdf->download($filename);
     }
-    public function exportDashboardPdf(Request $request): Response
+    /** Export PDF Profil dan Daftar Kejadian Risiko (A4 Landscape) untuk Admin/SKKI maupun Bidang (sesuai hak akses). */
+    public function exportProfilRisikoPdf(Request $request): Response
     {
-        abort_unless($request->user()?->isAdministrator(), 403);
-
+        $user = $request->user();
         $tahun = (int) $request->input('tahun', now()->year);
-        $triwulan = $request->filled('triwulan') ? (int) $request->input('triwulan') : null;
         $bulan = $request->filled('bulan') ? (int) $request->input('bulan') : null;
         if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
             $bulan = null;
         }
+        $bidangId = $user->isPrivileged()
+            ? ($request->filled('bidang_id') ? (int) $request->input('bidang_id') : null)
+            : $user->bidang_id;
 
-        $triwulanEfektif = $triwulan ?? ($bulan ? (int) ceil($bulan / 3) : null);
-        $kuartalAktif = $triwulanEfektif ?? now()->quarter;
-        $labelAwalTahun = 'P'.substr((string) $tahun, -2);
-        $labelKuartal = 'Q'.$kuartalAktif;
+        $bidangFilter = $bidangId ? Bidang::find($bidangId) : null;
 
-        $risiko = Risiko::with([
+        $daftarRisiko = Risiko::with([
             'bidang',
-            'evaluasiBulanan' => fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->orderByDesc('bulan'),
-            'rekomendasiRisiko' => fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->when($triwulanEfektif, fn ($q) => $q->where('triwulan', $triwulanEfektif)),
+            'indikatorIru',
+            'evaluasiBulanan' => fn ($q) => $q->where('tahun', $tahun)->orderByDesc('bulan'),
         ])
             ->where('tahun', $tahun)
-            ->where('is_aktif', true)
-            ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
+            ->when($bidangId, fn (Builder $q) => $q->where('bidang_id', $bidangId))
+            ->when(! $user->isPrivileged(), fn (Builder $q) => $q->where('is_aktif', true))
+            ->orderByRaw('CASE WHEN prioritas_risiko IS NULL THEN 1 ELSE 0 END, prioritas_risiko ASC')
             ->orderByPriority()
             ->get();
-
-        // Petakan ke matriks 5x5 [kemungkinan][dampak] (sinkron dengan evaluasi bulanan terbaru)
-        $matriksSaatIni = [];
-        for ($k = 1; $k <= 5; $k++) {
-            for ($d = 1; $d <= 5; $d++) {
-                $matriksSaatIni[$k][$d] = collect();
-            }
-        }
-        foreach ($risiko as $r) {
-            $evalAktif = $bulan !== null
-                ? $r->evaluasiBulanan->firstWhere('bulan', $bulan)
-                : ($triwulanEfektif
-                    ? $r->evaluasiBulanan->first(fn ($e) => (int) ceil($e->bulan / 3) === $triwulanEfektif)
-                    : $r->evaluasiBulanan->first());
-            $lk = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
-            $ld = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
-            $matriksSaatIni[$lk][$ld]->push($r);
-        }
-
-        // Susun tabel Daftar Kejadian Risiko dinamis (seluruh risiko aktif tahun berjalan; fallback ke 10 baku jika kosong)
-        $risikoTahunIniCollection = Risiko::with([
-            'evaluasiBulanan' => fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->orderByDesc('bulan'),
-            'rekomendasiRisiko' => fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->orderByDesc('triwulan'),
-        ])
-            ->where('tahun', $tahun)
-            ->where('is_aktif', true)
-            ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
-            ->orderByPriority()
-            ->get();
-
-        $risikoTahunIni = $risikoTahunIniCollection->groupBy('kejadian_risiko');
 
         $nilaiAwalMap = NilaiAwalRisiko::query()
             ->where('tahun', $tahun)
             ->get()
             ->keyBy(fn (NilaiAwalRisiko $item): string => mb_strtolower(trim($item->kejadian_risiko)));
 
-        $semuaNamaKejadian = $risikoTahunIniCollection->isNotEmpty()
-            ? $risikoTahunIni->keys()->all()
-            : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO);
-
-        $daftarKejadian = [];
-        $nomorUrut = 1;
-        foreach ($semuaNamaKejadian as $namaKejadian) {
-            $kunciNorm = mb_strtolower(trim((string) $namaKejadian));
-            $kandidat = $risikoTahunIni->get($namaKejadian, collect());
-            $risikoKuartal = $kandidat->firstWhere('triwulan', $kuartalAktif)
-                ?? $kandidat->first(fn (Risiko $item): bool => (int) $item->triwulan <= $kuartalAktif)
-                ?? $kandidat->first();
-
+        $items = $daftarRisiko->map(function (Risiko $r) use ($bulan, $tahun, $nilaiAwalMap): array {
+            $evalAktif = $r->evaluasiUntukPeriode($bulan, null, $tahun);
+            $lkTerkini = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
+            $ldTerkini = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
+            $besaranTerkini = $evalAktif ? (int) $evalAktif->besaran_risiko : (int) $r->besaran_risiko;
+            $kunciNorm = mb_strtolower(trim($r->kejadian_risiko));
             $nilaiAwal = $nilaiAwalMap->get($kunciNorm)?->nilai_awal
-                ?? $risikoKuartal?->nilai_tahun_sebelumnya
-                ?? ($risikoKuartal ? (int) $risikoKuartal->besaran_risiko : null);
+                ?? $r->nilai_tahun_sebelumnya
+                ?? (int) $r->besaran_risiko;
 
-            $nilaiKuartal = null;
-            if ($risikoKuartal) {
-                $bulanAwalQ = ($kuartalAktif - 1) * 3 + 1;
-                $bulanAkhirQ = $kuartalAktif * 3;
-                $evalKuartal = $risikoKuartal->evaluasiBulanan->first(
-                    fn ($e) => (int) $e->bulan >= $bulanAwalQ && (int) $e->bulan <= $bulanAkhirQ
-                );
-                if ($evalKuartal) {
-                    $nilaiKuartal = (int) $evalKuartal->besaran_risiko;
-                } else {
-                    $rekomendasiKuartal = $risikoKuartal->rekomendasiRisiko->firstWhere('triwulan', $kuartalAktif);
-                    $nilaiKuartal = $rekomendasiKuartal?->rekomendasi_besaran ?? (int) $risikoKuartal->besaran_risiko;
-                }
-            }
-
-            $daftarKejadian[] = [
-                'no' => $nomorUrut++,
-                'kejadian_risiko' => $namaKejadian,
+            return [
+                'risiko' => $r,
                 'nilai_awal' => $nilaiAwal,
-                'klasifikasi_awal' => $nilaiAwal ? Risiko::klasifikasi($nilaiAwal) : null,
-                'nilai_kuartal' => $nilaiKuartal,
-                'klasifikasi_kuartal' => $nilaiKuartal ? Risiko::klasifikasi($nilaiKuartal) : null,
+                'lk' => $lkTerkini,
+                'ld' => $ldTerkini,
+                'besaran' => $besaranTerkini,
+                'klasifikasi' => Risiko::klasifikasi($besaranTerkini),
+                'bulan_evaluasi' => $evalAktif?->bulan,
             ];
-        }
+        });
 
-        $pdf = Pdf::loadView('exports.dashboard_pdf', [
+        $daftarBulan = DashboardController::DAFTAR_BULAN;
+        $labelPeriode = $bulan && isset($daftarBulan[$bulan])
+            ? $daftarBulan[$bulan].' '.$tahun
+            : 'Tahun '.$tahun;
+        $labelAwalTahun = 'P'.substr((string) $tahun, -2);
+
+        $pdf = Pdf::loadView('exports.profil_risiko_pdf', [
+            'items' => $items,
             'tahun' => $tahun,
+            'bulan' => $bulan,
+            'daftarBulan' => $daftarBulan,
+            'labelPeriode' => $labelPeriode,
             'labelAwalTahun' => $labelAwalTahun,
-            'labelKuartal' => $labelKuartal,
-            'matriksSaatIni' => $matriksSaatIni,
-            'daftarKejadian' => $daftarKejadian,
+            'bidangFilter' => $bidangFilter,
         ])->setPaper('a4', 'landscape');
 
-        $filename = Str::slug("peta-risiko-kanwil-djpb-sumut-{$tahun}-{$labelKuartal}").'.pdf';
+        $suffix = $bidangFilter ? '-'.Str::slug($bidangFilter->kode) : '';
+        $filename = Str::slug("profil-dan-kejadian-risiko-{$tahun}{$suffix}").'.pdf';
 
         return $pdf->download($filename);
     }

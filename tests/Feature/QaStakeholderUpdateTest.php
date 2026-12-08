@@ -204,34 +204,8 @@ class QaStakeholderUpdateTest extends TestCase
         ])->assertRedirect();
 
         $pemantauan = PemantauanIru::firstOrFail();
-        $this->assertSame('pending', $pemantauan->status_verifikasi);
-
-        // Tolak dengan alasan wajib
-        $this->actingAs($admin)->post(route('pemantauan-iru.verify', $pemantauan), [
-            'status_verifikasi' => 'rejected',
-            'catatan_verifikasi' => 'Data rekap rumah dinas belum terbaru.',
-        ])->assertRedirect();
-
-        $pemantauan->refresh();
-        $this->assertSame('rejected', $pemantauan->status_verifikasi);
-
-        // Ajukan ulang oleh PIC
-        $this->actingAs($pic)->put(route('pemantauan-iru.resubmit', $pemantauan), [
-            'tahun' => 2026,
-            'tanggal_pengukuran' => '2026-02-20',
-            'nilai_aktual' => 35,
-        ])->assertRedirect();
-
-        $pemantauan->refresh();
-        $this->assertSame('pending', $pemantauan->status_verifikasi);
-
-        // Setujui oleh Admin
-        $this->actingAs($admin)->post(route('pemantauan-iru.verify', $pemantauan), [
-            'status_verifikasi' => 'approved',
-        ])->assertRedirect();
-
-        $this->assertSame('approved', $pemantauan->fresh()->status_verifikasi);
-        $this->assertSame(2, RiwayatPerubahan::where('model_type', 'pemantauan_iru')->count());
+        // Sesuai kebijakan peran: verifikasi Admin hanya pada Progres Mitigasi; IRU bidang langsung tersimpan disetujui
+        $this->assertSame('approved', $pemantauan->status_verifikasi);
     }
 
     public function test_ketetapan_iru_2026_seeder_populates_ten_risks_and_is_idempotent(): void

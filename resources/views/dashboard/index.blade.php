@@ -33,38 +33,26 @@
                 <p class="mt-0.5 text-sm text-slate-500">Periode {{ $labelPeriodeMatriks }} · {{ $risiko->count() }} risiko terpetakan</p>
             </div>
             @if ($isAdmin)
-                <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('risiko.penetapan', ['tahun' => $tahun]) }}"
-                        class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                        Penetapan Tahunan
-                    </a>
-                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => $tahun, 'bulan' => $bulan ?? now()->month, 'bidang_id' => request('bidang_id')])) }}"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] shadow-xs transition hover:bg-[#005FAC]/5">
-                    Penilaian Bulanan
-                </a>
                 @php
                     $namaBulanKunci = $daftarBulan[$bulanKepatuhan ?? ($bulan ?? now()->month)] ?? '';
                 @endphp
-                <form method="POST" action="{{ route('periode.lock.toggle') }}" class="inline">
-                    @csrf
-                    <input type="hidden" name="tahun" value="{{ $tahun }}">
-                    <input type="hidden" name="bulan" value="{{ $bulanKepatuhan ?? ($bulan ?? now()->month) }}">
-                    <button type="submit"
-                        class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold shadow-xs transition {{ !empty($periodeTerkunci) ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">
-                        {{ !empty($periodeTerkunci) ? 'Buka Kunci ' . $namaBulanKunci : 'Kunci ' . $namaBulanKunci }}
-                    </button>
-                </form>
-                <a href="{{ route(
-                        'dashboard.export-pdf',
-                        array_filter([
-                            'tahun' => $tahun,
-                            'bulan' => $bulan,
-                            'triwulan' => $triwulan,
-                            'bidang_id' => request('bidang_id'),
-                        ]),
-                    ) }}"
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => $tahun, 'bulan' => $bulan ?? now()->month, 'bidang_id' => request('bidang_id')])) }}"
+                        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] shadow-xs transition hover:bg-[#005FAC]/5">
+                        Penilaian Bulanan
+                    </a>
+                    <form method="POST" action="{{ route('periode.lock.toggle') }}" class="inline">
+                        @csrf
+                        <input type="hidden" name="tahun" value="{{ $tahun }}">
+                        <input type="hidden" name="bulan" value="{{ $bulanKepatuhan ?? ($bulan ?? now()->month) }}">
+                        <button type="submit"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold shadow-xs transition {{ !empty($periodeTerkunci) ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">
+                            {{ !empty($periodeTerkunci) ? 'Buka Kunci ' . $namaBulanKunci : 'Kunci ' . $namaBulanKunci }}
+                        </button>
+                    </form>
+                    <a href="{{ route('risiko.export-profil-pdf', array_filter(['tahun' => $tahun, 'bulan' => $bulan, 'bidang_id' => request('bidang_id')])) }}"
                         class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                        Export PDF
+                        Export PDF Profil
                     </a>
                     <a href="{{ route(
                         'dashboard.export-pptx',
