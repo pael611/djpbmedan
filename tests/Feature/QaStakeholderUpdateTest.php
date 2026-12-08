@@ -305,7 +305,7 @@ class QaStakeholderUpdateTest extends TestCase
             'catatan' => 'Revisi angka rekap',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('permintaan_persetujuan', [
+        $this->assertDatabaseHas('permintaan_persetujuans', [
             'subject_type' => 'pengukuran',
             'subject_id' => $ukur->id,
             'action' => 'update',
