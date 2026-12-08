@@ -249,8 +249,8 @@ class RisikoController extends Controller
                 ->orderByDesc('triwulan'),
             'indikatorIru.pemantauanIru' => fn ($query) => $query
                 ->whereBetween('tanggal_pengukuran', [
-                    $awalJendelaIru->toDateString(),
-                    $akhirPeriode->toDateString(),
+                    min($awalJendelaIru->toDateString(), $tahunEvaluasi.'-01-01'),
+                    max($akhirPeriode->toDateString(), $tahunEvaluasi.'-12-31'),
                 ])
                 ->orderByDesc('tanggal_pengukuran'),
             'kejadianLed' => fn ($query) => $query

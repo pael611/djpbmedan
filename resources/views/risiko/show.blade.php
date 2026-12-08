@@ -456,14 +456,51 @@
                                                     data-reject-title="Tolak Laporan Aktual IRU"
                                                     class="{{ $btnTolakClass }}">Tolak</button>
                                             @endif
-                                            @if (auth()->user()->isPrivileged())
-                                                <form method="POST" action="{{ route('pemantauan-iru.destroy', $pengukuran) }}"
-                                                      onsubmit="return confirm('Hapus nilai aktual ini?')">
-                                                    @csrf @method('DELETE')
-                                                    <button class="font-medium text-red-700 hover:underline">Hapus</button>
-                                                </form>
-                                            @endif
+                                            <button type="button" data-toggle-target="edit-iru-{{ $pengukuran->id }}"
+                                                class="inline-flex h-7 items-center rounded-md border border-[#005FAC]/30 bg-white px-2.5 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
+                                                {{ auth()->user()->isPrivileged() ? 'Ubah' : 'Ajukan Ubah' }}
+                                            </button>
+                                            <form method="POST" action="{{ route('pemantauan-iru.destroy', $pengukuran) }}"
+                                                  onsubmit="return confirm('{{ auth()->user()->isPrivileged() ? 'Hapus nilai aktual IRU ini?' : 'Ajukan penghapusan nilai aktual IRU ini ke Admin?' }}')">
+                                                @csrf @method('DELETE')
+                                                <button class="inline-flex h-7 items-center rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50">
+                                                    {{ auth()->user()->isPrivileged() ? 'Hapus' : 'Ajukan Hapus' }}
+                                                </button>
+                                            </form>
                                         </div>
+                                    </div>
+                                    <div id="edit-iru-{{ $pengukuran->id }}" class="mt-2.5 hidden rounded-lg border border-slate-200 bg-white p-3">
+                                        <form method="POST" action="{{ route('pemantauan-iru.update', $pengukuran) }}" enctype="multipart/form-data" class="grid gap-2 md:grid-cols-4">
+                                            @csrf @method('PUT')
+                                            <input type="hidden" name="tahun" value="{{ $pengukuran->tanggal_pengukuran->year }}">
+                                            <label class="block">Tanggal
+                                                <input type="date" name="tanggal_pengukuran" value="{{ $pengukuran->tanggal_pengukuran->toDateString() }}" max="{{ now()->toDateString() }}" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
+                                            </label>
+                                            <label class="block">Nilai aktual
+                                                <input type="number" step="any" name="nilai_aktual" value="{{ $pengukuran->nilai_aktual }}" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
+                                            </label>
+                                            <label class="block">Jenis pegawai
+                                                <input name="jenis_pegawai_perbaikan" maxlength="150" value="{{ $pengukuran->jenis_pegawai_perbaikan }}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
+                                            </label>
+                                            <label class="block">Jumlah pegawai
+                                                <input type="number" name="jumlah_pegawai_perbaikan" min="1" max="65535" value="{{ $pengukuran->jumlah_pegawai_perbaikan }}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
+                                            </label>
+                                            <label class="block md:col-span-2">Catatan
+                                                <textarea name="catatan" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan }}</textarea>
+                                            </label>
+                                            <label class="block md:col-span-2">Evaluasi perbaikan
+                                                <textarea name="catatan_evaluasi" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan_evaluasi }}</textarea>
+                                            </label>
+                                            <label class="block md:col-span-4">Bukti pendukung {{ $pengukuran->bukti_path ? '(opsional — kosongkan untuk tetap memakai bukti lama)' : (auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)') }}
+                                                <input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
+                                            </label>
+                                            <div class="flex items-center justify-end gap-2 md:col-span-4">
+                                                <button type="button" data-toggle-target="edit-iru-{{ $pengukuran->id }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+                                                <button class="rounded-lg bg-[#005FAC] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#004b8a]">
+                                                    {{ auth()->user()->isPrivileged() ? 'Simpan Perubahan' : 'Kirim Pengajuan Ubah' }}
+                                                </button>
+                                            </div>
+                                        </form>
                                     </div>
                                     @if ($pengukuran->jenis_pegawai_perbaikan || $pengukuran->jumlah_pegawai_perbaikan)
                                         <p class="mt-1 text-slate-600">Perbaikan: {{ $pengukuran->jenis_pegawai_perbaikan ?: '—' }} ({{ $pengukuran->jumlah_pegawai_perbaikan ?? '—' }} pegawai)</p>
