@@ -15,6 +15,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\KetetapanIru2026Seeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use App\Models\FormulirMitigasi;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -213,22 +214,26 @@ class QaStakeholderUpdateTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(KetetapanIru2026Seeder::class);
 
-        $this->assertSame(10, Risiko::where('tahun', 2026)->count());
+        // 13 risiko dari Profil & Peta Risiko 2026 (10 aktif dimitigasi + 3 tidak dimitigasi)
+        $this->assertSame(13, Risiko::where('tahun', 2026)->count());
+        $this->assertSame(10, Risiko::where('tahun', 2026)->where('is_aktif', true)->count());
         $this->assertSame(10, NilaiAwalRisiko::where('tahun', 2026)->count());
         $this->assertSame(10, IndikatorRisiko::count());
-        $this->assertSame(10, RencanaMitigasi::count());
+        $this->assertSame(10, FormulirMitigasi::count());
+        $this->assertSame(16, RencanaMitigasi::count());
 
-        // Cek salah satu ketetapan: Risiko #1 (Deviasi RPD) BM=100, BB=98, maximize
-        $risiko1 = Risiko::where('kejadian_risiko', Risiko::DAFTAR_KEJADIAN_RISIKO[1])->firstOrFail();
+        // Cek Risiko 1.1 (Deviasi RPD): BM=100, BB=98, maximize, 3 rencana aksi dari Formulir Mitigasi
+        $risiko1 = Risiko::where('kode_risiko', '1.1')->firstOrFail();
         $iru1 = $risiko1->indikatorIru()->firstOrFail();
         $this->assertSame('maximize', $iru1->polarisasi);
         $this->assertSame('Aman', $iru1->statusUntuk(100));
         $this->assertSame('Waspada', $iru1->statusUntuk(99));
         $this->assertSame('Awas', $iru1->statusUntuk(97));
+        $this->assertSame(3, $risiko1->rencana()->count());
 
-        // Cek Risiko #7 (Perilaku korupsi) besaran awal 20 (ST) = prioritas #1
-        $urutanTeratas = Risiko::orderByPriority()->firstOrFail();
-        $this->assertSame(Risiko::DAFTAR_KEJADIAN_RISIKO[7], $urutanTeratas->kejadian_risiko);
-        $this->assertSame(20, (int) $urutanTeratas->besaran_risiko);
+        // Cek Risiko 6.3 (Perilaku korupsi): nilai awal P26 = 20, prioritas_risiko = 1
+        $risikoKorupsi = Risiko::where('kode_risiko', '6.3')->firstOrFail();
+        $this->assertSame(20, (int) $risikoKorupsi->nilai_tahun_sebelumnya);
+        $this->assertSame(1, (int) $risikoKorupsi->prioritas_risiko);
     }
 }

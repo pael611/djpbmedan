@@ -7,7 +7,7 @@ use App\Models\EvaluasiRisikoBulanan;
 use App\Models\Risiko;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\EvaluasiTriwulan2026Seeder;
+use Database\Seeders\KetetapanIru2026Seeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -246,7 +246,7 @@ class EvaluasiBulananTest extends TestCase
     public function test_evaluasi_triwulan_2026_seeder_populates_q1_q2_q3_and_is_idempotent(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $this->seed(EvaluasiTriwulan2026Seeder::class);
+        $this->seed(KetetapanIru2026Seeder::class);
 
         // 10 risiko x 3 periode (Maret/Q1, Juni/Q2, September/Q3) = 30 baris evaluasi bulanan
         $this->assertSame(30, EvaluasiRisikoBulanan::where('tahun', 2026)->count());
