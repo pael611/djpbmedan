@@ -6,6 +6,8 @@ use App\Models\Bidang;
 use App\Models\EvaluasiRisikoBulanan;
 use App\Models\Risiko;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\EvaluasiTriwulan2026Seeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -239,5 +241,24 @@ class EvaluasiBulananTest extends TestCase
             ->get(route('risiko.export-profil-pdf', ['tahun' => 2026]));
         $picPdf->assertOk();
         $this->assertStringStartsWith('%PDF-', $picPdf->getContent());
+    }
+
+    public function test_evaluasi_triwulan_2026_seeder_populates_q1_q2_q3_and_is_idempotent(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(EvaluasiTriwulan2026Seeder::class);
+
+        // 10 risiko x 3 periode (Maret/Q1, Juni/Q2, September/Q3) = 30 baris evaluasi bulanan
+        $this->assertSame(30, EvaluasiRisikoBulanan::where('tahun', 2026)->count());
+
+        $r3 = Risiko::where('kejadian_risiko', Risiko::DAFTAR_KEJADIAN_RISIKO[3])->firstOrFail();
+        $this->assertSame(18, (int) EvaluasiRisikoBulanan::where('risiko_id', $r3->id)->where('bulan', 3)->value('besaran_risiko'));
+        $this->assertSame(6, (int) EvaluasiRisikoBulanan::where('risiko_id', $r3->id)->where('bulan', 6)->value('besaran_risiko'));
+        $this->assertSame(8, (int) EvaluasiRisikoBulanan::where('risiko_id', $r3->id)->where('bulan', 9)->value('besaran_risiko'));
+
+        $r8 = Risiko::where('kejadian_risiko', Risiko::DAFTAR_KEJADIAN_RISIKO[8])->firstOrFail();
+        $this->assertSame(19, (int) EvaluasiRisikoBulanan::where('risiko_id', $r8->id)->where('bulan', 3)->value('besaran_risiko'));
+        $this->assertSame(22, (int) EvaluasiRisikoBulanan::where('risiko_id', $r8->id)->where('bulan', 6)->value('besaran_risiko'));
+        $this->assertSame(22, (int) EvaluasiRisikoBulanan::where('risiko_id', $r8->id)->where('bulan', 9)->value('besaran_risiko'));
     }
 }

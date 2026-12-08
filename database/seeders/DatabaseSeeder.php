@@ -38,5 +38,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(KetetapanIru2026Seeder::class);
+        $this->call(EvaluasiTriwulan2026Seeder::class);
     }
 }
