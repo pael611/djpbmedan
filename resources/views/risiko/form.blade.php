@@ -267,6 +267,30 @@
             @endunless
 
             {{-- Tombol Aksi --}}
+            <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <summary class="cursor-pointer text-sm font-semibold text-[#005FAC]">
+                    Detail Naratif Profil Risiko (Opsional — untuk Export PDF Profil 18 Kolom)
+                </summary>
+                <div class="mt-3 grid gap-3 md:grid-cols-2">
+                    <label class="block text-xs font-medium text-slate-600">Penyebab Risiko
+                        <textarea name="penyebab" rows="3" placeholder="Uraikan faktor penyebab terjadinya risiko..."
+                            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('penyebab', $risiko->penyebab) }}</textarea>
+                    </label>
+                    <label class="block text-xs font-medium text-slate-600">Sistem Pengendalian yang Dilaksanakan
+                        <textarea name="sistem_pengendalian" rows="3" placeholder="Tuliskan peraturan / SOP / pengendalian yang sudah berjalan..."
+                            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('sistem_pengendalian', $risiko->sistem_pengendalian) }}</textarea>
+                    </label>
+                    <label class="block text-xs font-medium text-slate-600">Penjelasan Kemungkinan (LK)
+                        <textarea name="penjelasan_lk" rows="3" placeholder="Dasar penetapan level kemungkinan (probabilitas/frekuensi)..."
+                            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('penjelasan_lk', $risiko->penjelasan_lk) }}</textarea>
+                    </label>
+                    <label class="block text-xs font-medium text-slate-600">Penjelasan Dampak (LD)
+                        <textarea name="penjelasan_ld" rows="3" placeholder="Dasar penetapan level dampak terhadap kinerja/reputasi..."
+                            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('penjelasan_ld', $risiko->penjelasan_ld) }}</textarea>
+                    </label>
+                </div>
+            </details>
+
             <div class="flex items-center gap-3 border-t border-slate-100 pt-5">
                 <button type="submit"
                     class="rounded-lg bg-[#005FAC] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#004b8a]">

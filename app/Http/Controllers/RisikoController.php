@@ -28,6 +28,10 @@ class RisikoController extends Controller
         $rules = [
             'sasaran' => [Rule::requiredIf(fn () => Risiko::sasaranUntuk($request->input('kejadian_risiko')) === null), 'nullable', 'string'],
             'kejadian_risiko' => ['required', 'string', 'max:255'],
+            'penyebab' => ['nullable', 'string'],
+            'sistem_pengendalian' => ['nullable', 'string'],
+            'penjelasan_lk' => ['nullable', 'string'],
+            'penjelasan_ld' => ['nullable', 'string'],
             'jenis_risiko' => ['required', Rule::in(array_keys(Risiko::JENIS_RISIKO))],
             'level_kemungkinan' => ['required', 'integer', 'between:1,5'],
             'level_dampak' => ['required', 'integer', 'between:1,5'],

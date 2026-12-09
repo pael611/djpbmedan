@@ -260,6 +260,8 @@ class Risiko extends Model
             'is_aktif' => 'boolean',
             'keputusan_mitigasi' => 'boolean',
             'level_risiko' => 'integer',
+            'lk_awal' => 'integer',
+            'ld_awal' => 'integer',
             'prioritas_risiko' => 'integer',
             'residual_lk' => 'integer',
             'residual_ld' => 'integer',
@@ -277,17 +279,29 @@ class Risiko extends Model
         'bobot_area_dampak', 'urutan_judgement',
         'kode_risiko', 'level_risiko', 'prioritas_risiko', 'keputusan_mitigasi',
         'residual_lk', 'residual_ld', 'residual_lr',
+        'penyebab', 'sistem_pengendalian', 'penjelasan_lk', 'penjelasan_ld',
+        'lk_awal', 'ld_awal',
     ];
 
     protected static function booted(): void
     {
         // Hitung otomatis setiap kali disimpan
         static::saving(function (Risiko $risiko) {
-            $risiko->besaran_risiko = self::hitungBesaran(
-                (int) $risiko->level_kemungkinan,
-                (int) $risiko->level_dampak
-            );
+            $lk = (int) $risiko->level_kemungkinan;
+            $ld = (int) $risiko->level_dampak;
+            $risiko->besaran_risiko = self::hitungBesaran($lk, $ld);
+            $risiko->level_risiko = self::hitungLevelRisiko($risiko->besaran_risiko);
             $risiko->warna_risiko = self::klasifikasi($risiko->besaran_risiko)['kode'];
+
+            if ($risiko->lk_awal === null) {
+                $risiko->lk_awal = $lk;
+            }
+            if ($risiko->ld_awal === null) {
+                $risiko->ld_awal = $ld;
+            }
+            if ($risiko->nilai_tahun_sebelumnya === null) {
+                $risiko->nilai_tahun_sebelumnya = $risiko->besaran_risiko;
+            }
 
             if ($risiko->bobot_area_dampak && ! $risiko->area_dampak) {
                 $risiko->area_dampak = self::areaDampakUntuk((int) $risiko->bobot_area_dampak);

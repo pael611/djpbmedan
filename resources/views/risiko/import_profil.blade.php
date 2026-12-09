@@ -100,6 +100,10 @@
                                             <div class="font-semibold text-slate-900">{{ $row['kejadian_risiko'] }}</div>
                                             <div class="mt-0.5 text-[11px] text-slate-500">{{ $row['sasaran'] }}</div>
                                             <input type="hidden" name="items[{{ $i }}][kejadian_risiko]" value="{{ $row['kejadian_risiko'] }}">
+                                            <input type="hidden" name="items[{{ $idx }}][penyebab]" value="{{ $item['penyebab'] ?? '' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][sistem_pengendalian]" value="{{ $item['sistem_pengendalian'] ?? '' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][penjelasan_lk]" value="{{ $item['penjelasan_lk'] ?? '' }}">
+                                            <input type="hidden" name="items[{{ $idx }}][penjelasan_ld]" value="{{ $item['penjelasan_ld'] ?? '' }}">
                                             <input type="hidden" name="items[{{ $i }}][sasaran]" value="{{ $row['sasaran'] }}">
                                         </td>
                                         <td class="px-2.5 py-3">

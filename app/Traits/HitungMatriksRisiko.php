@@ -28,6 +28,17 @@ trait HitungMatriksRisiko
     /**
      * @return array{label:string, kode:string, hex:string, teks:string}
      */
+    public static function hitungLevelRisiko(int $besaran): int
+    {
+        return match (true) {
+            $besaran >= 20 => 5,
+            $besaran >= 16 => 4,
+            $besaran >= 12 => 3,
+            $besaran >= 6  => 2,
+            default        => 1,
+        };
+    }
+
     public static function klasifikasi(int $besaran): array
     {
         return match (true) {

@@ -207,7 +207,7 @@ class ExportController extends Controller
 
         return $pdf->download($filename);
     }
-    /** Export PDF Profil dan Daftar Kejadian Risiko (A4 Landscape) untuk Admin/SKKI maupun Bidang (sesuai hak akses). */
+    /** Export PDF Formulir Profil dan Peta Risiko (18 kolom resmi INCRIMA + Halaman 2 Peta Risiko 5x5). */
     public function exportProfilRisikoPdf(Request $request): Response
     {
         $user = $request->user();
@@ -216,6 +216,7 @@ class ExportController extends Controller
         if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
             $bulan = null;
         }
+        $mode = $request->input('mode') === 'awal' ? 'awal' : 'terkini';
         $bidangId = $user->isPrivileged()
             ? ($request->filled('bidang_id') ? (int) $request->input('bidang_id') : null)
             : $user->bidang_id;
@@ -230,54 +231,67 @@ class ExportController extends Controller
             ->where('tahun', $tahun)
             ->when($bidangId, fn (Builder $q) => $q->where('bidang_id', $bidangId))
             ->when(! $user->isPrivileged(), fn (Builder $q) => $q->where('is_aktif', true))
+            ->orderByRaw('CASE WHEN kode_risiko IS NULL THEN 1 ELSE 0 END, kode_risiko ASC')
             ->orderByRaw('CASE WHEN prioritas_risiko IS NULL THEN 1 ELSE 0 END, prioritas_risiko ASC')
             ->orderByPriority()
             ->get();
 
-        $nilaiAwalMap = NilaiAwalRisiko::query()
-            ->where('tahun', $tahun)
-            ->get()
-            ->keyBy(fn (NilaiAwalRisiko $item): string => mb_strtolower(trim($item->kejadian_risiko)));
+        $matriksPeta = [];
+        for ($k = 1; $k <= 5; $k++) {
+            for ($d = 1; $d <= 5; $d++) {
+                $matriksPeta[$k][$d] = collect();
+            }
+        }
 
-        $items = $daftarRisiko->map(function (Risiko $r) use ($bulan, $tahun, $nilaiAwalMap): array {
-            $evalAktif = $r->evaluasiUntukPeriode($bulan, null, $tahun);
-            $lkTerkini = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
-            $ldTerkini = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
-            $besaranTerkini = $evalAktif ? (int) $evalAktif->besaran_risiko : (int) $r->besaran_risiko;
-            $kunciNorm = mb_strtolower(trim($r->kejadian_risiko));
-            $nilaiAwal = $nilaiAwalMap->get($kunciNorm)?->nilai_awal
-                ?? $r->nilai_tahun_sebelumnya
-                ?? (int) $r->besaran_risiko;
+        $items = $daftarRisiko->map(function (Risiko $r, int $idx) use ($bulan, $tahun, $mode, &$matriksPeta): array {
+            if ($mode === 'awal') {
+                $lk = (int) ($r->lk_awal ?? $r->level_kemungkinan);
+                $ld = (int) ($r->ld_awal ?? $r->level_dampak);
+                $besaran = Risiko::hitungBesaran($lk, $ld);
+                $bulanEvaluasi = null;
+            } else {
+                $evalAktif = $r->evaluasiUntukPeriode($bulan, null, $tahun);
+                $lk = $evalAktif ? (int) $evalAktif->level_kemungkinan : (int) $r->level_kemungkinan;
+                $ld = $evalAktif ? (int) $evalAktif->level_dampak : (int) $r->level_dampak;
+                $besaran = Risiko::hitungBesaran($lk, $ld);
+                $bulanEvaluasi = $evalAktif?->bulan;
+            }
+
+            $lr = Risiko::hitungLevelRisiko($besaran);
+            $kodeLabel = $r->kode_risiko ?: (string) ($idx + 1);
+            $matriksPeta[$lk][$ld]->push([
+                'kode' => $kodeLabel,
+                'jenis_risiko' => $r->jenis_risiko ?? 'downside',
+            ]);
 
             return [
                 'risiko' => $r,
-                'nilai_awal' => $nilaiAwal,
-                'lk' => $lkTerkini,
-                'ld' => $ldTerkini,
-                'besaran' => $besaranTerkini,
-                'klasifikasi' => Risiko::klasifikasi($besaranTerkini),
-                'bulan_evaluasi' => $evalAktif?->bulan,
+                'lk' => $lk,
+                'ld' => $ld,
+                'besaran' => $besaran,
+                'lr' => $lr,
+                'klasifikasi' => Risiko::klasifikasi($besaran),
+                'bulan_evaluasi' => $bulanEvaluasi,
             ];
         });
 
         $daftarBulan = DashboardController::DAFTAR_BULAN;
-        $labelPeriode = $bulan && isset($daftarBulan[$bulan])
-            ? $daftarBulan[$bulan].' '.$tahun
-            : 'Tahun '.$tahun;
-        $labelAwalTahun = 'P'.substr((string) $tahun, -2);
+        $modeLabel = $mode === 'awal'
+            ? 'Penetapan Awal Tahun'
+            : ($bulan && isset($daftarBulan[$bulan]) ? 'Kondisi '.$daftarBulan[$bulan].' '.$tahun : 'Kondisi Terkini '.$tahun);
 
         $pdf = Pdf::loadView('exports.profil_risiko_pdf', [
             'items' => $items,
+            'matriksPeta' => $matriksPeta,
             'tahun' => $tahun,
             'bulan' => $bulan,
-            'daftarBulan' => $daftarBulan,
-            'labelPeriode' => $labelPeriode,
-            'labelAwalTahun' => $labelAwalTahun,
+            'mode' => $mode,
+            'modeLabel' => $modeLabel,
             'bidangFilter' => $bidangFilter,
         ])->setPaper('a4', 'landscape');
 
         $suffix = $bidangFilter ? '-'.Str::slug($bidangFilter->kode) : '';
-        $filename = Str::slug("profil-dan-kejadian-risiko-{$tahun}{$suffix}").'.pdf';
+        $filename = Str::slug("formulir-profil-dan-peta-risiko-{$tahun}{$suffix}").'.pdf';
 
         return $pdf->download($filename);
     }

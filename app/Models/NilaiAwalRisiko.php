@@ -13,6 +13,7 @@ class NilaiAwalRisiko extends Model
     protected $table = 'nilai_awal_risiko';
 
     protected $fillable = [
+        'risiko_id',
         'tahun',
         'kejadian_risiko',
         'nilai_awal',
