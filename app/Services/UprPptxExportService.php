@@ -337,6 +337,8 @@ class UprPptxExportService
                 }
             }
 
+            $nilaiResidual = $risikoKuartal?->besaranResidualHarapan();
+
             $daftarKejadian[] = [
                 'no' => $nomorUrut++,
                 'kejadian_risiko' => $namaKejadian,
@@ -344,6 +346,8 @@ class UprPptxExportService
                 'kode_awal' => $nilaiAwal ? Risiko::klasifikasi($nilaiAwal)['kode'] : null,
                 'nilai_kuartal' => $nilaiKuartal,
                 'kode_kuartal' => $nilaiKuartal ? Risiko::klasifikasi($nilaiKuartal)['kode'] : null,
+                'nilai_residual' => $nilaiResidual,
+                'kode_residual' => $nilaiResidual ? Risiko::klasifikasi($nilaiResidual)['kode'] : null,
             ];
         }
 
@@ -495,16 +499,17 @@ class UprPptxExportService
         // Legenda Jenis Risiko (Bintang = Downside Risk, Oval = Upside Risk) di kanan tabel legenda
         $this->addJenisRisikoLegend($slide, 345, 368, 107, 132);
 
-        // Tabel Daftar Kejadian Risiko (kanan penuh)
-        $daftar = $slide->createTableShape(4);
+        // Tabel Daftar Kejadian Risiko (kanan penuh) — termasuk kolom Residual Harapan
+        $daftar = $slide->createTableShape(5);
         $daftar->setOffsetX(460)->setOffsetY(12)->setWidth(486);
-        $dWidths = [34, 356, 48, 48];
+        $dWidths = [28, 310, 46, 46, 56];
 
         $dh = $daftar->createRow()->setHeight(30);
-        $this->styleCell($dh->nextCell()->setWidth($dWidths[0]), 'No', 'FF4BACC6', 'FFFFFFFF', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
-        $this->styleCell($dh->nextCell()->setWidth($dWidths[1]), 'Kejadian Risiko', 'FF4BACC6', 'FFFFFFFF', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
-        $this->styleCell($dh->nextCell()->setWidth($dWidths[2]), $labelAwalTahun, 'FF4BACC6', 'FFFFFFFF', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
-        $this->styleCell($dh->nextCell()->setWidth($dWidths[3]), $labelKuartal, 'FF4BACC6', 'FFFFFFFF', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+        $this->styleCell($dh->nextCell()->setWidth($dWidths[0]), 'No', 'FF4BACC6', 'FFFFFFFF', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+        $this->styleCell($dh->nextCell()->setWidth($dWidths[1]), 'Kejadian Risiko', 'FF4BACC6', 'FFFFFFFF', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+        $this->styleCell($dh->nextCell()->setWidth($dWidths[2]), $labelAwalTahun, 'FF4BACC6', 'FFFFFFFF', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+        $this->styleCell($dh->nextCell()->setWidth($dWidths[3]), $labelKuartal, 'FF4BACC6', 'FFFFFFFF', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+        $this->styleCell($dh->nextCell()->setWidth($dWidths[4]), 'Residual Harapan', 'FF005FAC', 'FFFFFFFF', 8, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
 
         $rowHeight = max(24, min(48, (int) floor(480 / max(1, count($daftarKejadian)))));
         foreach ($daftarKejadian as $item) {
@@ -513,12 +518,16 @@ class UprPptxExportService
                 : ($item['kode_kuartal'] ? (self::WARNA_DAFTAR[$item['kode_kuartal']] ?? 'FFF8FAFC') : 'FFF8FAFC');
             $bgAwal = $item['kode_awal'] ? (self::WARNA_DAFTAR[$item['kode_awal']] ?? 'FFF8FAFC') : 'FFF8FAFC';
             $bgKuartal = $item['kode_kuartal'] ? (self::WARNA_DAFTAR[$item['kode_kuartal']] ?? 'FFF8FAFC') : 'FFF8FAFC';
+            $bgResidual = ($item['kode_residual'] ?? null)
+                ? (self::WARNA_DAFTAR[$item['kode_residual']] ?? 'FFF8FAFC')
+                : 'FFF8FAFC';
 
             $dr = $daftar->createRow()->setHeight($rowHeight);
-            $this->styleCell($dr->nextCell()->setWidth($dWidths[0]), (string) $item['no'], $bgBaris, 'FF111827', 10, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
-            $this->styleCell($dr->nextCell()->setWidth($dWidths[1]), (string) $item['kejadian_risiko'], $bgBaris, 'FF111827', 10, false, Alignment::HORIZONTAL_LEFT, 'FFFFFFFF');
+            $this->styleCell($dr->nextCell()->setWidth($dWidths[0]), (string) $item['no'], $bgBaris, 'FF111827', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+            $this->styleCell($dr->nextCell()->setWidth($dWidths[1]), (string) $item['kejadian_risiko'], $bgBaris, 'FF111827', 9, false, Alignment::HORIZONTAL_LEFT, 'FFFFFFFF');
             $this->styleCell($dr->nextCell()->setWidth($dWidths[2]), $item['nilai_awal'] !== null ? (string) $item['nilai_awal'] : '-', $bgAwal, 'FF111827', 11, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
             $this->styleCell($dr->nextCell()->setWidth($dWidths[3]), $item['nilai_kuartal'] !== null ? (string) $item['nilai_kuartal'] : '-', $bgKuartal, 'FF111827', 11, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+            $this->styleCell($dr->nextCell()->setWidth($dWidths[4]), ($item['nilai_residual'] ?? null) !== null ? (string) $item['nilai_residual'] : '-', $bgResidual, 'FF111827', 11, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
         }
     }
 

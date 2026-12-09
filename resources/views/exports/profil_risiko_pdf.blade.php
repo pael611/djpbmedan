@@ -51,7 +51,7 @@
         /* Tabel 18 Kolom Resmi INCRIMA | header otomatis berulang di setiap halaman & baris tidak terpotong */
         table.profil {
             border-collapse: collapse;
-            table-layout: fixed;
+            table-layout: auto;
             width: 100%;
         }
 
@@ -92,9 +92,26 @@
 
         table.profil td.num-col,
         table.profil th.num-col {
-            font-size: 5.8px;
-            padding: 1.5px 1px;
+            font-size: 5.6px;
+            padding: 1.5px 2px;
             text-align: center;
+            white-space: nowrap;
+            width: 1%;
+        }
+
+        table.profil td.short-col,
+        table.profil th.short-col {
+            font-size: 5.8px;
+            padding: 1.5px 2.5px;
+            white-space: nowrap;
+            width: 1%;
+        }
+
+        table.profil td.text-col {
+            font-size: 6.2px;
+            padding: 2.5px 3.5px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
 
         .text-center {
@@ -240,41 +257,19 @@
 
     <div class="section-heading">1. Profil Risiko</div>
     <table class="profil">
-        <colgroup>
-            <col style="width: 8.0%;">  {{-- Sasaran Organisasi (teks prioritas) --}}
-            <col style="width: 1.6%;">  {{-- No. (angka ringkas) --}}
-            <col style="width: 9.0%;">  {{-- Kejadian (teks prioritas) --}}
-            <col style="width: 11.5%;"> {{-- Penyebab (teks prioritas) --}}
-            <col style="width: 7.0%;">  {{-- Dampak (teks prioritas) --}}
-            <col style="width: 3.0%;">  {{-- Kategori Risiko --}}
-            <col style="width: 11.5%;"> {{-- Sistem pengendalian yang dilaksanakan (teks prioritas) --}}
-            <col style="width: 1.4%;">  {{-- LK (angka ringkas) --}}
-            <col style="width: 10.0%;"> {{-- Kemungkinan Penjelasan (teks prioritas) --}}
-            <col style="width: 1.4%;">  {{-- LD (angka ringkas) --}}
-            <col style="width: 10.5%;"> {{-- Dampak Penjelasan (teks prioritas) --}}
-            <col style="width: 1.8%;">  {{-- Besaran Risiko (angka ringkas) --}}
-            <col style="width: 1.4%;">  {{-- LR (angka ringkas) --}}
-            <col style="width: 1.9%;">  {{-- Prioritas Risiko (angka ringkas) --}}
-            <col style="width: 2.5%;">  {{-- Keputusan Mitigasi --}}
-            <col style="width: 1.4%;">  {{-- Residual LK (angka ringkas) --}}
-            <col style="width: 1.4%;">  {{-- Residual LD (angka ringkas) --}}
-            <col style="width: 1.4%;">  {{-- Residual LR (angka ringkas) --}}
-            <col style="width: 9.5%;">  {{-- IRU Nama (teks prioritas) --}}
-            <col style="width: 3.8%;">  {{-- IRU Batasan Nilai --}}
-        </colgroup>
         <thead>
             <tr>
                 <th rowspan="2">Sasaran Organisasi</th>
                 <th colspan="4">Risiko</th>
-                <th rowspan="2">Kategori<br>Risiko</th>
+                <th rowspan="2" class="short-col">Kategori<br>Risiko</th>
                 <th rowspan="2">Sistem pengendalian<br>yang dilaksanakan</th>
                 <th colspan="2">Kemungkinan</th>
                 <th colspan="2">Dampak</th>
                 <th rowspan="2" class="num-col">BR</th>
                 <th rowspan="2" class="num-col">LR</th>
                 <th rowspan="2" class="num-col">Prio</th>
-                <th rowspan="2">Keputusan<br>Mitigasi</th>
-                <th colspan="3">Risiko<br>Residual<br>Harapan</th>
+                <th rowspan="2" class="num-col">Kept.<br>Mit.</th>
+                <th colspan="3" class="num-col">Residual<br>Harapan</th>
                 <th colspan="2">Indikator Risiko Utama (IRU)</th>
             </tr>
             <tr>
@@ -290,7 +285,7 @@
                 <th class="num-col">LD</th>
                 <th class="num-col">LR</th>
                 <th>Nama</th>
-                <th>Batasan<br>Nilai</th>
+                <th class="short-col">Batasan<br>Nilai</th>
             </tr>
         </thead>
         <tbody>
@@ -301,17 +296,17 @@
                     $formatDuaDigit = fn (?int $val): string => $val !== null ? str_pad((string) $val, 2, '0', STR_PAD_LEFT) : '-';
                 @endphp
                 <tr>
-                    <td>{{ $r->sasaran }}</td>
+                    <td class="text-col">{{ $r->sasaran }}</td>
                     <td class="num-col">{{ $r->kode_risiko ?: $loop->iteration }}</td>
-                    <td>{{ $r->kejadian_risiko }}</td>
-                    <td>{{ $r->penyebab ?: '-' }}</td>
-                    <td>{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</td>
-                    <td>{{ $r->kategori_risiko ?: '-' }}</td>
-                    <td>{{ $r->sistem_pengendalian ?: '-' }}</td>
+                    <td class="text-col">{{ $r->kejadian_risiko }}</td>
+                    <td class="text-col">{{ $r->penyebab ?: '-' }}</td>
+                    <td class="text-col">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</td>
+                    <td class="short-col">{{ $r->kategori_risiko ?: '-' }}</td>
+                    <td class="text-col">{{ $r->sistem_pengendalian ?: '-' }}</td>
                     <td class="num-col">{{ $formatDuaDigit($it['lk']) }}</td>
-                    <td>{{ $r->penjelasan_lk ?: '-' }}</td>
+                    <td class="text-col">{{ $r->penjelasan_lk ?: '-' }}</td>
                     <td class="num-col">{{ $formatDuaDigit($it['ld']) }}</td>
-                    <td>{{ $r->penjelasan_ld ?: '-' }}</td>
+                    <td class="text-col">{{ $r->penjelasan_ld ?: '-' }}</td>
                     <td class="num-col"><strong>{{ $it['besaran'] }}</strong></td>
                     <td class="num-col">{{ $formatDuaDigit($it['lr']) }}</td>
                     <td class="num-col">{{ $r->prioritas_risiko ?: '-' }}</td>
@@ -319,14 +314,14 @@
                     <td class="num-col">{{ $formatDuaDigit($r->residual_lk) }}</td>
                     <td class="num-col">{{ $formatDuaDigit($r->residual_ld) }}</td>
                     <td class="num-col">{{ $formatDuaDigit($r->residual_lr) }}</td>
-                    <td>
+                    <td class="text-col">
                         @forelse ($r->indikatorIru as $iru)
                             <div style="margin-bottom: 2px;">{{ $iru->nama_indikator }}</div>
                         @empty
                             <span class="muted">-</span>
                         @endforelse
                     </td>
-                    <td>
+                    <td class="short-col">
                         @forelse ($r->indikatorIru as $iru)
                             <div style="margin-bottom: 2px;">
                                 @if ($iru->batas_atas !== null)
