@@ -175,7 +175,9 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         $this->assertSame(2, (int) $rencanaList[1]->nomor_rencana);
 
         // Input progres bulanan + bukti pada Rencana #1
-        FormulirMitigasi::create(['risiko_id' => $risiko->id, 'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']);
+        FormulirMitigasi::create(['risiko_id' => $risiko->id, 'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%', 'status_verifikasi' => 'approved']);
 
         $this->actingAs($pic)->post(route('progres.store', $rencanaList[0]), [
             'bulan' => 4,
@@ -229,7 +231,9 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         $r2 = $risiko->rencana()->create(['nomor_rencana' => 2, 'deskripsi_rencana' => '<p>Rencana Dua</p>']);
 
         $this->actingAs($pic)
-            ->post(route('progres.store-batch', tap($risiko, fn ($r) => FormulirMitigasi::updateOrCreate(['risiko_id' => $r->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
+            ->post(route('progres.store-batch', tap($risiko, fn ($r) => FormulirMitigasi::updateOrCreate(['risiko_id' => $r->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%', 'status_verifikasi' => 'approved']))), [
                 'bulan' => 5,
                 'tahun' => 2026,
                 'progres_items' => [
@@ -284,7 +288,9 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         $r1 = $risiko->rencana()->create(['nomor_rencana' => 1, 'deskripsi_rencana' => '<p>Rencana Tahunan</p>']);
 
         $this->actingAs($admin)
-            ->post(route('progres.store-batch', tap($risiko, fn ($r) => FormulirMitigasi::updateOrCreate(['risiko_id' => $r->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
+            ->post(route('progres.store-batch', tap($risiko, fn ($r) => FormulirMitigasi::updateOrCreate(['risiko_id' => $r->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%', 'status_verifikasi' => 'approved']))), [
                 'bulan' => 10,
                 'tahun' => 2026,
                 'progres_items' => [

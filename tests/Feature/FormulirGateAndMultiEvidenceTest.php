@@ -29,7 +29,7 @@ class FormulirGateAndMultiEvidenceTest extends TestCase
             'username' => 'pic-gate-test',
             'email' => 'pic-gate@example.test',
             'password' => 'password',
-            'role' => 'PPA1',
+            'role' => 'PPA_I',
             'bidang_id' => $bidang->id,
         ]);
 
@@ -86,6 +86,8 @@ class FormulirGateAndMultiEvidenceTest extends TestCase
             'risiko_id' => $risiko->id,
             'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
             'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
             'status_verifikasi' => 'pending',
         ]);
 
