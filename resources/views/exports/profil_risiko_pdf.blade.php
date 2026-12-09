@@ -92,7 +92,8 @@
 
         table.profil td.num-col,
         table.profil th.num-col {
-            padding: 2px 1.5px;
+            font-size: 5.8px;
+            padding: 1.5px 1px;
             text-align: center;
         }
 
@@ -240,26 +241,26 @@
     <div class="section-heading">1. Profil Risiko</div>
     <table class="profil">
         <colgroup>
-            <col style="width: 7.5%;">  {{-- Sasaran Organisasi (narasi >= 2x) --}}
-            <col style="width: 2.0%;">  {{-- No. --}}
-            <col style="width: 8.5%;">  {{-- Kejadian (narasi >= 2x) --}}
-            <col style="width: 11.0%;"> {{-- Penyebab (narasi >= 2x) --}}
-            <col style="width: 6.5%;">  {{-- Dampak (narasi >= 2x) --}}
-            <col style="width: 3.2%;">  {{-- Kategori Risiko --}}
-            <col style="width: 11.0%;"> {{-- Sistem pengendalian yang dilaksanakan (narasi >= 2x) --}}
-            <col style="width: 1.7%;">  {{-- LK --}}
-            <col style="width: 9.5%;">  {{-- Kemungkinan Penjelasan (narasi >= 2x) --}}
-            <col style="width: 1.7%;">  {{-- LD --}}
-            <col style="width: 10.0%;"> {{-- Dampak Penjelasan (narasi >= 2x) --}}
-            <col style="width: 2.2%;">  {{-- Besaran Risiko --}}
-            <col style="width: 1.7%;">  {{-- LR --}}
-            <col style="width: 2.2%;">  {{-- Prioritas Risiko --}}
-            <col style="width: 2.8%;">  {{-- Keputusan Mitigasi --}}
-            <col style="width: 1.7%;">  {{-- Residual LK --}}
-            <col style="width: 1.7%;">  {{-- Residual LD --}}
-            <col style="width: 1.7%;">  {{-- Residual LR --}}
-            <col style="width: 9.5%;">  {{-- IRU Nama (narasi >= 2x) --}}
-            <col style="width: 3.9%;">  {{-- IRU Batasan Nilai --}}
+            <col style="width: 8.0%;">  {{-- Sasaran Organisasi (teks prioritas) --}}
+            <col style="width: 1.6%;">  {{-- No. (angka ringkas) --}}
+            <col style="width: 9.0%;">  {{-- Kejadian (teks prioritas) --}}
+            <col style="width: 11.5%;"> {{-- Penyebab (teks prioritas) --}}
+            <col style="width: 7.0%;">  {{-- Dampak (teks prioritas) --}}
+            <col style="width: 3.0%;">  {{-- Kategori Risiko --}}
+            <col style="width: 11.5%;"> {{-- Sistem pengendalian yang dilaksanakan (teks prioritas) --}}
+            <col style="width: 1.4%;">  {{-- LK (angka ringkas) --}}
+            <col style="width: 10.0%;"> {{-- Kemungkinan Penjelasan (teks prioritas) --}}
+            <col style="width: 1.4%;">  {{-- LD (angka ringkas) --}}
+            <col style="width: 10.5%;"> {{-- Dampak Penjelasan (teks prioritas) --}}
+            <col style="width: 1.8%;">  {{-- Besaran Risiko (angka ringkas) --}}
+            <col style="width: 1.4%;">  {{-- LR (angka ringkas) --}}
+            <col style="width: 1.9%;">  {{-- Prioritas Risiko (angka ringkas) --}}
+            <col style="width: 2.5%;">  {{-- Keputusan Mitigasi --}}
+            <col style="width: 1.4%;">  {{-- Residual LK (angka ringkas) --}}
+            <col style="width: 1.4%;">  {{-- Residual LD (angka ringkas) --}}
+            <col style="width: 1.4%;">  {{-- Residual LR (angka ringkas) --}}
+            <col style="width: 9.5%;">  {{-- IRU Nama (teks prioritas) --}}
+            <col style="width: 3.8%;">  {{-- IRU Batasan Nilai --}}
         </colgroup>
         <thead>
             <tr>
@@ -269,25 +270,25 @@
                 <th rowspan="2">Sistem pengendalian<br>yang dilaksanakan</th>
                 <th colspan="2">Kemungkinan</th>
                 <th colspan="2">Dampak</th>
-                <th rowspan="2">Besaran<br>Risiko</th>
-                <th rowspan="2">LR</th>
-                <th rowspan="2">Prioritas<br>Risiko</th>
+                <th rowspan="2" class="num-col">BR</th>
+                <th rowspan="2" class="num-col">LR</th>
+                <th rowspan="2" class="num-col">Prio</th>
                 <th rowspan="2">Keputusan<br>Mitigasi</th>
                 <th colspan="3">Risiko<br>Residual<br>Harapan</th>
                 <th colspan="2">Indikator Risiko Utama (IRU)</th>
             </tr>
             <tr>
-                <th>No.</th>
+                <th class="num-col">No</th>
                 <th>Kejadian</th>
                 <th>Penyebab</th>
                 <th>Dampak</th>
-                <th>LK</th>
+                <th class="num-col">LK</th>
                 <th>Penjelasan</th>
-                <th>LD</th>
+                <th class="num-col">LD</th>
                 <th>Penjelasan</th>
-                <th>LK</th>
-                <th>LD</th>
-                <th>LR</th>
+                <th class="num-col">LK</th>
+                <th class="num-col">LD</th>
+                <th class="num-col">LR</th>
                 <th>Nama</th>
                 <th>Batasan<br>Nilai</th>
             </tr>
@@ -301,7 +302,7 @@
                 @endphp
                 <tr>
                     <td>{{ $r->sasaran }}</td>
-                    <td class="text-center">{{ $r->kode_risiko ?: $loop->iteration }}</td>
+                    <td class="num-col">{{ $r->kode_risiko ?: $loop->iteration }}</td>
                     <td>{{ $r->kejadian_risiko }}</td>
                     <td>{{ $r->penyebab ?: '-' }}</td>
                     <td>{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</td>

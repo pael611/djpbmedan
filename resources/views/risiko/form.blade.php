@@ -113,13 +113,82 @@
                 </div>
             </div>
 
-            {{-- Bagian 2: Penilaian Level & Tahun (e, f) --}}
+            {{-- Bagian 2: Penilaian Level, Kriteria Low Frequency Event, LR & Residual Harapan --}}
+            @php
+                $kriteriaTerpilih = collect(old('kriteria_kemungkinan', $risiko->kriteria_kemungkinan ?? []))
+                    ->map(fn ($v) => (int) $v)
+                    ->all();
+            @endphp
             <div class="space-y-4 border-t border-slate-100 pt-5">
-                <h2 class="text-sm font-bold text-[#005FAC]">2. Penilaian Level Risiko &amp; Tahun Berlaku</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">2. Penilaian Level Risiko, Penentuan LR &amp; Risiko Residual Harapan</h2>
+
+                {{-- Panduan Sistematis Tabel 2.2 Kriteria Kemungkinan (Low Frequency Event) --}}
+                <div class="rounded-xl border border-[#005FAC]/25 bg-[#F8FAFC] p-4" data-lfe-calculator>
+                    <input type="hidden" name="kriteria_kemungkinan_submitted" value="1">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="h-3.5 w-1 rounded-full bg-[#FAB715]"></span>
+                                <h3 class="text-xs font-bold text-[#005FAC]">Penentuan Sistematis Level Kemungkinan (Kriteria Low Frequency Event)</h3>
+                            </div>
+                            <p class="mt-0.5 text-[11px] text-slate-600">
+                                Centang kriteria historis yang <strong>Terpenuhi</strong>. Sistem otomatis menentukan level kemungkinan tertinggi yang terpenuhi dan menghitung Level Risiko (LR).
+                            </p>
+                        </div>
+                        <button type="button" id="btn-terapkan-lfe"
+                            class="inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-3 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
+                            Terapkan ke LK &amp; Penjelasan LK
+                        </button>
+                    </div>
+
+                    <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                        <table class="w-full border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-[#005FAC] text-white">
+                                    <th class="border-b border-r border-white/20 px-2.5 py-2 text-left font-semibold">Level Kemungkinan</th>
+                                    <th class="border-b border-r border-white/20 px-2.5 py-2 text-left font-semibold">Kriteria Low Frequency Event</th>
+                                    <th class="w-36 border-b border-white/20 px-2.5 py-2 text-center font-semibold">Pemenuhan Kriteria</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                @foreach (\App\Models\Risiko::KRITERIA_LOW_FREQUENCY_EVENT as $lvl => $info)
+                                    @php
+                                        $checkedLfe = in_array($lvl, $kriteriaTerpilih, true);
+                                    @endphp
+                                    <tr data-lfe-row="{{ $lvl }}" class="transition-colors">
+                                        <td class="border-r border-slate-200 px-2.5 py-2 font-semibold text-slate-800">
+                                            {{ $info['label'] }} ({{ $lvl }})
+                                        </td>
+                                        <td class="border-r border-slate-200 px-2.5 py-2 text-slate-700">
+                                            {{ $info['kriteria'] }}
+                                        </td>
+                                        <td class="px-2.5 py-2 text-center">
+                                            <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+                                                <input type="checkbox" name="kriteria_kemungkinan[]" value="{{ $lvl }}"
+                                                    data-lfe-check="{{ $lvl }}"
+                                                    data-lfe-label="{{ $info['label'] }}"
+                                                    data-lfe-kriteria="{{ $info['kriteria'] }}"
+                                                    @checked($checkedLfe)
+                                                    class="h-4 w-4 accent-[#005FAC]">
+                                                <span data-lfe-status="{{ $lvl }}" class="{{ $checkedLfe ? 'text-[#005FAC]' : 'text-slate-400' }}">
+                                                    {{ $checkedLfe ? 'Terpenuhi' : 'Tidak terpenuhi' }}
+                                                </span>
+                                            </label>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="lfe-summary" class="mt-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                        Belum ada kriteria yang dicentang. Centang kriteria yang terpenuhi atau pilih LK dan LD secara langsung di bawah.
+                    </div>
+                </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="k" class="mb-1 block text-sm font-medium text-slate-700">e. Level Kemungkinan</label>
+                        <label for="k" class="mb-1 block text-sm font-medium text-slate-700">e. Keputusan Level Kemungkinan (LK)</label>
                         <select id="k" name="level_kemungkinan" class="{{ $inputClass }}" required>
                             @for ($i = 1; $i <= 5; $i++)
                                 <option value="{{ $i }}" @selected(old('level_kemungkinan', $risiko->level_kemungkinan ?? 1) == $i)>
@@ -128,7 +197,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="d" class="mb-1 block text-sm font-medium text-slate-700">e. Level Dampak</label>
+                        <label for="d" class="mb-1 block text-sm font-medium text-slate-700">e. Keputusan Level Dampak (LD)</label>
                         <select id="d" name="level_dampak" class="{{ $inputClass }}" required>
                             @for ($i = 1; $i <= 5; $i++)
                                 <option value="{{ $i }}" @selected(old('level_dampak', $risiko->level_dampak ?? 1) == $i)>{{ $labelDampak[$i] }}</option>
@@ -138,11 +207,51 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm">
-                    <span class="text-slate-600">Hasil Besaran &amp; Selera Risiko</span>
+                    <span class="text-slate-600">Hasil Besaran Risiko, Level Risiko (LR) &amp; Selera</span>
                     <span class="inline-flex items-center gap-2 font-bold text-slate-900">
                         <span id="preview-dot" class="h-3 w-3 rounded-full"></span>
                         <span id="preview"></span>
                     </span>
+                </div>
+
+                {{-- Risiko Residual Harapan (Target Pasca-Mitigasi) --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-bold text-[#005FAC]">Risiko Residual Harapan (Target Pasca-Mitigasi)</h3>
+                            <p class="text-[11px] text-slate-500">Diisi Admin sebagai target penurunan risiko akhir tahun. Otomatis tampil di kolom terakhir Dashboard Master &amp; PDF Profil.</p>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800">
+                            <span id="residual-preview-dot" class="h-2.5 w-2.5 rounded-full bg-slate-300"></span>
+                            <span id="residual-preview">Belum diisi</span>
+                        </span>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <div>
+                            <label for="residual_lk" class="mb-1 block text-xs font-medium text-slate-700">Residual LK (Kemungkinan)</label>
+                            <select id="residual_lk" name="residual_lk" class="{{ $inputClass }}">
+                                <option value="">Tidak diisi</option>
+                                @for ($i = 1; $i <= 5; $i++)
+                                    <option value="{{ $i }}" @selected((int) old('residual_lk', $risiko->residual_lk) === $i)>{{ $labelKemungkinan[$i] }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div>
+                            <label for="residual_ld" class="mb-1 block text-xs font-medium text-slate-700">Residual LD (Dampak)</label>
+                            <select id="residual_ld" name="residual_ld" class="{{ $inputClass }}">
+                                <option value="">Tidak diisi</option>
+                                @for ($i = 1; $i <= 5; $i++)
+                                    <option value="{{ $i }}" @selected((int) old('residual_ld', $risiko->residual_ld) === $i)>{{ $labelDampak[$i] }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div>
+                            <label for="residual_lr_display" class="mb-1 block text-xs font-medium text-slate-700">Residual LR (Otomatis)</label>
+                            <input id="residual_lr_display" type="text" readonly
+                                value="{{ $risiko->residual_lr ? 'LR 0' . $risiko->residual_lr : '-' }}"
+                                class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -323,20 +432,129 @@
             b >= 6 ? ['#1B5E20', 'Rendah · Area Penerimaan'] :
             ['#0D47A1', 'Sangat Rendah · Area Penerimaan'];
 
+        function hitungLevelRisiko(besaran) {
+            if (besaran >= 20) return 5;
+            if (besaran >= 16) return 4;
+            if (besaran >= 12) return 3;
+            if (besaran >= 6) return 2;
+            return 1;
+        }
+
         function hitung() {
             const kemungkinan = Number(document.getElementById('k').value);
             const dampak = Number(document.getElementById('d').value);
             const b = hitungBesaranRisiko(kemungkinan, dampak);
+            const lr = hitungLevelRisiko(b);
             const [bg, label] = warna(b);
             const el = document.getElementById('preview');
             const dot = document.getElementById('preview-dot');
-            el.textContent = b + ' | ' + label;
+            el.textContent = 'Besaran ' + b + ' · LR 0' + lr + ' | ' + label;
             if (dot) dot.style.backgroundColor = bg;
         }
 
+        function hitungResidual() {
+            const lkEl = document.getElementById('residual_lk');
+            const ldEl = document.getElementById('residual_ld');
+            const lrDisplay = document.getElementById('residual_lr_display');
+            const prev = document.getElementById('residual-preview');
+            const dot = document.getElementById('residual-preview-dot');
+            if (!lkEl || !ldEl) return;
+            const lk = Number(lkEl.value);
+            const ld = Number(ldEl.value);
+            if (lk >= 1 && lk <= 5 && ld >= 1 && ld <= 5) {
+                const b = hitungBesaranRisiko(lk, ld);
+                const lr = hitungLevelRisiko(b);
+                const [bg, label] = warna(b);
+                if (lrDisplay) lrDisplay.value = 'LR 0' + lr;
+                if (prev) prev.textContent = 'Besaran ' + b + ' · LR 0' + lr + ' (' + label.split(' · ')[0] + ')';
+                if (dot) dot.style.backgroundColor = bg;
+            } else {
+                if (lrDisplay) lrDisplay.value = '-';
+                if (prev) prev.textContent = 'Belum diisi';
+                if (dot) dot.style.backgroundColor = '#CBD5E1';
+            }
+        }
+
+        function syncLfeCalculator() {
+            const checks = Array.from(document.querySelectorAll('[data-lfe-check]'));
+            if (!checks.length) return null;
+            const terpenuhi = [];
+            checks.forEach((cb) => {
+                const lvl = Number(cb.getAttribute('data-lfe-check'));
+                const statusEl = document.querySelector('[data-lfe-status="' + lvl + '"]');
+                const rowEl = document.querySelector('[data-lfe-row="' + lvl + '"]');
+                if (statusEl) {
+                    statusEl.textContent = cb.checked ? 'Terpenuhi' : 'Tidak terpenuhi';
+                    statusEl.className = cb.checked ? 'text-[#005FAC]' : 'text-slate-400';
+                }
+                if (rowEl) {
+                    rowEl.classList.remove('bg-[#FAB715]/25', 'bg-slate-100');
+                }
+                if (cb.checked) {
+                    terpenuhi.push({
+                        level: lvl,
+                        label: cb.getAttribute('data-lfe-label'),
+                        kriteria: cb.getAttribute('data-lfe-kriteria'),
+                    });
+                }
+            });
+
+            const summaryEl = document.getElementById('lfe-summary');
+            if (!terpenuhi.length) {
+                if (summaryEl) {
+                    summaryEl.innerHTML = 'Belum ada kriteria yang dicentang. Centang kriteria yang terpenuhi atau pilih LK dan LD secara langsung di bawah.';
+                }
+                return null;
+            }
+
+            const tertinggi = terpenuhi.reduce((max, item) => (item.level > max.level ? item : max), terpenuhi[0]);
+            const topRow = document.querySelector('[data-lfe-row="' + tertinggi.level + '"]');
+            if (topRow) {
+                topRow.classList.add('bg-[#FAB715]/25');
+            }
+
+            const ldNow = Number(document.getElementById('d')?.value || 1);
+            const besaranEst = hitungBesaranRisiko(tertinggi.level, ldNow);
+            const lrEst = hitungLevelRisiko(besaranEst);
+            const daftarLabel = terpenuhi.map((t) => t.label + ' (' + t.level + ')').join(', ');
+
+            if (summaryEl) {
+                summaryEl.innerHTML = 'Kondisi terpenuhi: <strong>' + daftarLabel + '</strong>. '
+                    + 'Level Kemungkinan tertinggi yang terpenuhi: <strong class="text-[#005FAC]">Level ' + tertinggi.level + ' (' + tertinggi.label + ')</strong> '
+                    + '| Estimasi bersama LD ' + ldNow + ': <strong>Besaran ' + besaranEst + ' (LR 0' + lrEst + ')</strong>.';
+            }
+            return tertinggi;
+        }
+
         document.getElementById('k').addEventListener('change', hitung);
-        document.getElementById('d').addEventListener('change', hitung);
+        document.getElementById('d').addEventListener('change', () => {
+            hitung();
+            syncLfeCalculator();
+        });
+        document.getElementById('residual_lk')?.addEventListener('change', hitungResidual);
+        document.getElementById('residual_ld')?.addEventListener('change', hitungResidual);
+        document.querySelectorAll('[data-lfe-check]').forEach((cb) => {
+            cb.addEventListener('change', syncLfeCalculator);
+        });
+        document.getElementById('btn-terapkan-lfe')?.addEventListener('click', () => {
+            const tertinggi = syncLfeCalculator();
+            if (!tertinggi) return;
+            const kEl = document.getElementById('k');
+            if (kEl) {
+                kEl.value = String(tertinggi.level);
+                hitung();
+            }
+            const penjelasanLkEl = document.querySelector('textarea[name="penjelasan_lk"]');
+            if (penjelasanLkEl) {
+                penjelasanLkEl.value = 'Berdasarkan kriteria Low Frequency Event, level kemungkinan tertinggi yang terpenuhi adalah Level '
+                    + tertinggi.level + ' (' + tertinggi.label + ': ' + tertinggi.kriteria + '). '
+                    + 'Mempertimbangkan data historis, status IRU, dan keputusan pimpinan UPR, ditetapkan LK pada level ' + tertinggi.level + '.';
+            }
+        });
+
         hitung();
+        hitungResidual();
+        syncLfeCalculator();
 
         // Update dinamis label P($tahun)
         const tahunInput = document.getElementById('tahun');

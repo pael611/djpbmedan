@@ -87,6 +87,33 @@ class Risiko extends Model
         'Operasional' => 6,
     ];
 
+    /**
+     * Tabel 2.2 Kriteria Kemungkinan (Kolom 4: Low Frequency Event) Kemenkeu.
+     * Penentuan LK sistematis menggunakan level tertinggi yang terpenuhi.
+     */
+    public const KRITERIA_LOW_FREQUENCY_EVENT = [
+        1 => [
+            'label' => 'Hampir tidak terjadi',
+            'kriteria' => '≤ 1 kejadian dalam lebih dari 60 bulan (5 tahun) terakhir',
+        ],
+        2 => [
+            'label' => 'Jarang terjadi',
+            'kriteria' => 'Minimal 1 kejadian dalam 60 bulan (5 tahun) terakhir',
+        ],
+        3 => [
+            'label' => 'Kadang terjadi',
+            'kriteria' => 'Minimal 1 kejadian dalam 36 bulan (3 tahun) terakhir',
+        ],
+        4 => [
+            'label' => 'Sering terjadi',
+            'kriteria' => 'Minimal 1 kejadian dalam 24 bulan (2 tahun) terakhir',
+        ],
+        5 => [
+            'label' => 'Hampir pasti terjadi',
+            'kriteria' => 'Minimal 1 kejadian dalam 12 bulan (1 tahun) terakhir',
+        ],
+    ];
+
     public const JENIS_RISIKO = [
         'downside' => 'Downside Risk',
         'upside' => 'Upside Risk',
@@ -266,6 +293,7 @@ class Risiko extends Model
             'residual_lk' => 'integer',
             'residual_ld' => 'integer',
             'residual_lr' => 'integer',
+            'kriteria_kemungkinan' => 'array',
         ];
     }
 
@@ -278,7 +306,7 @@ class Risiko extends Model
         'triwulan', 'tahun', 'is_aktif', 'kategori_risiko', 'area_dampak',
         'bobot_area_dampak', 'urutan_judgement',
         'kode_risiko', 'level_risiko', 'prioritas_risiko', 'keputusan_mitigasi',
-        'residual_lk', 'residual_ld', 'residual_lr',
+        'residual_lk', 'residual_ld', 'residual_lr', 'kriteria_kemungkinan',
         'penyebab', 'sistem_pengendalian', 'penjelasan_lk', 'penjelasan_ld',
         'lk_awal', 'ld_awal',
     ];
@@ -303,10 +331,26 @@ class Risiko extends Model
                 $risiko->nilai_tahun_sebelumnya = $risiko->besaran_risiko;
             }
 
+            if ($risiko->residual_lk !== null && $risiko->residual_ld !== null) {
+                $besaranResidual = self::hitungBesaran((int) $risiko->residual_lk, (int) $risiko->residual_ld);
+                $risiko->residual_lr = self::hitungLevelRisiko($besaranResidual);
+            } elseif ($risiko->residual_lk === null && $risiko->residual_ld === null) {
+                $risiko->residual_lr = null;
+            }
+
             if ($risiko->bobot_area_dampak && ! $risiko->area_dampak) {
                 $risiko->area_dampak = self::areaDampakUntuk((int) $risiko->bobot_area_dampak);
             }
         });
+    }
+
+    public function besaranResidualHarapan(): ?int
+    {
+        if ($this->residual_lk === null || $this->residual_ld === null) {
+            return null;
+        }
+
+        return self::hitungBesaran((int) $this->residual_lk, (int) $this->residual_ld);
     }
 
     // ---------- Relasi ----------

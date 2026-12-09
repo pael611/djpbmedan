@@ -32,6 +32,11 @@ class RisikoController extends Controller
             'sistem_pengendalian' => ['nullable', 'string'],
             'penjelasan_lk' => ['nullable', 'string'],
             'penjelasan_ld' => ['nullable', 'string'],
+            'kriteria_kemungkinan' => ['nullable', 'array'],
+            'kriteria_kemungkinan.*' => ['integer', 'between:1,5'],
+            'residual_lk' => ['nullable', 'integer', 'between:1,5'],
+            'residual_ld' => ['nullable', 'integer', 'between:1,5'],
+            'residual_lr' => ['nullable', 'integer', 'between:1,5'],
             'jenis_risiko' => ['required', Rule::in(array_keys(Risiko::JENIS_RISIKO))],
             'level_kemungkinan' => ['required', 'integer', 'between:1,5'],
             'level_dampak' => ['required', 'integer', 'between:1,5'],
@@ -182,6 +187,15 @@ class RisikoController extends Controller
             $data['iru_batas_aman_bawah']
         );
 
+        if (array_key_exists('kriteria_kemungkinan', $data)) {
+            $data['kriteria_kemungkinan'] = collect($data['kriteria_kemungkinan'] ?? [])
+                ->map(fn ($v) => (int) $v)
+                ->filter(fn ($v) => $v >= 1 && $v <= 5)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+        }
         $risiko = Risiko::create($data);
 
         if ($request->user()->isAdministrator() && $nilaiAwalTahun !== null) {
@@ -373,10 +387,22 @@ class RisikoController extends Controller
             $data['iru_batas_aman_bawah']
         );
 
+        if ($request->has('kriteria_kemungkinan_submitted')) {
+            $data['kriteria_kemungkinan'] = collect($data['kriteria_kemungkinan'] ?? [])
+                ->map(fn ($v) => (int) $v)
+                ->filter(fn ($v) => $v >= 1 && $v <= 5)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+        }
+
         $sebelum = $risiko->only([
             'bidang_id', 'kejadian_risiko', 'sasaran', 'jenis_risiko',
-            'level_kemungkinan', 'level_dampak', 'besaran_risiko', 'nilai_tahun_sebelumnya',
-            'is_aktif', 'kategori_risiko', 'area_dampak', 'bobot_area_dampak', 'urutan_judgement',
+            'level_kemungkinan', 'level_dampak', 'besaran_risiko', 'level_risiko',
+            'residual_lk', 'residual_ld', 'residual_lr', 'kriteria_kemungkinan',
+            'nilai_tahun_sebelumnya', 'is_aktif', 'kategori_risiko',
+            'area_dampak', 'bobot_area_dampak', 'urutan_judgement',
         ]);
 
         $risiko->update($data);

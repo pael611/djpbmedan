@@ -233,8 +233,9 @@
                         <div>
                             <h2 class="text-base font-bold text-[#005FAC]">Daftar Kejadian Risiko (Urut Prioritas)</h2>
                             <p class="mt-0.5 text-xs text-slate-500">
-                                <strong>{{ $labelAwalTahun }}</strong> = nilai awal tahun berjalan ·
-                                <strong>Q1–Q4</strong> = nilai bulan terbaru per kuartal (kosong jika belum ada isian).
+                                <strong>{{ $labelAwalTahun }}</strong> = nilai awal tahun ·
+                                <strong>Q1-Q4</strong> = nilai bulan terbaru per kuartal ·
+                                <strong>Residual</strong> = Risiko Residual Harapan (Besaran &amp; LK/LD/LR).
                             </p>
                         </div>
 
@@ -266,7 +267,8 @@
                                     <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q1</th>
                                     <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q2</th>
                                     <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q3</th>
-                                    <th class="w-11 border-b border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q4</th>
+                                    <th class="w-11 border-b border-r border-white/20 px-1.5 py-2 text-center text-xs font-semibold">Q4</th>
+                                    <th class="w-16 border-b border-white/20 bg-[#004b8a] px-1.5 py-2 text-center text-xs font-semibold" title="Risiko Residual Harapan">Residual Harapan</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -327,11 +329,28 @@
                                                     ? $warnaSel[$kodeQ] ?? ''
                                                     : 'background-color: #F8FAFC; color: #94A3B8;';
                                             @endphp
-                                            <td class="border-b {{ $q < 4 ? 'border-r' : '' }} border-white px-1.5 py-2 text-center text-xs font-bold"
+                                            <td class="border-b border-r border-white px-1.5 py-2 text-center text-xs font-bold"
                                                 style="{{ $styleQ }}">
                                                 {{ $valQ ?? '-' }}
                                             </td>
                                         @endfor
+                                        @php
+                                            $resBesaran = $item['residual_besaran'] ?? null;
+                                            $kodeRes = $item['klasifikasi_residual']['kode'] ?? null;
+                                            $styleRes = $kodeRes
+                                                ? ($warnaSel[$kodeRes] ?? '')
+                                                : 'background-color: #F8FAFC; color: #94A3B8;';
+                                        @endphp
+                                        <td class="border-b border-white px-1.5 py-1.5 text-center text-xs font-bold leading-tight"
+                                            style="{{ $styleRes }}"
+                                            title="Risiko Residual Harapan: LK {{ $item['residual_lk'] ?? '-' }}, LD {{ $item['residual_ld'] ?? '-' }}, LR {{ $item['residual_lr'] ?? '-' }}">
+                                            @if ($resBesaran !== null)
+                                                <div>{{ $resBesaran }}</div>
+                                                <div class="text-[9px] font-medium opacity-85">{{ $item['residual_lk'] }}/{{ $item['residual_ld'] }} · LR{{ $item['residual_lr'] }}</div>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

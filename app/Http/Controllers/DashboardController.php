@@ -159,6 +159,7 @@ class DashboardController extends Controller
             $urutanKategori = $kategori ? (Risiko::KATEGORI_RISIKO[$kategori] ?? 7) : 7;
             $urutanJudgement = (int) ($risikoUtama?->urutan_judgement ?? 9999);
 
+            $residualBesaran = $risikoUtama?->besaranResidualHarapan();
             $daftarKejadian[] = [
                 'no' => array_search($namaKejadian, Risiko::DAFTAR_KEJADIAN_RISIKO, true) ?: $nomorIndex,
                 'kejadian_risiko' => $namaKejadian,
@@ -168,6 +169,11 @@ class DashboardController extends Controller
                 'nilai_kuartal' => $nilaiKuartalAktif,
                 'klasifikasi_kuartal' => $nilaiKuartalAktif ? Risiko::klasifikasi($nilaiKuartalAktif) : null,
                 'kuartal' => $nilaiPerKuartal,
+                'residual_lk' => $risikoUtama?->residual_lk,
+                'residual_ld' => $risikoUtama?->residual_ld,
+                'residual_lr' => $risikoUtama?->residual_lr,
+                'residual_besaran' => $residualBesaran,
+                'klasifikasi_residual' => $residualBesaran ? Risiko::klasifikasi($residualBesaran) : null,
                 'risiko_id' => $risikoUtama?->id,
                 'area_dampak' => $risikoUtama?->area_dampak ?? ($profil['area_dampak'] ?? null),
                 'kategori_risiko' => $kategori,
