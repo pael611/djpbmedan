@@ -134,7 +134,7 @@ class FormulirGateAndMultiEvidenceTest extends TestCase
         $this->actingAs($pic)->get(route('rencana.evidence', ['rencana' => $rencanaBaru, 'index' => 4]))->assertOk();
 
         // Setelah PIC menambah rencana, sinkronisasi mengubah formulir ke pending -> approve kembali oleh Admin sebelum uji progres & IRU
-        $formulir->update(['status_verifikasi' => 'approved']);
+        $formulir->refresh()->update(['status_verifikasi' => 'approved']);
 
         $this->actingAs($pic)->post(route('progres.store', $rencana), [
             'bulan' => 3,
