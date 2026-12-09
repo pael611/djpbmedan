@@ -40,7 +40,7 @@
             vertical-align: top;
         }
 
-        /* Tabel utama Formulir Mitigasi — header otomatis berulang di tiap halaman & baris tidak terpotong */
+        /* Tabel utama Formulir Mitigasi | header otomatis berulang di tiap halaman & baris tidak terpotong */
         table.mitigasi {
             border-collapse: collapse;
             table-layout: fixed;
@@ -173,7 +173,7 @@
         <tr>
             <td style="width: 18%;">Unit Organisasi</td>
             <td style="width: 2%;">:</td>
-            <td>KANTOR WILAYAH DIREKTORAT JENDERAL PERBENDAHARAAN PROVINSI SUMATERA UTARA{{ $bidangFilter ? ' — ' . strtoupper($bidangFilter->nama) : '' }}</td>
+            <td>KANTOR WILAYAH DIREKTORAT JENDERAL PERBENDAHARAAN PROVINSI SUMATERA UTARA{{ $bidangFilter ? ' | ' . strtoupper($bidangFilter->nama) : '' }}</td>
         </tr>
         <tr>
             <td>Periode Penetapan</td>
@@ -215,54 +215,54 @@
                 <tr>
                     <td class="col-no">{{ $r->kode_risiko ?: $loop->iteration }}</td>
                     <td class="col-kejadian">{{ $r->kejadian_risiko }}</td>
-                    <td class="col-opsi">{{ $fm?->opsi_mitigasi ?: '—' }}</td>
+                    <td class="col-opsi">{{ $fm?->opsi_mitigasi ?: '-' }}</td>
                     <td class="col-aksi">
                         @forelse ($aksiLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                     <td class="col-output">
                         @forelse ($outputLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                     <td class="col-target">
                         @forelse ($targetLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                     <td class="col-kendala">
                         @forelse ($kendalaLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                     <td class="col-sumber">
                         @forelse ($sumberLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                     <td class="col-jadwal">
                         @forelse ($jadwalLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                     <td class="col-pj">
                         @forelse ($pjLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
-                            <span>—</span>
+                            <span>-</span>
                         @endforelse
                     </td>
                 </tr>

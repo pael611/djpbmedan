@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Masuk — PARIBAN')
+@section('title', 'Masuk | PARIBAN')
 @section('content')
     <section class="flex min-h-[calc(100vh-8rem)] items-center justify-center px-2 py-8">
         <div

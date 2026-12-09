@@ -5,7 +5,7 @@
         {{-- Header --}}
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Penetapan Kejadian Risiko &amp; IRU — Tahun {{ $tahun }}</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Penetapan Kejadian Risiko &amp; IRU | Tahun {{ $tahun }}</h1>
                 <p class="mt-0.5 text-sm text-slate-500">Tetapkan kejadian risiko yang berlaku selama 1 tahun (4 triwulan), pastikan nilai IRU terisi, lalu assign ke bidang penanggung jawab.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -65,8 +65,8 @@
                                         {{ $r->kejadian_risiko }}
                                     </a>
                                     <p class="mt-0.5 text-xs text-slate-500">
-                                        {{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}
-                                        · {{ $r->kategori_risiko ?? '—' }}
+                                        {{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}
+                                        · {{ $r->kategori_risiko ?? '-' }}
                                     </p>
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3">

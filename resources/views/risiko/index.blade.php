@@ -109,7 +109,7 @@
                                                         {{ $evalBulanM->besaran_risiko }}
                                                     </span>
                                                 @else
-                                                    <span class="text-xs text-slate-300">—</span>
+                                                    <span class="text-xs text-slate-300">-</span>
                                                 @endif
                                             </td>
                                         @endfor
@@ -170,8 +170,8 @@
                                         </p>
                                     </td>
                                     <td class="px-4 py-3 text-xs text-slate-600">
-                                        <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '—' }}</div>
-                                        <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}</div>
+                                        <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '-' }}</div>
+                                        <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</div>
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3">
                                         <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">

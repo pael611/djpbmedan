@@ -15,18 +15,18 @@
         ];
 
         $labelKemungkinan = [
-            1 => '1 — Sangat Jarang',
-            2 => '2 — Jarang',
-            3 => '3 — Kadang Terjadi',
-            4 => '4 — Sering Terjadi',
-            5 => '5 — Hampir Pasti',
+            1 => '1 | Sangat Jarang',
+            2 => '2 | Jarang',
+            3 => '3 | Kadang Terjadi',
+            4 => '4 | Sering Terjadi',
+            5 => '5 | Hampir Pasti',
         ];
         $labelDampak = [
-            1 => '1 — Tidak Signifikan',
-            2 => '2 — Minor',
-            3 => '3 — Moderat',
-            4 => '4 — Signifikan',
-            5 => '5 — Sangat Signifikan',
+            1 => '1 | Tidak Signifikan',
+            2 => '2 | Minor',
+            3 => '3 | Moderat',
+            4 => '4 | Signifikan',
+            5 => '5 | Sangat Signifikan',
         ];
 
         $inputClass =
@@ -269,7 +269,7 @@
             {{-- Tombol Aksi --}}
             <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <summary class="cursor-pointer text-sm font-semibold text-[#005FAC]">
-                    Detail Naratif Profil Risiko (Opsional — untuk Export PDF Profil 18 Kolom)
+                    Detail Naratif Profil Risiko (Opsional, untuk Export PDF Profil 18 Kolom)
                 </summary>
                 <div class="mt-3 grid gap-3 md:grid-cols-2">
                     <label class="block text-xs font-medium text-slate-600">Penyebab Risiko
@@ -330,7 +330,7 @@
             const [bg, label] = warna(b);
             const el = document.getElementById('preview');
             const dot = document.getElementById('preview-dot');
-            el.textContent = b + ' — ' + label;
+            el.textContent = b + ' | ' + label;
             if (dot) dot.style.backgroundColor = bg;
         }
 

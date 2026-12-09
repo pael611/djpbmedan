@@ -275,7 +275,7 @@
                         <div class="section-title">Besaran/Level Risiko Aktual s.d. {{ $bulanAktual }} {{ $tahunAktual }}</div>
                         <div class="section-content">
                             <div class="risk-level">
-                                {{ $risiko->besaran_risiko }} — {{ $risiko->klasifikasi['label'] }}
+                                {{ $risiko->besaran_risiko }} | {{ $risiko->klasifikasi['label'] }}
                             </div>
                             <p>
                                 Besaran risiko aktual adalah {{ $risiko->besaran_risiko }},

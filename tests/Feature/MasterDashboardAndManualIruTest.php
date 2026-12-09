@@ -67,7 +67,7 @@ class MasterDashboardAndManualIruTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertSee('Matriks Analisis Risiko 5×5 — September 2026')
+            ->assertSee('Matriks Analisis Risiko 5×5 | September 2026')
             ->assertSee('Daftar Kejadian Risiko')
             ->assertSee('P26')
             ->assertSee('Q3')

@@ -48,7 +48,7 @@
             padding: 3px 5px;
         }
 
-        /* Tabel 18 Kolom Resmi INCRIMA — header otomatis berulang di setiap halaman & baris tidak terpotong */
+        /* Tabel 18 Kolom Resmi INCRIMA | header otomatis berulang di setiap halaman & baris tidak terpotong */
         table.profil {
             border-collapse: collapse;
             table-layout: fixed;
@@ -86,7 +86,14 @@
 
         table.profil td {
             font-size: 6.2px;
+            padding: 2.5px 3.5px;
             vertical-align: top;
+        }
+
+        table.profil td.num-col,
+        table.profil th.num-col {
+            padding: 2px 1.5px;
+            text-align: center;
         }
 
         .text-center {
@@ -221,7 +228,7 @@
         <tr>
             <td style="width: 16%;">Unit Organisasi</td>
             <td style="width: 1.5%;">:</td>
-            <td>KANTOR WILAYAH DIREKTORAT JENDERAL PERBENDAHARAAN PROVINSI SUMATERA UTARA{{ $bidangFilter ? ' — ' . strtoupper($bidangFilter->nama) : '' }}</td>
+            <td>KANTOR WILAYAH DIREKTORAT JENDERAL PERBENDAHARAAN PROVINSI SUMATERA UTARA{{ $bidangFilter ? ' | ' . strtoupper($bidangFilter->nama) : '' }}</td>
         </tr>
         <tr>
             <td>Periode Penetapan</td>
@@ -233,26 +240,26 @@
     <div class="section-heading">1. Profil Risiko</div>
     <table class="profil">
         <colgroup>
-            <col style="width: 6.2%;">  {{-- Sasaran Organisasi --}}
-            <col style="width: 2.3%;">  {{-- No. --}}
-            <col style="width: 7.2%;">  {{-- Kejadian --}}
-            <col style="width: 9.2%;">  {{-- Penyebab --}}
-            <col style="width: 4.8%;">  {{-- Dampak --}}
-            <col style="width: 4.5%;">  {{-- Kategori Risiko --}}
-            <col style="width: 9.2%;">  {{-- Sistem pengendalian --}}
-            <col style="width: 2.0%;">  {{-- LK --}}
-            <col style="width: 8.5%;">  {{-- Penjelasan LK --}}
-            <col style="width: 2.0%;">  {{-- LD --}}
-            <col style="width: 9.5%;">  {{-- Penjelasan LD --}}
-            <col style="width: 2.8%;">  {{-- Besaran Risiko --}}
-            <col style="width: 2.0%;">  {{-- LR --}}
-            <col style="width: 2.8%;">  {{-- Prioritas Risiko --}}
-            <col style="width: 3.8%;">  {{-- Keputusan Mitigasi --}}
-            <col style="width: 2.0%;">  {{-- Residual LK --}}
-            <col style="width: 2.0%;">  {{-- Residual LD --}}
-            <col style="width: 2.0%;">  {{-- Residual LR --}}
-            <col style="width: 11.7%;"> {{-- IRU Nama --}}
-            <col style="width: 5.5%;">  {{-- IRU Batasan Nilai --}}
+            <col style="width: 7.5%;">  {{-- Sasaran Organisasi (narasi >= 2x) --}}
+            <col style="width: 2.0%;">  {{-- No. --}}
+            <col style="width: 8.5%;">  {{-- Kejadian (narasi >= 2x) --}}
+            <col style="width: 11.0%;"> {{-- Penyebab (narasi >= 2x) --}}
+            <col style="width: 6.5%;">  {{-- Dampak (narasi >= 2x) --}}
+            <col style="width: 3.2%;">  {{-- Kategori Risiko --}}
+            <col style="width: 11.0%;"> {{-- Sistem pengendalian yang dilaksanakan (narasi >= 2x) --}}
+            <col style="width: 1.7%;">  {{-- LK --}}
+            <col style="width: 9.5%;">  {{-- Kemungkinan Penjelasan (narasi >= 2x) --}}
+            <col style="width: 1.7%;">  {{-- LD --}}
+            <col style="width: 10.0%;"> {{-- Dampak Penjelasan (narasi >= 2x) --}}
+            <col style="width: 2.2%;">  {{-- Besaran Risiko --}}
+            <col style="width: 1.7%;">  {{-- LR --}}
+            <col style="width: 2.2%;">  {{-- Prioritas Risiko --}}
+            <col style="width: 2.8%;">  {{-- Keputusan Mitigasi --}}
+            <col style="width: 1.7%;">  {{-- Residual LK --}}
+            <col style="width: 1.7%;">  {{-- Residual LD --}}
+            <col style="width: 1.7%;">  {{-- Residual LR --}}
+            <col style="width: 9.5%;">  {{-- IRU Nama (narasi >= 2x) --}}
+            <col style="width: 3.9%;">  {{-- IRU Batasan Nilai --}}
         </colgroup>
         <thead>
             <tr>
@@ -290,32 +297,32 @@
                 @php
                     $r = $it['risiko'];
                     $mitigasiYa = $r->keputusan_mitigasi === null ? true : (bool) $r->keputusan_mitigasi;
-                    $formatDuaDigit = fn (?int $val): string => $val !== null ? str_pad((string) $val, 2, '0', STR_PAD_LEFT) : '—';
+                    $formatDuaDigit = fn (?int $val): string => $val !== null ? str_pad((string) $val, 2, '0', STR_PAD_LEFT) : '-';
                 @endphp
                 <tr>
                     <td>{{ $r->sasaran }}</td>
                     <td class="text-center">{{ $r->kode_risiko ?: $loop->iteration }}</td>
                     <td>{{ $r->kejadian_risiko }}</td>
-                    <td>{{ $r->penyebab ?: '—' }}</td>
-                    <td>{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}</td>
-                    <td>{{ $r->kategori_risiko ?: '—' }}</td>
-                    <td>{{ $r->sistem_pengendalian ?: '—' }}</td>
-                    <td class="text-center">{{ $formatDuaDigit($it['lk']) }}</td>
-                    <td>{{ $r->penjelasan_lk ?: '—' }}</td>
-                    <td class="text-center">{{ $formatDuaDigit($it['ld']) }}</td>
-                    <td>{{ $r->penjelasan_ld ?: '—' }}</td>
-                    <td class="text-center"><strong>{{ $it['besaran'] }}</strong></td>
-                    <td class="text-center">{{ $formatDuaDigit($it['lr']) }}</td>
-                    <td class="text-center">{{ $r->prioritas_risiko ?: '—' }}</td>
-                    <td class="text-center">{{ $mitigasiYa ? 'Ya' : 'Tidak' }}</td>
-                    <td class="text-center">{{ $formatDuaDigit($r->residual_lk) }}</td>
-                    <td class="text-center">{{ $formatDuaDigit($r->residual_ld) }}</td>
-                    <td class="text-center">{{ $formatDuaDigit($r->residual_lr) }}</td>
+                    <td>{{ $r->penyebab ?: '-' }}</td>
+                    <td>{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</td>
+                    <td>{{ $r->kategori_risiko ?: '-' }}</td>
+                    <td>{{ $r->sistem_pengendalian ?: '-' }}</td>
+                    <td class="num-col">{{ $formatDuaDigit($it['lk']) }}</td>
+                    <td>{{ $r->penjelasan_lk ?: '-' }}</td>
+                    <td class="num-col">{{ $formatDuaDigit($it['ld']) }}</td>
+                    <td>{{ $r->penjelasan_ld ?: '-' }}</td>
+                    <td class="num-col"><strong>{{ $it['besaran'] }}</strong></td>
+                    <td class="num-col">{{ $formatDuaDigit($it['lr']) }}</td>
+                    <td class="num-col">{{ $r->prioritas_risiko ?: '-' }}</td>
+                    <td class="num-col">{{ $mitigasiYa ? 'Ya' : 'Tidak' }}</td>
+                    <td class="num-col">{{ $formatDuaDigit($r->residual_lk) }}</td>
+                    <td class="num-col">{{ $formatDuaDigit($r->residual_ld) }}</td>
+                    <td class="num-col">{{ $formatDuaDigit($r->residual_lr) }}</td>
                     <td>
                         @forelse ($r->indikatorIru as $iru)
                             <div style="margin-bottom: 2px;">{{ $iru->nama_indikator }}</div>
                         @empty
-                            <span class="muted">—</span>
+                            <span class="muted">-</span>
                         @endforelse
                     </td>
                     <td>
@@ -324,7 +331,14 @@
                                 @if ($iru->batas_atas !== null)
                                     <div>BA:{{ rtrim(rtrim(number_format((float) $iru->batas_atas, 2, '.', ''), '0'), '.') }}</div>
                                 @endif
-                                @if ($iru->batas_aman !== null)
+                                @if ($iru->polarisasi === 'stabilize')
+                                    @if ($iru->batas_aman_atas !== null)
+                                        <div>BM(A):{{ rtrim(rtrim(number_format((float) $iru->batas_aman_atas, 2, '.', ''), '0'), '.') }}</div>
+                                    @endif
+                                    @if ($iru->batas_aman_bawah !== null)
+                                        <div>BM(B):{{ rtrim(rtrim(number_format((float) $iru->batas_aman_bawah, 2, '.', ''), '0'), '.') }}</div>
+                                    @endif
+                                @elseif ($iru->batas_aman !== null)
                                     <div>BM:{{ rtrim(rtrim(number_format((float) $iru->batas_aman, 2, '.', ''), '0'), '.') }}</div>
                                 @endif
                                 @if ($iru->batas_bawah !== null)
@@ -332,7 +346,7 @@
                                 @endif
                             </div>
                         @empty
-                            <span class="muted">—</span>
+                            <span class="muted">-</span>
                         @endforelse
                     </td>
                 </tr>

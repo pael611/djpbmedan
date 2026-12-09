@@ -283,7 +283,7 @@ class IruLedMonitoringTest extends TestCase
                 'tahun' => 2026,
             ]))
             ->assertOk()
-            ->assertSee('31/03/2026 — 15.0000 (Waspada)')
+            ->assertSee('31/03/2026 | 15.0000 (Waspada)')
             ->assertSee('LK 2 → 3');
     }
 

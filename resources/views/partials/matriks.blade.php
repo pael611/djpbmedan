@@ -32,7 +32,7 @@
                                 <div class="flex flex-wrap gap-1">
                                     @foreach ($matriks[$k][$d] as $r)
                                         <a href="{{ route('risiko.show', $r) }}"
-                                            title="{{ \App\Models\Risiko::JENIS_RISIKO[$r->jenis_risiko] }} — {{ $r->bidang->nama }}: {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 80) }}"
+                                            title="{{ \App\Models\Risiko::JENIS_RISIKO[$r->jenis_risiko] }} | {{ $r->bidang->nama }}: {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 80) }}"
                                             aria-label="{{ \App\Models\Risiko::JENIS_RISIKO[$r->jenis_risiko] }} ID {{ $r->id }}"
                                             data-jenis-risiko="{{ $r->jenis_risiko }}"
                                             @if ($r->jenis_risiko === 'downside') style="clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)" @endif

@@ -36,6 +36,40 @@
             </div>
         </div>
 
+        {{-- Panduan Alur Kerja Bidang (Praktis & Sistematis - Tema DJPb) --}}
+        <section class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="h-4 w-1 rounded-full bg-[#FAB715]"></span>
+                    <h2 class="text-sm font-bold text-[#005FAC]">Panduan Alur Kerja Bidang (3 Langkah)</h2>
+                </div>
+                <span class="text-xs text-slate-500">Semua input diverifikasi Admin agar data Kanwil tetap seragam</span>
+            </div>
+            <div class="grid gap-2.5 sm:grid-cols-3">
+                <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">1</span>
+                    <div>
+                        <div class="font-bold text-slate-900">Pilih Kejadian Risiko</div>
+                        <p class="mt-0.5 text-slate-600">Klik tombol <strong>Isi Sekarang</strong> pada kewajiban bulan ini atau pilih dari tabel di bawah.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">2</span>
+                    <div>
+                        <div class="font-bold text-slate-900">Isi Progres &amp; Realisasi IRU</div>
+                        <p class="mt-0.5 text-slate-600">Laporkan progres mitigasi bulanan, nilai aktual IRU, serta unggah bukti pendukung.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">3</span>
+                    <div>
+                        <div class="font-bold text-slate-900">Pantau Status Persetujuan</div>
+                        <p class="mt-0.5 text-slate-600">Data menunggu validasi Admin. Jika ada catatan perbaikan, segera perbaiki sebelum periode dikunci.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         {{-- Filter Periode --}}
         <div class="rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs">
             @include('partials.filter')
@@ -65,7 +99,7 @@
 
             @if ($progresDitolak->isNotEmpty())
                 <div class="mt-3 space-y-1.5 rounded-xl border border-red-200 bg-red-50/50 p-3">
-                    <div class="text-xs font-bold text-red-800">Progres Mitigasi Ditolak — Segera Perbaiki</div>
+                    <div class="text-xs font-bold text-red-800">Progres Mitigasi Ditolak: Segera Perbaiki</div>
                     @foreach ($progresDitolak as $itemTolak)
                         <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-100 bg-white px-3 py-2 text-xs">
                             <div class="min-w-0">
@@ -111,7 +145,7 @@
             <div class="min-w-0 lg:col-span-7">
                 @include('partials.matriks', [
                     'matriks' => $matriksSaatIni,
-                    'judul' => 'Matriks Risiko Bidang — ' . $labelPeriode,
+                    'judul' => 'Matriks Risiko Bidang | ' . $labelPeriode,
                 ])
             </div>
             <div class="space-y-3 lg:col-span-5">
@@ -144,7 +178,7 @@
             <section class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
                     <div>
-                        <h2 class="text-base font-bold text-[#005FAC]">Kejadian Risiko Bidang {{ $bidang->nama }} — Tahun {{ $tahunTabel }}</h2>
+                        <h2 class="text-base font-bold text-[#005FAC]">Kejadian Risiko Bidang {{ $bidang->nama }} | Tahun {{ $tahunTabel }}</h2>
                         <p class="text-xs text-slate-500">Titik = status progres mitigasi (hijau disetujui · kuning menunggu · merah ditolak) · Angka = besaran risiko bulanan dari Admin.</p>
                     </div>
                     <span class="text-xs text-slate-500">{{ $daftarRisikoTahun->count() }} risiko aktif</span>
@@ -215,7 +249,7 @@
                                                 @elseif ($adaRejected)
                                                     <span class="inline-block h-2 w-2 rounded-full bg-red-600"></span>
                                                 @elseif (! $evalBulanM)
-                                                    <span class="text-xs text-slate-300">—</span>
+                                                    <span class="text-xs text-slate-300">-</span>
                                                 @endif
                                                 @if ($evalBulanM && $klasM)
                                                     <span class="inline-flex min-w-[20px] items-center justify-center rounded px-1 py-0.5 text-[10px] font-bold leading-none {{ $klasM['teks'] }}"

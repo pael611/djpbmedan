@@ -20,7 +20,7 @@
         {{-- Header --}}
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi — {{ $labelPeriode }}</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi | {{ $labelPeriode }}</h1>
                 <p class="mt-0.5 text-sm text-slate-500">Menampilkan rencana &amp; progres mitigasi terverifikasi, beserta besaran risiko bulanan terkini.</p>
             </div>
             <a href="{{ route('risiko.export-profil-pdf', array_filter(['tahun' => $tahun, 'bulan' => $bulan, 'bidang_id' => request('bidang_id')])) }}"
@@ -55,7 +55,7 @@
                             <option value="">Pilih bidang</option>
                             @foreach ($bidangList as $bidang)
                                 <option value="{{ $bidang->kode }}" @selected($bidangPdf === $bidang->kode)>
-                                    {{ $bidang->kode }} — {{ $bidang->nama }}
+                                    {{ $bidang->kode }} | {{ $bidang->nama }}
                                 </option>
                             @endforeach
                         </select>
@@ -193,8 +193,8 @@
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5 text-xs text-slate-600"
                                             rowspan="{{ $total }}">
-                                            <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '—' }}</div>
-                                            <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '—') }}</div>
+                                            <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '-' }}</div>
+                                            <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</div>
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             @if ($r->proyeksi)
@@ -214,7 +214,7 @@
                                                     </div>
                                                 @endif
                                             @else
-                                                <span class="text-slate-400">—</span>
+                                                <span class="text-slate-400">-</span>
                                             @endif
                                         </td>
                                     @endif
@@ -240,13 +240,13 @@
                                                     </div>
                                                 @endif
                                             @else
-                                                <span class="text-slate-400">—</span>
+                                                <span class="text-slate-400">-</span>
                                             @endif
                                         </td>
                                     @endif
 
                                     <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-slate-700">
-                                        {{ $b['p'] ? $bulanSingkat[$b['p']->bulan] . ' ' . $b['p']->tahun : '—' }}
+                                        {{ $b['p'] ? $bulanSingkat[$b['p']->bulan] . ' ' . $b['p']->tahun : '-' }}
                                     </td>
                                     <td class="border border-slate-200 px-3 py-2.5">
                                         @if ($b['p'])
@@ -260,7 +260,7 @@
                                                 </button>
                                             </div>
                                         @else
-                                            <span class="text-slate-400">—</span>
+                                            <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap border border-slate-200 px-3 py-2.5 text-center">
@@ -270,7 +270,7 @@
                                                 Lihat Bukti
                                             </a>
                                         @else
-                                            <span class="text-slate-400">—</span>
+                                            <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
                                 </tr>

@@ -15,7 +15,7 @@
         {{-- Header --}}
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Formulir Mitigasi Risiko — {{ $tahun }}</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Formulir Mitigasi Risiko | {{ $tahun }}</h1>
                 <p class="mt-0.5 text-sm text-slate-500">
                     @if ($isPrivileged)
                         Kelola, isi, dan lakukan cross-check formulir mitigasi dari seluruh bidang, lalu ekspor ke PDF resmi.
@@ -180,15 +180,15 @@
                             </div>
                             <div class="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
                                 <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sumber Daya Dibutuhkan</div>
-                                <div class="mt-1 text-slate-800">{{ $fm->sumber_daya ?: '—' }}</div>
+                                <div class="mt-1 text-slate-800">{{ $fm->sumber_daya ?: '-' }}</div>
                             </div>
                             <div class="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
                                 <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Jadwal Implementasi</div>
-                                <div class="mt-1 text-slate-800">{{ $fm->jadwal_implementasi ?: '—' }}</div>
+                                <div class="mt-1 text-slate-800">{{ $fm->jadwal_implementasi ?: '-' }}</div>
                             </div>
                             <div class="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
                                 <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Penanggung Jawab</div>
-                                <div class="mt-1 font-semibold text-[#005FAC]">{{ $fm->penanggung_jawab ?: ($r->bidang?->nama ?? '—') }}</div>
+                                <div class="mt-1 font-semibold text-[#005FAC]">{{ $fm->penanggung_jawab ?: ($r->bidang?->nama ?? '-') }}</div>
                             </div>
                         </div>
                     @endif

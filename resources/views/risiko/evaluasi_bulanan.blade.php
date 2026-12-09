@@ -151,7 +151,7 @@
                                                     'text-red-700' => $row['status_iru'] === 'Awas',
                                                 ])>IRU: {{ $row['status_iru'] }}</span>
                                             @else
-                                                <span class="text-slate-400">IRU: —</span>
+                                                <span class="text-slate-400">IRU: -</span>
                                             @endif
                                             <div class="text-[11px] text-slate-500">{{ $row['jumlah_progres'] }} progres</div>
                                         </td>

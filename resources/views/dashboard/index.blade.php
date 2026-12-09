@@ -70,6 +70,61 @@
             @endif
         </div>
 
+        {{-- Alur Kerja & Tata Kelola (Praktis & Sistematis - Tema DJPb) --}}
+        @if ($isAdmin)
+            @php
+                $totalMenungguGov = ($kepatuhanPerBidang ?? collect())->sum('menunggu');
+            @endphp
+            <section class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="h-4 w-1 rounded-full bg-[#FAB715]"></span>
+                        <h2 class="text-sm font-bold text-[#005FAC]">Alur Tata Kelola Bulanan PARIBAN</h2>
+                    </div>
+                    <span class="text-xs text-slate-500">Ikuti 4 langkah berurutan agar data rapat UPR selalu sinkron dan terkendali</span>
+                </div>
+                <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                    <a href="{{ route('risiko.penetapan') }}"
+                        class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">1</span>
+                        <div class="min-w-0 text-xs">
+                            <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Tetapkan Profil &amp; IRU</div>
+                            <p class="mt-0.5 text-slate-600">Atur risiko, ketetapan IRU, dan formulir mitigasi yang tersinkron.</p>
+                        </div>
+                    </a>
+                    <a href="{{ route('persetujuan.index') }}"
+                        class="group flex items-start gap-2.5 rounded-xl border {{ $totalMenungguGov > 0 ? 'border-[#FAB715] bg-amber-50/50' : 'border-slate-200 bg-slate-50/70' }} p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">2</span>
+                        <div class="min-w-0 text-xs">
+                            <div class="flex items-center gap-1.5 font-bold text-slate-900 group-hover:text-[#005FAC]">
+                                <span>Validasi Setoran Bidang</span>
+                                @if ($totalMenungguGov > 0)
+                                    <span class="rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[10px] font-bold text-slate-900">{{ $totalMenungguGov }}</span>
+                                @endif
+                            </div>
+                            <p class="mt-0.5 text-slate-600">Setujui progres mitigasi &amp; nilai IRU sebelum masuk laporan.</p>
+                        </div>
+                    </a>
+                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => $tahun, 'bulan' => $bulan ?? now()->month, 'bidang_id' => request('bidang_id')])) }}"
+                        class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">3</span>
+                        <div class="min-w-0 text-xs">
+                            <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Evaluasi &amp; Kunci Periode</div>
+                            <p class="mt-0.5 text-slate-600">Nilai LK/LD bulanan lalu kunci periode agar data tidak berubah.</p>
+                        </div>
+                    </a>
+                    <a href="{{ route('risiko.export-profil-pdf', array_filter(['tahun' => $tahun, 'bulan' => $bulan, 'bidang_id' => request('bidang_id')])) }}"
+                        class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">4</span>
+                        <div class="min-w-0 text-xs">
+                            <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Cetak Laporan UPR</div>
+                            <p class="mt-0.5 text-slate-600">Unduh PDF Profil 18 kolom atau Slide PPT triwulanan otomatis.</p>
+                        </div>
+                    </a>
+                </div>
+            </section>
+        @endif
+
         {{-- Bar Filter (Bulanan / Triwulanan / Tahunan) --}}
                 {{-- Kepatuhan Pelaporan Bulanan per Bidang --}}
         @if (($kepatuhanPerBidang ?? collect())->isNotEmpty())
@@ -151,7 +206,7 @@
                 <div class="min-w-0 space-y-3 lg:col-span-5">
                     @include('partials.matriks', [
                         'matriks' => $matriksSaatIni,
-                        'judul' => 'Matriks Analisis Risiko 5×5 — ' . $labelPeriodeMatriks,
+                        'judul' => 'Matriks Analisis Risiko 5×5 | ' . $labelPeriodeMatriks,
                     ])
                     @if ($risiko->isEmpty())
                         <p class="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-2.5 text-center text-xs text-slate-500">
@@ -244,14 +299,14 @@
                                             @endif
                                             @if (!empty($item['bidang_nama']) || !empty($item['kategori_risiko']))
                                                 <div class="mt-0.5 text-[10px] opacity-85">
-                                                    {{ $item['bidang_nama'] ?? '—' }} · {{ $item['kategori_risiko'] ?? '—' }}
+                                                    {{ $item['bidang_nama'] ?? '-' }} · {{ $item['kategori_risiko'] ?? '-' }}
                                                 </div>
                                             @endif
                                         </td>
                                         <td class="border-b border-r border-white px-1.5 py-2 text-center text-xs font-bold"
                                             style="{{ $styleAwal }}">
                                             <span data-awal-display class="{{ $sedangEditAwal ? 'hidden' : '' }}">
-                                                {{ $item['nilai_awal'] ?? '—' }}
+                                                {{ $item['nilai_awal'] ?? '-' }}
                                             </span>
                                             @if ($isAdmin)
                                                 <input type="number" name="nilai_awal_batch[{{ $item['kejadian_risiko'] }}]"
@@ -274,7 +329,7 @@
                                             @endphp
                                             <td class="border-b {{ $q < 4 ? 'border-r' : '' }} border-white px-1.5 py-2 text-center text-xs font-bold"
                                                 style="{{ $styleQ }}">
-                                                {{ $valQ ?? '—' }}
+                                                {{ $valQ ?? '-' }}
                                             </td>
                                         @endfor
                                     </tr>
@@ -346,7 +401,7 @@
                             <div class="min-w-0">
                                 <h3 class="text-sm font-semibold text-slate-900">{{ $indikator->nama_indikator }}</h3>
                                 <p class="mt-0.5 text-xs text-slate-500">
-                                    {{ $indikator->risiko->bidang->nama ?? '—' }}
+                                    {{ $indikator->risiko->bidang->nama ?? '-' }}
                                     · {{ ucfirst($indikator->polarisasi) }}
                                     · Satuan: {{ $indikator->satuan }}
                                     · {{ ucfirst($indikator->periode_pemantauan) }}

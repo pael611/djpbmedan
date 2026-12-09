@@ -69,8 +69,8 @@
             </div>
             <div class="min-w-0">
                 <div class="text-xs font-medium text-slate-400">Kategori &amp; Area Dampak</div>
-                <div class="mt-1 font-medium text-slate-800">{{ $risiko->kategori_risiko ?? '—' }}</div>
-                <div class="text-xs text-slate-500">{{ $risiko->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($risiko->bobot_area_dampak) ?? '—') }}</div>
+                <div class="mt-1 font-medium text-slate-800">{{ $risiko->kategori_risiko ?? '-' }}</div>
+                <div class="text-xs text-slate-500">{{ $risiko->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($risiko->bobot_area_dampak) ?? '-') }}</div>
                 @if ($risiko->residual_lk || $risiko->residual_ld || $risiko->residual_lr)
                     <div class="mt-1.5 text-[11px] text-slate-500">
                         Residual Harapan: <strong>LK {{ $risiko->residual_lk ?? '-' }} · LD {{ $risiko->residual_ld ?? '-' }} · LR {{ $risiko->residual_lr ?? '-' }}</strong>
@@ -204,7 +204,7 @@
                                     {{ $evBln->besaran_risiko }}
                                 </span>
                             @else
-                                <div class="mt-1 text-[11px] text-slate-300">—</div>
+                                <div class="mt-1 text-[11px] text-slate-300">-</div>
                             @endif
                         </div>
                     @endforeach
@@ -274,9 +274,9 @@
                 </label>
                 <label class="block text-xs font-medium text-slate-600 md:col-span-3">Jenis Polarisasi IRU
                     <select name="polarisasi" required data-polarisasi-select class="{{ $fieldClass }}">
-                        <option value="minimize" @selected(old('polarisasi', 'minimize') === 'minimize')>Minimize — Batas Aman &amp; Batas Atas</option>
-                        <option value="maximize" @selected(old('polarisasi') === 'maximize')>Maximize — Batas Aman &amp; Batas Bawah</option>
-                        <option value="stabilize" @selected(old('polarisasi') === 'stabilize')>Stabilize — Batas Aman (A &amp; B), Batas Atas &amp; Batas Bawah</option>
+                        <option value="minimize" @selected(old('polarisasi', 'minimize') === 'minimize')>Minimize: Batas Aman &amp; Batas Atas</option>
+                        <option value="maximize" @selected(old('polarisasi') === 'maximize')>Maximize: Batas Aman &amp; Batas Bawah</option>
+                        <option value="stabilize" @selected(old('polarisasi') === 'stabilize')>Stabilize: Batas Aman (A &amp; B), Batas Atas &amp; Batas Bawah</option>
                     </select>
                     <span data-polarisasi-hint class="mt-1 block text-xs font-normal text-slate-500"></span>
                 </label>
@@ -369,9 +369,9 @@
                     @endif
                     <p class="mt-1.5 text-xs text-slate-600">
                         BM: {{ $indikator->polarisasi === 'stabilize' ? $indikator->batas_aman_bawah . '–' . $indikator->batas_aman_atas : $indikator->batas_aman }}
-                        · BA: {{ $indikator->batas_atas ?? '—' }}
-                        · BB: {{ $indikator->batas_bawah ?? '—' }}
-                        · PJ: {{ $indikator->penanggung_jawab ?: '—' }}
+                        · BA: {{ $indikator->batas_atas ?? '-' }}
+                        · BB: {{ $indikator->batas_bawah ?? '-' }}
+                        · PJ: {{ $indikator->penanggung_jawab ?: '-' }}
                     </p>
 
                     @if (auth()->user()->isAdministrator())
@@ -392,9 +392,9 @@
                                 </label>
                                 <label class="block text-xs font-medium text-slate-600 md:col-span-3">Jenis Polarisasi IRU
                                     <select name="polarisasi" required data-polarisasi-select class="{{ $fieldClass }}">
-                                        <option value="minimize" @selected($indikator->polarisasi === 'minimize')>Minimize — Batas Aman &amp; Batas Atas</option>
-                                        <option value="maximize" @selected($indikator->polarisasi === 'maximize')>Maximize — Batas Aman &amp; Batas Bawah</option>
-                                        <option value="stabilize" @selected($indikator->polarisasi === 'stabilize')>Stabilize — Batas Aman (A &amp; B), Batas Atas &amp; Batas Bawah</option>
+                                        <option value="minimize" @selected($indikator->polarisasi === 'minimize')>Minimize: Batas Aman &amp; Batas Atas</option>
+                                        <option value="maximize" @selected($indikator->polarisasi === 'maximize')>Maximize: Batas Aman &amp; Batas Bawah</option>
+                                        <option value="stabilize" @selected($indikator->polarisasi === 'stabilize')>Stabilize: Batas Aman (A &amp; B), Batas Atas &amp; Batas Bawah</option>
                                     </select>
                                     <span data-polarisasi-hint class="mt-1 block text-xs font-normal text-slate-500"></span>
                                 </label>
@@ -433,7 +433,7 @@
                                 <div class="rounded-lg border {{ $pengukuran->status_verifikasi === 'rejected' ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-slate-50/70' }} p-3 text-xs">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-semibold text-slate-900">
-                                            {{ $pengukuran->tanggal_pengukuran->format('d/m/Y') }} — {{ $pengukuran->nilai_aktual }} ({{ $statusPengukuran }})
+                                            {{ $pengukuran->tanggal_pengukuran->format('d/m/Y') }} | {{ $pengukuran->nilai_aktual }} ({{ $statusPengukuran }})
                                             <span @class([
                                                 'ml-1 font-normal',
                                                 'text-emerald-700' => $pengukuran->status_verifikasi === 'approved',
@@ -491,7 +491,7 @@
                                             <label class="block md:col-span-2">Evaluasi perbaikan
                                                 <textarea name="catatan_evaluasi" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan_evaluasi }}</textarea>
                                             </label>
-                                            <label class="block md:col-span-4">Bukti pendukung {{ $pengukuran->bukti_path ? '(opsional — kosongkan untuk tetap memakai bukti lama)' : (auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)') }}
+                                            <label class="block md:col-span-4">Bukti pendukung {{ $pengukuran->bukti_path ? '(opsional, kosongkan untuk tetap memakai bukti lama)' : (auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)') }}
                                                 <input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
                                             </label>
                                             <div class="flex items-center justify-end gap-2 md:col-span-4">
@@ -503,7 +503,7 @@
                                         </form>
                                     </div>
                                     @if ($pengukuran->jenis_pegawai_perbaikan || $pengukuran->jumlah_pegawai_perbaikan)
-                                        <p class="mt-1 text-slate-600">Perbaikan: {{ $pengukuran->jenis_pegawai_perbaikan ?: '—' }} ({{ $pengukuran->jumlah_pegawai_perbaikan ?? '—' }} pegawai)</p>
+                                        <p class="mt-1 text-slate-600">Perbaikan: {{ $pengukuran->jenis_pegawai_perbaikan ?: '-' }} ({{ $pengukuran->jumlah_pegawai_perbaikan ?? '-' }} pegawai)</p>
                                     @endif
                                     @if ($pengukuran->catatan_evaluasi)
                                         <p class="mt-1 text-slate-600">Evaluasi: {{ $pengukuran->catatan_evaluasi }}</p>
@@ -555,7 +555,7 @@
                                     'border-slate-200 bg-white text-slate-400' => ! $itemBulan,
                                 ]) title="{{ $daftarBulan[$m] }} {{ $tahunEvaluasi }}: {{ $itemBulan ? ($itemBulan->nilai_aktual . ' (' . ($statusLabel[$itemBulan->status_verifikasi] ?? $itemBulan->status_verifikasi) . ')') : 'Belum diisi' }}">
                                     <div>{{ $bulan[$m] }}</div>
-                                    <div class="text-[10px]">{{ $itemBulan ? $itemBulan->nilai_aktual : '—' }}</div>
+                                    <div class="text-[10px]">{{ $itemBulan ? $itemBulan->nilai_aktual : '-' }}</div>
                                 </div>
                             @endfor
                         </div>
@@ -889,7 +889,7 @@
             @endforelse
         </div>
 
-        {{-- Form Kirim Progres Mitigasi Sekaligus (1 Tombol Kirim — Rencana Kosong Tidak Dikirim) --}}
+        {{-- Form Kirim Progres Mitigasi Sekaligus (1 Tombol Kirim | Rencana Kosong Tidak Dikirim) --}}
         @if ($risiko->rencana->isNotEmpty())
             <form method="POST" action="{{ route('progres.store-batch', $risiko) }}" enctype="multipart/form-data"
                   data-quill-form data-batch-progres-form
@@ -1209,24 +1209,33 @@
 
     (function () {
         const hints = {
-            minimize: 'Polarisasi Minimize: hanya menggunakan Batas Aman (BM) dan Batas Atas (BA). Nilai aktual diharapkan semakin rendah.',
-            maximize: 'Polarisasi Maximize: hanya menggunakan Batas Aman (BM) dan Batas Bawah (BB). Nilai aktual diharapkan semakin tinggi.',
-            stabilize: 'Polarisasi Stabilize: menggunakan Batas Aman (A & B), Batas Atas (BA), dan Batas Bawah (BB). Nilai aktual diharapkan berada dalam rentang aman.'
+            minimize: 'Minimize: isi Batas Aman (BM) dan Batas Atas (BA). Semakin kecil nilai aktual, semakin aman.',
+            maximize: 'Maximize: isi Batas Aman (BM) dan Batas Bawah (BB). Semakin besar nilai aktual, semakin aman.',
+            stabilize: 'Stabilize: isi BM Atas (A), BM Bawah (B), Batas Atas (BA), dan Batas Bawah (BB). Nilai aktual dijaga pada rentang aman.'
         };
 
         function syncIruForm(form) {
+            if (!form) return;
             const select = form.querySelector('[data-polarisasi-select]');
             if (!select) return;
-            const mode = select.value;
+            const mode = (select.value || 'minimize').trim().toLowerCase();
             const hintEl = form.querySelector('[data-polarisasi-hint]');
             if (hintEl) {
                 hintEl.textContent = hints[mode] || '';
             }
 
             form.querySelectorAll('[data-iru-field]').forEach((wrapper) => {
-                const allowed = wrapper.getAttribute('data-iru-field').split(',');
+                const allowed = (wrapper.getAttribute('data-iru-field') || '')
+                    .split(',')
+                    .map((item) => item.trim().toLowerCase())
+                    .filter(Boolean);
                 const visible = allowed.includes(mode);
+
                 wrapper.classList.toggle('hidden', !visible);
+                wrapper.classList.toggle('block', visible);
+                wrapper.hidden = !visible;
+                wrapper.style.display = visible ? '' : 'none';
+
                 wrapper.querySelectorAll('input, select, textarea').forEach((input) => {
                     input.disabled = !visible;
                     input.required = visible;
@@ -1234,13 +1243,25 @@
             });
         }
 
-        document.querySelectorAll('[data-iru-form]').forEach((form) => {
-            const select = form.querySelector('[data-polarisasi-select]');
-            if (select) {
-                select.addEventListener('change', () => syncIruForm(form));
-            }
-            syncIruForm(form);
+        function syncAllIruForms() {
+            document.querySelectorAll('[data-iru-form]').forEach((form) => syncIruForm(form));
+        }
+
+        document.addEventListener('change', (event) => {
+            const select = event.target.closest('[data-polarisasi-select]');
+            if (!select) return;
+            syncIruForm(select.closest('[data-iru-form]'));
         });
+
+        document.querySelectorAll('details').forEach((detailsEl) => {
+            detailsEl.addEventListener('toggle', () => {
+                if (detailsEl.open) {
+                    detailsEl.querySelectorAll('[data-iru-form]').forEach((form) => syncIruForm(form));
+                }
+            });
+        });
+
+        syncAllIruForms();
     })();
 
     (function () {

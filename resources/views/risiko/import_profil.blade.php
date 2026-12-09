@@ -50,8 +50,8 @@
                                     {{ $preview['unit_organisasi'] }} ·
                                 @endif
                                 Ditemukan <strong>{{ count($items) }} kejadian risiko</strong>
-                                (<span class="font-semibold text-emerald-700">{{ $jumlahYa }} Ya — di-assign ke bidang</span> ·
-                                <span class="text-slate-600">{{ $jumlahTidak }} Tidak — tidak di-assign</span>).
+                                (<span class="font-semibold text-emerald-700">{{ $jumlahYa }} Ya: di-assign ke bidang</span> ·
+                                <span class="text-slate-600">{{ $jumlahTidak }} Tidak: tidak di-assign</span>).
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-3">
@@ -107,9 +107,9 @@
                                             <input type="hidden" name="items[{{ $i }}][sasaran]" value="{{ $row['sasaran'] }}">
                                         </td>
                                         <td class="px-2.5 py-3">
-                                            <div class="font-medium text-slate-800">{{ $row['dampak'] ?: '—' }}</div>
+                                            <div class="font-medium text-slate-800">{{ $row['dampak'] ?: '-' }}</div>
                                             <div class="mt-0.5 text-[11px] text-slate-500">
-                                                {{ $row['kategori_risiko'] ?? '—' }} · {{ $row['jenis_risiko'] === 'upside' ? 'Upside' : 'Downside' }}
+                                                {{ $row['kategori_risiko'] ?? '-' }} · {{ $row['jenis_risiko'] === 'upside' ? 'Upside' : 'Downside' }}
                                             </div>
                                             <input type="hidden" name="items[{{ $i }}][area_dampak]" value="{{ $row['area_dampak'] }}">
                                             <input type="hidden" name="items[{{ $i }}][bobot_area_dampak]" value="{{ $row['bobot_area_dampak'] }}">
@@ -122,7 +122,7 @@
                                                 {{ $row['level_kemungkinan'] }}×{{ $row['level_dampak'] }} = {{ $row['besaran_risiko'] }}
                                             </div>
                                             <div class="mt-0.5 text-[11px] text-slate-500">
-                                                LR {{ $row['level_risiko'] ?? '—' }} · Prio #{{ $row['prioritas_risiko'] ?? '—' }}
+                                                LR {{ $row['level_risiko'] ?? '-' }} · Prio #{{ $row['prioritas_risiko'] ?? '-' }}
                                             </div>
                                             <input type="hidden" name="items[{{ $i }}][level_kemungkinan]" value="{{ $row['level_kemungkinan'] }}">
                                             <input type="hidden" name="items[{{ $i }}][level_dampak]" value="{{ $row['level_dampak'] }}">
@@ -130,7 +130,7 @@
                                             <input type="hidden" name="items[{{ $i }}][prioritas_risiko]" value="{{ $row['prioritas_risiko'] }}">
                                         </td>
                                         <td class="whitespace-nowrap px-2.5 py-3 text-center text-slate-700">
-                                            {{ $row['residual_lk'] ?? '—' }} / {{ $row['residual_ld'] ?? '—' }} / {{ $row['residual_lr'] ?? '—' }}
+                                            {{ $row['residual_lk'] ?? '-' }} / {{ $row['residual_ld'] ?? '-' }} / {{ $row['residual_lr'] ?? '-' }}
                                             <input type="hidden" name="items[{{ $i }}][residual_lk]" value="{{ $row['residual_lk'] }}">
                                             <input type="hidden" name="items[{{ $i }}][residual_ld]" value="{{ $row['residual_ld'] }}">
                                             <input type="hidden" name="items[{{ $i }}][residual_lr]" value="{{ $row['residual_lr'] }}">
@@ -143,7 +143,7 @@
                                                     {{ $row['iru_batasan_raw'] }}
                                                 </div>
                                             @else
-                                                <span class="text-slate-400">—</span>
+                                                <span class="text-slate-400">-</span>
                                             @endif
                                             <input type="hidden" name="items[{{ $i }}][iru_nama]" value="{{ $row['iru_nama'] }}">
                                             <input type="hidden" name="items[{{ $i }}][iru_satuan]" value="{{ $row['iru_satuan'] }}">
@@ -155,7 +155,7 @@
                                         <td class="px-2.5 py-3">
                                             <input type="hidden" name="items[{{ $i }}][keputusan_mitigasi]" value="{{ $mit ? '1' : '0' }}">
                                             @if ($mit)
-                                                <div class="mb-1 text-[11px] font-bold text-emerald-700">Ya — Assign ke Bidang:</div>
+                                                <div class="mb-1 text-[11px] font-bold text-emerald-700">Ya: Assign ke Bidang:</div>
                                                 <select name="items[{{ $i }}][bidang_id]" required
                                                     class="h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 focus:border-[#005FAC] focus:outline-none">
                                                     <option value="">-- Pilih Bidang --</option>
