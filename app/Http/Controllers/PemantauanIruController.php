@@ -23,6 +23,7 @@ class PemantauanIruController extends Controller
     {
         $risiko = $indikatorRisiko->risiko;
         abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensureFormulirMitigasiDisetujui($request, $risiko);
 
         $requireEvidence = ! $request->user()->isAdministrator();
         $data = $this->validatedData($request, $indikatorRisiko, null, $requireEvidence);

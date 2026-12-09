@@ -175,7 +175,7 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         $this->assertSame(2, (int) $rencanaList[1]->nomor_rencana);
 
         // Input progres bulanan + bukti pada Rencana #1
-        FormulirMitigasi::create(['risiko_id' => $risiko->id, 'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1',
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1',
             'output' => 'Laporan kegiatan',
             'target' => '100%', 'status_verifikasi' => 'approved']);
 

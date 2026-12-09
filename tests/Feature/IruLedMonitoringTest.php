@@ -566,14 +566,6 @@ class IruLedMonitoringTest extends TestCase
     {
         Storage::fake('local');
         $risiko = Risiko::factory()->create();
-        \App\Models\FormulirMitigasi::create([
-            'risiko_id' => $risiko->id,
-            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
-            'rencana_aksi' => 'Aksi 1',
-            'output' => 'Laporan kegiatan',
-            'target' => '100%',
-            'status_verifikasi' => 'approved',
-        ]);
         $user = $this->userFor($risiko->bidang);
 
         $this->actingAs($user)
@@ -582,6 +574,14 @@ class IruLedMonitoringTest extends TestCase
                 'bukti_mitigasi' => UploadedFile::fake()->create('rencana.pdf', 20, 'application/pdf'),
             ])
             ->assertRedirect();
+
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
 
         $rencana = $risiko->rencana()->firstOrFail();
         $this->assertSame('approved', $rencana->status_verifikasi);

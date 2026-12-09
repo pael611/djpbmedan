@@ -73,13 +73,17 @@ class FormulirGateAndMultiEvidenceTest extends TestCase
             'bukti_mitigasi' => [UploadedFile::fake()->create('b1.pdf', 10, 'application/pdf')],
         ])->assertSessionHasErrors('formulir_mitigasi');
 
-        $this->actingAs($pic)->post(route('pemantauan-iru.store', $indikator), [
-            'bulan' => 3,
-            'tahun' => 2026,
-            'tanggal_pengukuran' => '2026-03-15',
-            'nilai_aktual' => 4,
-            'bukti_iru' => [UploadedFile::fake()->create('i1.pdf', 10, 'application/pdf')],
-        ])->assertSessionHasErrors('formulir_mitigasi');
+        $this->actingAs($pic)
+            ->from(route('risiko.show', $risiko))
+            ->post(route('pemantauan-iru.store', $indikator), [
+                'bulan' => 3,
+                'tahun' => 2026,
+                'tanggal_pengukuran' => '2026-03-15',
+                'nilai_aktual' => 4,
+                'bukti_iru' => [UploadedFile::fake()->create('i1.pdf', 10, 'application/pdf')],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('formulir_mitigasi');
 
         // 2. Formulir Mitigasi masih pending -> tetap diblokir
         $formulir = FormulirMitigasi::create([
