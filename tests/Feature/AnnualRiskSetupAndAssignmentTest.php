@@ -162,6 +162,13 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         ]);
 
         // Tambah 2 rencana sekaligus tanpa bukti
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $this->actingAs($pic)->post(route('rencana.store', $risiko), [
             'rencana_items' => [
                 '<p>Langkah mitigasi pertama</p>',

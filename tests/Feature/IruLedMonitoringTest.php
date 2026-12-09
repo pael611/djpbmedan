@@ -566,6 +566,13 @@ class IruLedMonitoringTest extends TestCase
     {
         Storage::fake('local');
         $risiko = Risiko::factory()->create();
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $user = $this->userFor($risiko->bidang);
 
         $this->actingAs($user)
@@ -608,6 +615,13 @@ class IruLedMonitoringTest extends TestCase
         Storage::fake('local');
         $risiko = Risiko::factory()->create();
         $user = $this->userFor($risiko->bidang);
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $description = '<p onclick="alert(1)">Rencana&nbsp;<strong>aman</strong> <a href="javascript:alert(2)" onclick="alert(3)">tautan buruk</a> <a href="https://example.com/panduan">tautan aman</a></p><script>alert(4)</script>';
 
         $this->actingAs($user)
@@ -704,6 +718,13 @@ class IruLedMonitoringTest extends TestCase
         $user = $this->userFor($risiko->bidang);
         $emptyDescription = '<script>alert(1)</script><p><br></p>';
 
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $this->actingAs($user)
             ->from(route('risiko.show', $risiko))
             ->post(route('rencana.store', $risiko), [
@@ -732,6 +753,13 @@ class IruLedMonitoringTest extends TestCase
         $risiko = Risiko::factory()->create();
         $user = $this->userFor($risiko->bidang);
 
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $this->actingAs($user)
             ->from(route('risiko.show', $risiko))
             ->post(route('rencana.store', $risiko), ['deskripsi_rencana' => 'Rencana baru tanpa bukti.'])
@@ -757,6 +785,13 @@ class IruLedMonitoringTest extends TestCase
             'status_verifikasi' => 'approved',
         ]);
 
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $this->actingAs($user)
             ->put(route('rencana.update', $rencana), [
                 'deskripsi_rencana' => 'Rencana diperbarui.',
@@ -805,6 +840,13 @@ class IruLedMonitoringTest extends TestCase
             'bukti_path' => 'bukti-mitigasi/progres.pdf',
         ]);
 
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], [
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi 1',
+            'output' => 'Laporan kegiatan',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
         $this->actingAs($user)
             ->put(route('rencana.update', $rencana), [
                 'deskripsi_rencana' => 'Rencana diperbarui.',

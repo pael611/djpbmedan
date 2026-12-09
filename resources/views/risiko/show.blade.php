@@ -620,47 +620,60 @@
         </div>
 
         {{-- Form Tambah Rencana Mitigasi --}}
-        <form method="POST" action="{{ route('rencana.store', $risiko) }}" enctype="multipart/form-data"
-              data-quill-form class="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
-            @csrf
-            <div class="min-w-0">
-                <p class="mb-1.5 text-xs font-semibold text-slate-700">Tambah Rencana Mitigasi</p>
-                <div class="overflow-hidden rounded-lg bg-white">
-                    <div id="rencana-store-editor" data-quill-editor data-quill-name="deskripsi_rencana"
-                         data-quill-label="Deskripsi rencana mitigasi" data-quill-placeholder="Tuliskan langkah rencana mitigasi…"
-                         class="min-h-[84px] [&_.ql-editor]:min-h-[84px]"></div>
+        @if ($terkunciFormulir)
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FAB715] bg-amber-50/70 p-4 text-xs text-amber-950">
+                <div>
+                    <div class="font-bold text-[#005FAC]">Pengisian Rencana Mitigasi Dikunci</div>
+                    <p class="mt-0.5">Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Bidang wajib melengkapi Formulir Mitigasi dan menunggu persetujuan Admin sebelum menambah atau mengubah rencana mitigasi.</p>
                 </div>
-                <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi rencana mitigasi wajib diisi.</p>
+                <a href="{{ route('formulir-mitigasi.index', ['tahun' => $risiko->tahun]) }}"
+                   class="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
+                    Lengkapi Formulir Mitigasi &rarr;
+                </a>
             </div>
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <label class="min-w-0 flex-1 text-xs font-medium text-slate-600">
-                    Lampiran (opsional)
-                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                           class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
-                </label>
-                <button type="submit" class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
-                    Tambah Rencana
-                </button>
-            </div>
-        </form>
-
-        {{-- Tambah Beberapa Rencana Sekaligus --}}
-        <details class="mt-3">
-            <summary class="inline-flex cursor-pointer text-xs font-semibold text-[#005FAC] hover:underline">+ Tambah Beberapa Rencana Sekaligus</summary>
-            <form method="POST" action="{{ route('rencana.store', $risiko) }}" id="form-multi-rencana"
-                  class="mt-2.5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+        @else
+            <form method="POST" action="{{ route('rencana.store', $risiko) }}" enctype="multipart/form-data"
+                  data-quill-form class="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
                 @csrf
-                <div class="flex flex-wrap items-center gap-3">
-                    <label for="jumlah-rencana-input" class="text-xs font-medium text-slate-700">Jumlah Rencana</label>
-                    <input id="jumlah-rencana-input" type="number" min="1" max="15" value="2"
-                           class="h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm text-slate-800">
+                <div class="min-w-0">
+                    <p class="mb-1.5 text-xs font-semibold text-slate-700">Tambah Rencana Mitigasi</p>
+                    <div class="overflow-hidden rounded-lg bg-white">
+                        <div id="rencana-store-editor" data-quill-editor data-quill-name="deskripsi_rencana"
+                             data-quill-label="Deskripsi rencana mitigasi" data-quill-placeholder="Tuliskan langkah rencana mitigasi…"
+                             class="min-h-[84px] [&_.ql-editor]:min-h-[84px]"></div>
+                    </div>
+                    <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi rencana mitigasi wajib diisi.</p>
                 </div>
-                <div id="multi-rencana-container" class="space-y-2.5"></div>
-                <button type="submit" class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
-                    Simpan Semua Rencana
-                </button>
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <label class="min-w-0 flex-1 text-xs font-medium text-slate-600">
+                        Lampiran bukti (opsional, maks. 5 file)
+                        <input type="file" name="bukti_mitigasi[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                               class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                    </label>
+                    <button type="submit" class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
+                        Tambah Rencana
+                    </button>
+                </div>
             </form>
-        </details>
+
+            {{-- Tambah Beberapa Rencana Sekaligus --}}
+            <details class="mt-3">
+                <summary class="inline-flex cursor-pointer text-xs font-semibold text-[#005FAC] hover:underline">+ Tambah Beberapa Rencana Sekaligus</summary>
+                <form method="POST" action="{{ route('rencana.store', $risiko) }}" id="form-multi-rencana"
+                      class="mt-2.5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                    @csrf
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label for="jumlah-rencana-input" class="text-xs font-medium text-slate-700">Jumlah Rencana</label>
+                        <input id="jumlah-rencana-input" type="number" min="1" max="15" value="2"
+                               class="h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm text-slate-800">
+                    </div>
+                    <div id="multi-rencana-container" class="space-y-2.5"></div>
+                    <button type="submit" class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white transition hover:bg-[#004b8a]">
+                        Simpan Semua Rencana
+                    </button>
+                </form>
+            </details>
+        @endif
 
         {{-- Daftar Rencana Mitigasi & Progres Tercatat --}}
         <div class="mt-5 space-y-4">
@@ -679,9 +692,11 @@
 
                         {{-- Tombol Aksi Rencana Sejajar --}}
                         <div class="flex flex-wrap items-center gap-1.5">
-                            @if ($rencana->bukti_path)
-                                <a class="{{ $btnBuktiClass }}" href="{{ route('rencana.evidence', $rencana) }}">Lihat Bukti</a>
-                            @endif
+                            @foreach ($rencana->semuaBuktiPaths() as $idxRencanaBukti => $pathRencanaBukti)
+                                <a class="{{ $btnBuktiClass }}" href="{{ route('rencana.evidence', ['rencana' => $rencana, 'index' => $idxRencanaBukti]) }}">
+                                    {{ count($rencana->semuaBuktiPaths()) > 1 ? 'Bukti '.($idxRencanaBukti + 1) : 'Lihat Bukti' }}
+                                </a>
+                            @endforeach
                             @if (auth()->user()->isPrivileged() && $rencana->status_verifikasi === 'pending')
                                 <form method="POST" action="{{ route('rencana.verify', $rencana) }}">
                                     @csrf
@@ -734,7 +749,7 @@
                                     <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi rencana mitigasi wajib diisi.</p>
                                 </div>
                                 <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                    <input type="file" name="bukti_mitigasi[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                                            class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
                                     <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white hover:bg-[#004b8a]">
                                         Kirim Pengajuan Ulang
@@ -758,8 +773,8 @@
                                 </div>
                                 <div class="flex flex-wrap items-end justify-between gap-3">
                                     <label class="min-w-0 flex-1 text-xs font-medium text-slate-600">
-                                        Lampiran (opsional)
-                                        <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                        Lampiran bukti (opsional, maks. 5 file)
+                                        <input type="file" name="bukti_mitigasi[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                                                class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
                                     </label>
                                     <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white hover:bg-[#004b8a]">

@@ -23,6 +23,7 @@ class MitigasiController extends Controller
     public function storeRencana(Request $request, Risiko $risiko)
     {
         abort_unless($risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensureFormulirMitigasiDisetujui($request, $risiko);
 
         // Mode tambah beberapa rencana mitigasi sekaligus (per nomor rencana)
         if ($request->has('rencana_items') && is_array($request->input('rencana_items'))) {
@@ -68,13 +69,14 @@ class MitigasiController extends Controller
             return back()->with('success', "{$jumlahDibuat} rencana mitigasi berhasil ditambahkan dan disinkronkan ke Formulir Mitigasi.");
         }
 
-        $data = $request->validate([
-            'deskripsi_rencana' => ['required', 'string'],
-            'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
-        ]);
+        $data = $this->validatedPlan($request);
         $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_rencana'], 'deskripsi_rencana');
-        $data['bukti_path'] = $request->hasFile('bukti_mitigasi') ? $this->storeEvidence($request) : null;
+        $storedBukti = $request->hasFile('bukti_mitigasi')
+            ? $this->storeEvidenceList($request->file('bukti_mitigasi'))
+            : [];
+        $data['bukti_path'] = $storedBukti[0] ?? null;
+        $data['bukti_paths'] = $storedBukti !== [] ? $storedBukti : null;
         $data['user_id'] = $request->user()->id;
         unset($data['bukti_mitigasi']);
         $data['status_verifikasi'] = 'approved';
@@ -95,11 +97,9 @@ class MitigasiController extends Controller
     public function updateRencana(Request $request, RencanaMitigasi $rencana)
     {
         abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensureFormulirMitigasiDisetujui($request, $rencana->risiko);
 
-        $data = $request->validate([
-            'deskripsi_rencana' => ['required', 'string'],
-            'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
-        ]);
+        $data = $this->validatedPlan($request);
         $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_rencana'], 'deskripsi_rencana');
         unset($data['bukti_mitigasi']);
@@ -108,7 +108,9 @@ class MitigasiController extends Controller
             $this->ensureNoPendingRequest($rencana, 'rencana');
 
             if ($request->hasFile('bukti_mitigasi')) {
-                $data['bukti_path'] = $this->storeEvidence($request);
+                $storedBukti = $this->storeEvidenceList($request->file('bukti_mitigasi'));
+                $data['bukti_path'] = $storedBukti[0] ?? null;
+                $data['bukti_paths'] = $storedBukti;
             }
 
             $this->requestChange($request, $rencana, 'rencana', 'update', $data);
@@ -117,9 +119,11 @@ class MitigasiController extends Controller
         }
 
         $sebelum = $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi']);
-        $buktiLama = $rencana->bukti_path;
+        $buktiLama = $rencana->semuaBuktiPaths();
         if ($request->hasFile('bukti_mitigasi')) {
-            $data['bukti_path'] = $this->storeEvidence($request);
+            $storedBukti = $this->storeEvidenceList($request->file('bukti_mitigasi'));
+            $data['bukti_path'] = $storedBukti[0] ?? null;
+            $data['bukti_paths'] = $storedBukti;
         }
         $data = array_merge($data, $this->verificationAttributes($request->user()));
         $rencana->update($data);
@@ -135,8 +139,10 @@ class MitigasiController extends Controller
             dilakukanOleh: $request->user()->id
         );
 
-        if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
-            Storage::disk('local')->delete($buktiLama);
+        if (isset($data['bukti_paths'])) {
+            foreach (array_diff($buktiLama, $data['bukti_paths']) as $oldPath) {
+                Storage::disk('local')->delete($oldPath);
+            }
         }
 
         app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
@@ -152,22 +158,22 @@ class MitigasiController extends Controller
     public function resubmitRencana(Request $request, RencanaMitigasi $rencana)
     {
         abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensureFormulirMitigasiDisetujui($request, $rencana->risiko);
         abort_unless($rencana->status_verifikasi === 'rejected', 422, 'Hanya rencana yang ditolak yang dapat diajukan ulang.');
 
-        $data = $request->validate([
-            'deskripsi_rencana' => ['required', 'string'],
-            'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
-        ]);
+        $data = $this->validatedPlan($request);
         $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
         $this->ensureRichTextIsNotEmpty($data['deskripsi_rencana'], 'deskripsi_rencana');
         unset($data['bukti_mitigasi']);
 
         $sebelum = $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi', 'catatan_verifikasi']);
         $alasanSebelumnya = $rencana->catatan_verifikasi;
-        $buktiLama = $rencana->bukti_path;
+        $buktiLama = $rencana->semuaBuktiPaths();
 
         if ($request->hasFile('bukti_mitigasi')) {
-            $data['bukti_path'] = $this->storeEvidence($request);
+            $storedBukti = $this->storeEvidenceList($request->file('bukti_mitigasi'));
+            $data['bukti_path'] = $storedBukti[0] ?? null;
+            $data['bukti_paths'] = $storedBukti;
         }
 
         $data['status_verifikasi'] = 'pending';
@@ -188,8 +194,10 @@ class MitigasiController extends Controller
             dilakukanOleh: $request->user()->id
         );
 
-        if ($buktiLama && isset($data['bukti_path']) && $buktiLama !== $data['bukti_path']) {
-            Storage::disk('local')->delete($buktiLama);
+        if (isset($data['bukti_paths'])) {
+            foreach (array_diff($buktiLama, $data['bukti_paths']) as $oldPath) {
+                Storage::disk('local')->delete($oldPath);
+            }
         }
 
         return back()->with('success', 'Perbaikan rencana mitigasi berhasil diajukan ulang untuk validasi.');
@@ -568,9 +576,13 @@ class MitigasiController extends Controller
     public function evidenceRencana(Request $request, RencanaMitigasi $rencana)
     {
         abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
-        abort_unless($rencana->bukti_path, 404);
 
-        return Storage::disk('local')->download($rencana->bukti_path);
+        $paths = $rencana->semuaBuktiPaths();
+        $index = max(0, (int) $request->query('index', 0));
+        $target = $paths[$index] ?? null;
+        abort_unless($target && Storage::disk('local')->exists($target), 404);
+
+        return Storage::disk('local')->download($target);
     }
 
     public function evidenceProgres(Request $request, ProgresMitigasi $progres)
@@ -606,13 +618,31 @@ class MitigasiController extends Controller
         }
     }
 
+    /** @return array<string, mixed> */
+    private function validatedPlan(Request $request): array
+    {
+        $isArrayUpload = is_array($request->file('bukti_mitigasi'));
+
+        return $request->validate([
+            'deskripsi_rencana' => ['required', 'string'],
+            ...($isArrayUpload ? [
+                'bukti_mitigasi' => ['nullable', 'array', 'max:'.self::MAX_BUKTI_FILES],
+                'bukti_mitigasi.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+            ] : [
+                'bukti_mitigasi' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+            ]),
+        ], [
+            'bukti_mitigasi.max' => 'Maksimal '.self::MAX_BUKTI_FILES.' file bukti pendukung yang dapat diunggah sekaligus.',
+        ]);
+    }
+
     private function ensureFormulirMitigasiDisetujui(Request $request, Risiko $risiko): void
     {
         if (! $request->user()->isPrivileged() && ! $risiko->formulirMitigasiDisetujui()) {
             $status = $risiko->statusFormulirMitigasiLabel();
 
             throw ValidationException::withMessages([
-                'formulir_mitigasi' => "Pengisian progres mitigasi dan IRU belum dapat dilakukan karena Formulir Mitigasi Risiko untuk kejadian ini berstatus: {$status}. Lengkapi Formulir Mitigasi dan tunggu persetujuan Admin terlebih dahulu.",
+                'formulir_mitigasi' => "Pengisian rencana, progres mitigasi, dan IRU belum dapat dilakukan karena Formulir Mitigasi Risiko untuk kejadian ini berstatus: {$status}. Lengkapi Formulir Mitigasi dan tunggu persetujuan Admin terlebih dahulu.",
             ]);
         }
     }
@@ -738,12 +768,8 @@ class MitigasiController extends Controller
 
     private function deleteEvidence(RencanaMitigasi|ProgresMitigasi $subject): void
     {
-        if ($subject instanceof ProgresMitigasi) {
-            foreach ($subject->semuaBuktiPaths() as $path) {
-                Storage::disk('local')->delete($path);
-            }
-        } elseif ($subject->bukti_path) {
-            Storage::disk('local')->delete($subject->bukti_path);
+        foreach ($subject->semuaBuktiPaths() as $path) {
+            Storage::disk('local')->delete($path);
         }
 
         if ($subject instanceof ProgresMitigasi && $subject->file_bukti) {

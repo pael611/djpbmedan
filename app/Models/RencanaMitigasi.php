@@ -21,11 +21,19 @@ class RencanaMitigasi extends Model
         'user_id',
         'deskripsi_rencana',
         'bukti_path',
+        'bukti_paths',
         'status_verifikasi',
         'diverifikasi_oleh',
         'diverifikasi_pada',
         'catatan_verifikasi',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'bukti_paths' => 'array',
+        ];
+    }
 
     protected static function booted(): void
     {
@@ -37,6 +45,20 @@ class RencanaMitigasi extends Model
                 $rencana->nomor_rencana = ((int) $maxNomor) + 1;
             }
         });
+    }
+
+    /** @return array<int, string> */
+    public function semuaBuktiPaths(): array
+    {
+        $paths = is_array($this->bukti_paths)
+            ? array_values(array_filter($this->bukti_paths, fn ($p) => is_string($p) && $p !== ''))
+            : [];
+
+        if ($paths === [] && is_string($this->bukti_path) && $this->bukti_path !== '') {
+            $paths[] = $this->bukti_path;
+        }
+
+        return array_values(array_unique($paths));
     }
 
     public function getDeskripsiRencanaAttribute(?string $value): string

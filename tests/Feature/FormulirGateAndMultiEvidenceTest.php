@@ -60,11 +60,17 @@ class FormulirGateAndMultiEvidenceTest extends TestCase
             'periode_pemantauan' => 'bulanan',
         ]);
 
-        // 1. Belum ada Formulir Mitigasi -> diblokir untuk Progres & IRU
+        // 1. Belum ada Formulir Mitigasi -> diblokir untuk Rencana, Progres & IRU
         $this->actingAs($pic)->get(route('risiko.show', $risiko))
             ->assertOk()
+            ->assertSee('Pengisian Rencana Mitigasi Dikunci')
             ->assertSee('Pengisian Progres Mitigasi Dikunci')
             ->assertSee('Pengisian IRU dikunci');
+
+        $this->actingAs($pic)->post(route('rencana.store', $risiko), [
+            'deskripsi_rencana' => '<p>Rencana coba-coba sebelum approve</p>',
+            'bukti_mitigasi' => [UploadedFile::fake()->create('r1.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasErrors('formulir_mitigasi');
 
         $this->actingAs($pic)->post(route('progres.store', $rencana), [
             'bulan' => 3,
@@ -108,6 +114,27 @@ class FormulirGateAndMultiEvidenceTest extends TestCase
         $enamFile = collect(range(1, 6))
             ->map(fn ($n) => UploadedFile::fake()->create("f{$n}.pdf", 10, 'application/pdf'))
             ->all();
+
+        $this->actingAs($pic)->post(route('rencana.store', $risiko), [
+            'deskripsi_rencana' => '<p>Rencana 6 bukti</p>',
+            'bukti_mitigasi' => $enamFile,
+        ])->assertSessionHasErrors('bukti_mitigasi');
+
+        $limaFileRencana = collect(range(1, 5))
+            ->map(fn ($n) => UploadedFile::fake()->create("r{$n}.pdf", 10, 'application/pdf'))
+            ->all();
+
+        $this->actingAs($pic)->post(route('rencana.store', $risiko), [
+            'deskripsi_rencana' => '<p>Rencana 5 bukti valid</p>',
+            'bukti_mitigasi' => $limaFileRencana,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $rencanaBaru = RencanaMitigasi::latest('id')->firstOrFail();
+        $this->assertCount(5, $rencanaBaru->semuaBuktiPaths());
+        $this->actingAs($pic)->get(route('rencana.evidence', ['rencana' => $rencanaBaru, 'index' => 4]))->assertOk();
+
+        // Setelah PIC menambah rencana, sinkronisasi mengubah formulir ke pending -> approve kembali oleh Admin sebelum uji progres & IRU
+        $formulir->update(['status_verifikasi' => 'approved']);
 
         $this->actingAs($pic)->post(route('progres.store', $rencana), [
             'bulan' => 3,
