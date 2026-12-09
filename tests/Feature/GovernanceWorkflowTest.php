@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Bidang;
 use App\Models\PeriodeTerkunci;
+use App\Models\FormulirMitigasi;
 use App\Models\Risiko;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,7 +59,7 @@ class GovernanceWorkflowTest extends TestCase
 
         // PIC ditolak saat kirim progres pada Maret 2026
         $this->actingAs($pic)
-            ->post(route('progres.store-batch', $risiko), [
+            ->post(route('progres.store-batch', tap($risiko, fn ($r) => FormulirMitigasi::updateOrCreate(['risiko_id' => $r->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'bulan' => 3,
                 'tahun' => 2026,
                 'progres_items' => [

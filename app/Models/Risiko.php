@@ -434,6 +434,35 @@ class Risiko extends Model
         return $this->hasOne(FormulirMitigasi::class);
     }
 
+    /**
+     * Formulir Mitigasi Risiko dianggap lengkap & sah hanya jika sudah diisi dan disetujui Admin.
+     */
+    public function formulirMitigasiDisetujui(): bool
+    {
+        $formulir = $this->relationLoaded('formulirMitigasi')
+            ? $this->formulirMitigasi
+            : $this->formulirMitigasi()->first();
+
+        return $formulir !== null && $formulir->status_verifikasi === 'approved';
+    }
+
+    public function statusFormulirMitigasiLabel(): string
+    {
+        $formulir = $this->relationLoaded('formulirMitigasi')
+            ? $this->formulirMitigasi
+            : $this->formulirMitigasi()->first();
+
+        if ($formulir === null) {
+            return 'Belum diisi';
+        }
+
+        return match ($formulir->status_verifikasi) {
+            'approved' => 'Disetujui Admin',
+            'rejected' => 'Ditolak (perlu perbaikan)',
+            default => 'Menunggu persetujuan Admin',
+        };
+    }
+
     public function evaluasiBulanan(): HasMany
     {
         return $this->hasMany(EvaluasiRisikoBulanan::class, 'risiko_id')

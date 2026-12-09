@@ -253,6 +253,7 @@ class RisikoController extends Controller
         $awalJendelaIru = $akhirPeriode->subMonths(6)->startOfDay();
 
         $risiko->load([
+            'formulirMitigasi',
             'bidang',
             'evaluasiBulanan' => fn ($query) => $query
                 ->where('tahun', $tahunEvaluasi)

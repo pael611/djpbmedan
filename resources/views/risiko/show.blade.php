@@ -13,6 +13,9 @@
     ];
     $richTextClass = 'rich-text-content min-w-0 break-words text-sm leading-relaxed text-slate-800 [&_p]:mb-1.5 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:pl-0.5 [&_a]:break-all [&_a]:text-[#005FAC] [&_a]:underline [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic';
     $fieldClass = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none focus:ring-2 focus:ring-[#005FAC]/15';
+    $formulirMitigasiDisetujui = $risiko->formulirMitigasiDisetujui();
+    $statusFormulirLabel = $risiko->statusFormulirMitigasiLabel();
+    $terkunciFormulir = ! auth()->user()->isPrivileged() && ! $formulirMitigasiDisetujui;
     $btnBuktiClass = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50';
     $btnUbahClass = 'inline-flex h-8 items-center rounded-lg border border-[#005FAC]/35 bg-white px-3 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5';
     $btnPerbaikiClass = 'inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-3 text-xs font-semibold text-white transition hover:bg-[#004b8a]';
@@ -442,9 +445,11 @@
                                             ])>· {{ $statusLabel[$pengukuran->status_verifikasi] ?? $pengukuran->status_verifikasi }}</span>
                                         </span>
                                         <div class="flex flex-wrap items-center gap-2">
-                                            @if ($pengukuran->bukti_path)
-                                                <a class="{{ $btnBuktiClass }}" href="{{ route('pemantauan-iru.evidence', $pengukuran) }}">Lihat Bukti</a>
-                                            @endif
+                                            @foreach ($pengukuran->semuaBuktiPaths() as $idxBukti => $pathBukti)
+                                                <a class="{{ $btnBuktiClass }}" href="{{ route('pemantauan-iru.evidence', ['pemantauanIru' => $pengukuran, 'index' => $idxBukti]) }}">
+                                                    {{ count($pengukuran->semuaBuktiPaths()) > 1 ? 'Bukti ' . ($idxBukti + 1) : 'Lihat Bukti' }}
+                                                </a>
+                                            @endforeach
                                             @if (auth()->user()->isPrivileged() && $pengukuran->status_verifikasi === 'pending')
                                                 <form method="POST" action="{{ route('pemantauan-iru.verify', $pengukuran) }}">
                                                     @csrf
@@ -492,7 +497,7 @@
                                                 <textarea name="catatan_evaluasi" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan_evaluasi }}</textarea>
                                             </label>
                                             <label class="block md:col-span-4">Bukti pendukung {{ $pengukuran->bukti_path ? '(opsional, kosongkan untuk tetap memakai bukti lama)' : (auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)') }}
-                                                <input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
+                                                <input type="file" name="bukti_iru[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">
                                             </label>
                                             <div class="flex items-center justify-end gap-2 md:col-span-4">
                                                 <button type="button" data-toggle-target="edit-iru-{{ $pengukuran->id }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
@@ -526,7 +531,7 @@
                                                 <label class="block">Jumlah pegawai<input type="number" name="jumlah_pegawai_perbaikan" min="1" max="65535" value="{{ $pengukuran->jumlah_pegawai_perbaikan }}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"></label>
                                                 <label class="block md:col-span-2">Catatan<textarea name="catatan" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan }}</textarea></label>
                                                 <label class="block md:col-span-2">Evaluasi perbaikan<textarea name="catatan_evaluasi" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1">{{ $pengukuran->catatan_evaluasi }}</textarea></label>
-                                                <label class="block md:col-span-4">Bukti perbaikan (opsional jika tetap memakai bukti lama)<input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"></label>
+                                                <label class="block md:col-span-4">Bukti perbaikan (opsional jika tetap memakai bukti lama)<input type="file" name="bukti_iru[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"></label>
                                                 <div class="md:col-span-4"><button class="rounded-lg bg-[#005FAC] px-3.5 py-1.5 font-semibold text-white hover:bg-[#004b8a]">Kirim Pengajuan Ulang</button></div>
                                             </form>
                                         </details>
@@ -561,6 +566,17 @@
                         </div>
                     </div>
 
+                    @if ($terkunciFormulir)
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FAB715] bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
+                            <div>
+                                <strong>Pengisian IRU dikunci:</strong> Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Lengkapi dan tunggu persetujuan Admin terlebih dahulu.
+                            </div>
+                            <a href="{{ route('formulir-mitigasi.index', ['tahun' => $risiko->tahun]) }}"
+                               class="inline-flex h-7 shrink-0 items-center rounded-lg bg-[#005FAC] px-3 font-semibold text-white transition hover:bg-[#004b8a]">
+                                Buka Formulir Mitigasi &rarr;
+                            </a>
+                        </div>
+                    @else
                     <details class="mt-3">
                         <summary class="inline-flex cursor-pointer text-xs font-semibold text-[#005FAC] hover:underline">+ Catat Nilai Aktual Bulanan</summary>
                         <form method="POST" action="{{ route('pemantauan-iru.store', $indikator) }}" enctype="multipart/form-data" data-iru-monthly-form data-iru-year="{{ $tahunEvaluasi }}" class="mt-2 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm md:grid-cols-4">
@@ -579,10 +595,14 @@
                             <label class="block text-xs font-medium text-slate-600 md:col-span-2">Jenis pegawai perbaikan<input name="jenis_pegawai_perbaikan" maxlength="150" placeholder="Opsional" class="{{ $fieldClass }}"></label>
                             <label class="block text-xs font-medium text-slate-600 md:col-span-2">Catatan<textarea name="catatan" rows="2" class="{{ $fieldClass }}"></textarea></label>
                             <label class="block text-xs font-medium text-slate-600 md:col-span-4">Evaluasi setelah perbaikan<textarea name="catatan_evaluasi" rows="2" class="{{ $fieldClass }}"></textarea></label>
-                            <label class="block text-xs font-medium text-slate-600 md:col-span-4">Bukti pendukung {{ auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)' }}<input type="file" name="bukti_iru" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" @required(! auth()->user()->isAdministrator()) class="{{ $fieldClass }}"></label>
-                            <div class="md:col-span-4"><button class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-[#004b8a]">Simpan Nilai</button></div>
+                            <label class="block text-xs font-medium text-slate-600 md:col-span-4">Bukti pendukung {{ auth()->user()->isAdministrator() ? '(opsional)' : '(wajib)' }}<input type="file" name="bukti_iru[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" @required(! auth()->user()->isAdministrator()) class="{{ $fieldClass }}"></label>
+                            <div class="md:col-span-4 flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] text-slate-500">Maksimal 5 file bukti pendukung (PDF/JPG/PNG/DOCX/XLSX, maks. 10 MB/file).</span>
+                                <button class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-[#004b8a]">Simpan Nilai</button>
+                            </div>
                         </form>
                     </details>
+                    @endif
                 </article>
             @empty
                 <p class="text-sm text-slate-500">Belum ada indikator IRU untuk risiko ini.</p>
@@ -769,7 +789,13 @@
 
                                         {{-- Tombol Aksi Progres Sejajar --}}
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            @if ($p->bukti_path || $p->file_bukti)
+                                            @if ($p->semuaBuktiPaths() !== [])
+                                                @foreach ($p->semuaBuktiPaths() as $idxBukti => $pathBukti)
+                                                    <a class="{{ $btnBuktiClass }}" href="{{ route('progres.evidence', ['progres' => $p, 'index' => $idxBukti]) }}">
+                                                        {{ count($p->semuaBuktiPaths()) > 1 ? 'Bukti ' . ($idxBukti + 1) : 'Lihat Bukti' }}
+                                                    </a>
+                                                @endforeach
+                                            @elseif ($p->file_bukti)
                                                 <a class="{{ $btnBuktiClass }}" href="{{ route('progres.evidence', $p) }}">Lihat Bukti</a>
                                             @endif
                                             @if (auth()->user()->isPrivileged() && $p->status_verifikasi === 'pending')
@@ -834,7 +860,7 @@
                                                     <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi progres wajib diisi.</p>
                                                 </div>
                                                 <label class="block text-xs font-medium text-slate-600 md:col-span-2">Bukti perbaikan (opsional jika tetap memakai bukti lama)
-                                                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="{{ $fieldClass }}">
+                                                    <input type="file" name="bukti_mitigasi[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="{{ $fieldClass }}">
                                                 </label>
                                                 <div class="md:col-span-2">
                                                     <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white hover:bg-[#004b8a]">Kirim Pengajuan Ulang</button>
@@ -866,7 +892,7 @@
                                                     <p data-quill-error role="alert" class="mt-1 hidden text-xs text-red-600">Deskripsi progres wajib diisi.</p>
                                                 </div>
                                                 <label class="block text-xs font-medium text-slate-600 md:col-span-2">Bukti pendukung {{ auth()->user()->isPrivileged() ? '(opsional)' : '(wajib)' }}
-                                                    <input type="file" name="bukti_mitigasi" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                                    <input type="file" name="bukti_mitigasi[]" multiple data-max-files="5" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                                                            @required(! auth()->user()->isPrivileged()) class="{{ $fieldClass }}">
                                                 </label>
                                                 <div class="md:col-span-2">
@@ -890,7 +916,18 @@
         </div>
 
         {{-- Form Kirim Progres Mitigasi Sekaligus (1 Tombol Kirim | Rencana Kosong Tidak Dikirim) --}}
-        @if ($risiko->rencana->isNotEmpty())
+        @if ($terkunciFormulir)
+            <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FAB715] bg-amber-50/70 p-4 text-xs text-amber-950">
+                <div>
+                    <div class="font-bold text-[#005FAC]">Pengisian Progres Mitigasi Dikunci</div>
+                    <p class="mt-0.5">Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Bidang wajib melengkapi Formulir Mitigasi dan menunggu persetujuan Admin sebelum melaporkan progres bulanan.</p>
+                </div>
+                <a href="{{ route('formulir-mitigasi.index', ['tahun' => $risiko->tahun]) }}"
+                   class="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
+                    Lengkapi Formulir Mitigasi &rarr;
+                </a>
+            </div>
+        @elseif ($risiko->rencana->isNotEmpty())
             <form method="POST" action="{{ route('progres.store-batch', $risiko) }}" enctype="multipart/form-data"
                   data-quill-form data-batch-progres-form
                   class="mt-6 space-y-4 rounded-2xl border border-[#005FAC]/20 bg-[#005FAC]/[0.03] p-5 text-sm">
@@ -933,8 +970,8 @@
                             </div>
                             <div class="mt-2.5">
                                 <label class="block text-xs font-medium text-slate-600">
-                                    Bukti pendukung (wajib jika progres di atas diisi)
-                                    <input type="file" name="progres_items[{{ $rencana->id }}][bukti_mitigasi]"
+                                    Bukti pendukung (wajib jika progres diisi, maks. 5 file)
+                                    <input type="file" name="progres_items[{{ $rencana->id }}][bukti_mitigasi][]" multiple data-max-files="5"
                                            data-batch-bukti="{{ $rencana->id }}"
                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                                            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
@@ -1489,6 +1526,18 @@
 
         countInput.addEventListener('input', renderFields);
         renderFields();
+    })();
+
+    (function () {
+        document.addEventListener('change', (event) => {
+            const input = event.target.closest('input[type="file"][data-max-files]');
+            if (!input) return;
+            const max = parseInt(input.getAttribute('data-max-files') || '5', 10);
+            if (input.files && input.files.length > max) {
+                alert('Maksimal ' + max + ' file bukti pendukung yang dapat diunggah sekaligus.');
+                input.value = '';
+            }
+        });
     })();
 </script>
 @endsection

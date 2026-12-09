@@ -12,10 +12,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator as ValidatorInstance;
 
 class PemantauanIruController extends Controller
 {
+    public const MAX_BUKTI_FILES = 5;
+
     public function store(Request $request, IndikatorRisiko $indikatorRisiko): RedirectResponse
     {
         $risiko = $indikatorRisiko->risiko;
@@ -26,7 +29,9 @@ class PemantauanIruController extends Controller
         $data['user_id'] = $request->user()->id;
 
         if ($request->hasFile('bukti_iru')) {
-            $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
+            $storedBukti = $this->storeEvidenceList($request->file('bukti_iru'));
+            $data['bukti_path'] = $storedBukti[0] ?? null;
+            $data['bukti_paths'] = $storedBukti;
         }
 
         if ($request->user()->isPrivileged()) {
@@ -49,13 +54,16 @@ class PemantauanIruController extends Controller
     {
         $indikatorRisiko = $pemantauanIru->indikatorRisiko;
         abort_unless($indikatorRisiko->risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensureFormulirMitigasiDisetujui($request, $indikatorRisiko->risiko);
 
-        $requireEvidence = ! $request->user()->isAdministrator() && empty($pemantauanIru->bukti_path);
+        $requireEvidence = ! $request->user()->isAdministrator() && $pemantauanIru->semuaBuktiPaths() === [];
         $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru, $requireEvidence);
         unset($data['bulan'], $data['triwulan'], $data['tahun']);
 
         if ($request->hasFile('bukti_iru')) {
-            $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
+            $storedBukti = $this->storeEvidenceList($request->file('bukti_iru'));
+            $data['bukti_path'] = $storedBukti[0] ?? null;
+            $data['bukti_paths'] = $storedBukti;
         }
         unset($data['bukti_iru']);
 
@@ -131,6 +139,7 @@ class PemantauanIruController extends Controller
     {
         $indikatorRisiko = $pemantauanIru->indikatorRisiko;
         abort_unless($indikatorRisiko->risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensureFormulirMitigasiDisetujui($request, $indikatorRisiko->risiko);
         abort_unless($pemantauanIru->status_verifikasi === 'rejected', 422, 'Hanya laporan IRU yang ditolak yang dapat diajukan ulang.');
 
         $data = $this->validatedData($request, $indikatorRisiko, $pemantauanIru, false);
@@ -141,7 +150,9 @@ class PemantauanIruController extends Controller
         $buktiPathLama = $pemantauanIru->bukti_path;
 
         if ($request->hasFile('bukti_iru')) {
-            $data['bukti_path'] = $request->file('bukti_iru')->store('bukti-iru', 'local');
+            $storedBukti = $this->storeEvidenceList($request->file('bukti_iru'));
+            $data['bukti_path'] = $storedBukti[0] ?? null;
+            $data['bukti_paths'] = $storedBukti;
         }
 
         $data['status_verifikasi'] = 'pending';
@@ -213,9 +224,43 @@ class PemantauanIruController extends Controller
             $pemantauanIru->indikatorRisiko->risiko->bolehDiaksesOleh($request->user()),
             403
         );
-        abort_unless($pemantauanIru->bukti_path, 404);
 
-        return Storage::disk('local')->download($pemantauanIru->bukti_path);
+        $paths = $pemantauanIru->semuaBuktiPaths();
+        $index = max(0, (int) $request->query('index', 0));
+        $target = $paths[$index] ?? null;
+        abort_unless($target && Storage::disk('local')->exists($target), 404);
+
+        return Storage::disk('local')->download($target);
+    }
+
+    private function ensureFormulirMitigasiDisetujui(Request $request, \App\Models\Risiko $risiko): void
+    {
+        if (! $request->user()->isPrivileged() && ! $risiko->formulirMitigasiDisetujui()) {
+            $status = $risiko->statusFormulirMitigasiLabel();
+
+            throw ValidationException::withMessages([
+                'formulir_mitigasi' => "Pengisian nilai aktual IRU belum dapat dilakukan karena Formulir Mitigasi Risiko untuk kejadian ini berstatus: {$status}. Lengkapi Formulir Mitigasi dan tunggu persetujuan Admin terlebih dahulu.",
+            ]);
+        }
+    }
+
+    /**
+     * @param  mixed  $uploaded
+     * @return array<int, string>
+     */
+    private function storeEvidenceList(mixed $uploaded): array
+    {
+        $files = is_array($uploaded) ? array_values(array_filter($uploaded)) : ($uploaded ? [$uploaded] : []);
+        $paths = [];
+
+        foreach (array_slice($files, 0, self::MAX_BUKTI_FILES) as $file) {
+            $path = $file->store('bukti-iru', 'local');
+            if (is_string($path)) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
     }
 
     /**
@@ -253,13 +298,28 @@ class PemantauanIruController extends Controller
             'jenis_pegawai_perbaikan' => ['nullable', 'string', 'max:150'],
             'jumlah_pegawai_perbaikan' => ['nullable', 'integer', 'between:1,65535'],
             'catatan_evaluasi' => ['nullable', 'string'],
-            'bukti_iru' => [
-                Rule::requiredIf($requireEvidence),
-                'nullable',
-                'file',
-                'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
-                'max:10240',
-            ],
+            ...(is_array($request->file('bukti_iru')) ? [
+                'bukti_iru' => [
+                    Rule::requiredIf($requireEvidence),
+                    'nullable',
+                    'array',
+                    'max:' . self::MAX_BUKTI_FILES,
+                ],
+                'bukti_iru.*' => [
+                    'required',
+                    'file',
+                    'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
+                    'max:10240',
+                ],
+            ] : [
+                'bukti_iru' => [
+                    Rule::requiredIf($requireEvidence),
+                    'nullable',
+                    'file',
+                    'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx',
+                    'max:10240',
+                ],
+            ]),
         ]);
 
         $validator->after(function (ValidatorInstance $validator) use ($request): void {

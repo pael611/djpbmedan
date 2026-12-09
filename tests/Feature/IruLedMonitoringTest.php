@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Bidang;
 use App\Models\PermintaanPersetujuan;
+use App\Models\FormulirMitigasi;
 use App\Models\Risiko;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -138,7 +139,7 @@ class IruLedMonitoringTest extends TestCase
         // Tanpa upload bukti -> ditolak
         $this->actingAs($fieldUser)
             ->from(route('risiko.show', $risiko))
-            ->post(route('pemantauan-iru.store', $indikator), [
+            ->post(route('pemantauan-iru.store', tap($indikator, fn ($i) => FormulirMitigasi::updateOrCreate(['risiko_id' => $i->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'triwulan' => 2,
                 'tahun' => 2026,
                 'tanggal_pengukuran' => '2026-05-01',
@@ -149,7 +150,7 @@ class IruLedMonitoringTest extends TestCase
 
         // Dengan upload bukti -> berhasil & bukti privat hanya bisa diunduh bidang sendiri / privileged
         $this->actingAs($fieldUser)
-            ->post(route('pemantauan-iru.store', $indikator), [
+            ->post(route('pemantauan-iru.store', tap($indikator, fn ($i) => FormulirMitigasi::updateOrCreate(['risiko_id' => $i->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'triwulan' => 2,
                 'tahun' => 2026,
                 'tanggal_pengukuran' => '2026-05-01',
@@ -175,7 +176,7 @@ class IruLedMonitoringTest extends TestCase
         $indikator = $risiko->indikatorIru()->create($this->minimizeIndicatorData());
 
         $this->actingAs($user)
-            ->post(route('pemantauan-iru.store', $indikator), [
+            ->post(route('pemantauan-iru.store', tap($indikator, fn ($i) => FormulirMitigasi::updateOrCreate(['risiko_id' => $i->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'triwulan' => 2,
                 'tahun' => 2026,
                 'tanggal_pengukuran' => '2026-05-01',
@@ -229,7 +230,7 @@ class IruLedMonitoringTest extends TestCase
 
         $this->actingAs($user)
             ->from(route('risiko.show', $risiko))
-            ->post(route('pemantauan-iru.store', $indikator), [
+            ->post(route('pemantauan-iru.store', tap($indikator, fn ($i) => FormulirMitigasi::updateOrCreate(['risiko_id' => $i->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'triwulan' => 2,
                 'tahun' => 2026,
                 'tanggal_pengukuran' => '2026-03-31',
@@ -250,7 +251,7 @@ class IruLedMonitoringTest extends TestCase
 
         $this->actingAs($user)
             ->from(route('risiko.show', $risiko))
-            ->post(route('pemantauan-iru.store', $indikator), [
+            ->post(route('pemantauan-iru.store', tap($indikator, fn ($i) => FormulirMitigasi::updateOrCreate(['risiko_id' => $i->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'triwulan' => 2,
                 'tahun' => 2026,
                 'tanggal_pengukuran' => '2026-05-01',
@@ -629,7 +630,7 @@ class IruLedMonitoringTest extends TestCase
         $description = '<p onclick="alert(1)">Progres&nbsp;<em>aman</em> <a href="data:text/html,hi">tautan buruk</a> <a href="http://example.com/panduan">tautan aman</a></p><script>alert(2)</script>';
 
         $this->actingAs($user)
-            ->post(route('progres.store', $rencana), [
+            ->post(route('progres.store', tap($rencana, fn ($rc) => FormulirMitigasi::updateOrCreate(['risiko_id' => $rc->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'bulan' => 6,
                 'tahun' => 2026,
                 'deskripsi_progres' => $description,
@@ -686,7 +687,7 @@ class IruLedMonitoringTest extends TestCase
 
         $rencana = $risiko->rencana()->create(['deskripsi_rencana' => 'Rencana awal.']);
         $this->from(route('risiko.show', $risiko))
-            ->post(route('progres.store', $rencana), [
+            ->post(route('progres.store', tap($rencana, fn ($rc) => FormulirMitigasi::updateOrCreate(['risiko_id' => $rc->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'bulan' => 6,
                 'tahun' => 2026,
                 'deskripsi_progres' => $emptyDescription,
@@ -804,7 +805,7 @@ class IruLedMonitoringTest extends TestCase
         $rencana = $risiko->rencana()->create(['deskripsi_rencana' => 'Rencana yang disetujui.']);
 
         $this->actingAs($user)
-            ->post(route('progres.store', $rencana), [
+            ->post(route('progres.store', tap($rencana, fn ($rc) => FormulirMitigasi::updateOrCreate(['risiko_id' => $rc->risiko_id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']))), [
                 'bulan' => 6,
                 'tahun' => 2026,
                 'deskripsi_progres' => 'Progres bidang.',

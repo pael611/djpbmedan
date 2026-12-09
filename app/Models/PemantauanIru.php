@@ -28,6 +28,7 @@ class PemantauanIru extends Model
         'jumlah_pegawai_perbaikan',
         'catatan_evaluasi',
         'bukti_path',
+        'bukti_paths',
         'status_verifikasi',
         'diverifikasi_oleh',
         'diverifikasi_pada',
@@ -40,6 +41,7 @@ class PemantauanIru extends Model
             'tanggal_pengukuran' => 'date',
             'nilai_aktual' => 'decimal:4',
             'diverifikasi_pada' => 'datetime',
+            'bukti_paths' => 'array',
         ];
     }
 
@@ -56,6 +58,22 @@ class PemantauanIru extends Model
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function semuaBuktiPaths(): array
+    {
+        $paths = is_array($this->bukti_paths)
+            ? array_values(array_filter($this->bukti_paths, fn ($p) => is_string($p) && $p !== ''))
+            : [];
+
+        if ($paths !== []) {
+            return $paths;
+        }
+
+        return $this->bukti_path ? [$this->bukti_path] : [];
     }
 
     public function getStatusAttribute(): string

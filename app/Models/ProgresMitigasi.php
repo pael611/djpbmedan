@@ -20,7 +20,7 @@ class ProgresMitigasi extends Model
     protected $fillable = [
         'rencana_id', 'user_id', 'deskripsi_progres',
         'rekomendasi_level_kemungkinan', 'rekomendasi_level_dampak', 'rekomendasi_besaran',
-        'bulan', 'tahun', 'file_bukti', 'bukti_path',
+        'bulan', 'tahun', 'file_bukti', 'bukti_path', 'bukti_paths',
         'status_verifikasi', 'diverifikasi_oleh', 'diverifikasi_pada', 'catatan_verifikasi',
     ];
 
@@ -33,6 +33,7 @@ class ProgresMitigasi extends Model
     {
         return [
             'diverifikasi_pada' => 'datetime',
+            'bukti_paths' => 'array',
         ];
     }
 
@@ -63,6 +64,22 @@ class ProgresMitigasi extends Model
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function semuaBuktiPaths(): array
+    {
+        $paths = is_array($this->bukti_paths)
+            ? array_values(array_filter($this->bukti_paths, fn ($p) => is_string($p) && $p !== ''))
+            : [];
+
+        if ($paths !== []) {
+            return $paths;
+        }
+
+        return $this->bukti_path ? [$this->bukti_path] : [];
     }
 
     public function getKlasifikasiRekomendasiAttribute(): ?array

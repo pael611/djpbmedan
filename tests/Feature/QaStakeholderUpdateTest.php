@@ -104,6 +104,7 @@ class QaStakeholderUpdateTest extends TestCase
         ]);
 
         // 1. PIC mengirim progres bulanan -> status pending
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']);
         $this->actingAs($pic)->post(route('progres.store', $rencana), [
             'bulan' => 3,
             'tahun' => 2026,
@@ -196,6 +197,7 @@ class QaStakeholderUpdateTest extends TestCase
             'periode_pemantauan' => 'bulanan',
         ]);
 
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']);
         $this->actingAs($pic)->post(route('pemantauan-iru.store', $indikator), [
             'bulan' => 2,
             'tahun' => 2026,
@@ -278,6 +280,7 @@ class QaStakeholderUpdateTest extends TestCase
         ]);
 
         // 1. Bidang mengisi IRU -> menunggu persetujuan Admin (pending)
+        FormulirMitigasi::updateOrCreate(['risiko_id' => $risiko->id], ['opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko', 'rencana_aksi' => 'Aksi 1', 'status_verifikasi' => 'approved']);
         $this->actingAs($pic)->post(route('pemantauan-iru.store', $indikator), [
             'bulan' => 2,
             'tahun' => 2026,
@@ -305,7 +308,7 @@ class QaStakeholderUpdateTest extends TestCase
             'catatan' => 'Revisi angka rekap',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('permintaan_persetujuans', [
+        $this->assertDatabaseHas('permintaan_persetujuan', [
             'subject_type' => 'pengukuran',
             'subject_id' => $ukur->id,
             'action' => 'update',
