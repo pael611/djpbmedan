@@ -67,7 +67,7 @@
                         class="{{ $inputClass }}">
                     <datalist id="preset-kejadian-risiko">
                         @foreach ($daftarKejadian as $nomor => $namaKejadian)
-                            @php($profil = \App\Models\Risiko::profilUntuk($namaKejadian))
+                            @php $profil = \App\Models\Risiko::profilUntuk($namaKejadian); @endphp
                             <option value="{{ $namaKejadian }}"
                                 data-bidang="{{ \App\Models\Risiko::bidangKodeUntuk($namaKejadian) }}"
                                 data-sasaran="{{ \App\Models\Risiko::sasaranUntuk($namaKejadian) }}"

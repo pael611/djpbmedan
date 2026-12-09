@@ -15,9 +15,12 @@ class ResidualAndKriteriaLrTest extends TestCase
     public function test_admin_can_save_residual_harapan_and_kriteria_kemungkinan_and_see_residual_column_on_master_dashboard(): void
     {
         $bidang = Bidang::create(['kode' => 'PPA1', 'nama' => 'Bidang PPA I']);
-        $admin = User::factory()->create([
-            'role' => 'admin',
-            'bidang_id' => null,
+        $admin = User::create([
+            'name' => 'Admin Residual Test',
+            'username' => 'admin-residual-test',
+            'email' => 'admin-residual@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
         ]);
 
         // Form tambah risiko menampilkan tabel kriteria Low Frequency Event & Residual Harapan
