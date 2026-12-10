@@ -321,4 +321,108 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
             ->assertOk()
             ->assertSee('Triwulan IV (otomatis)');
     }
+
+    public function test_deactivated_risks_are_excluded_from_dashboard_pptx_pdf_and_bidang(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA1', 'nama' => 'Bidang PPA I']);
+        $admin = User::create([
+            'name' => 'Admin',
+            'username' => 'admin-nonaktif-check',
+            'email' => 'admin-nonaktif@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $pic = User::create([
+            'name' => 'PIC PPA1',
+            'username' => 'pic-nonaktif-check',
+            'email' => 'pic-nonaktif@example.test',
+            'password' => 'password',
+            'role' => 'PPA_I',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        // Buat 5 risiko sumber tahun 2026 lengkap dengan IRU
+        $sumberIds = [];
+        foreach (range(1, 5) as $idx) {
+            $r = Risiko::create([
+                'bidang_id' => $bidang->id,
+                'sasaran' => Risiko::SASARAN_PER_KEJADIAN[Risiko::DAFTAR_KEJADIAN_RISIKO[$idx]],
+                'kejadian_risiko' => Risiko::DAFTAR_KEJADIAN_RISIKO[$idx],
+                'jenis_risiko' => 'downside',
+                'level_kemungkinan' => 3,
+                'level_dampak' => 4,
+                'triwulan' => 1,
+                'tahun' => 2026,
+                'is_aktif' => true,
+            ]);
+            IndikatorRisiko::create([
+                'risiko_id' => $r->id,
+                'nama_indikator' => "IRU Uji {$idx}",
+                'satuan' => '%',
+                'polarisasi' => 'minimize',
+                'batas_aman' => 5,
+                'batas_atas' => 10,
+                'periode_pemantauan' => 'bulanan',
+            ]);
+            $sumberIds[] = $r->id;
+        }
+
+        // Terapkan 5 risiko ke tahun 2027 (otomatis aktif)
+        $this->actingAs($admin)->post(route('risiko.penetapan.apply'), [
+            'tahun_target' => 2027,
+            'sumber_ids' => $sumberIds,
+        ])->assertRedirect();
+
+        $risiko2027 = Risiko::where('tahun', 2027)->get();
+        $this->assertCount(5, $risiko2027);
+
+        // Nonaktifkan seluruh 5 risiko 2027 lewat menu Penetapan
+        foreach ($risiko2027 as $r2027) {
+            $this->actingAs($admin)->put(route('risiko.penetapan.assign', $r2027), [
+                'bidang_id' => $bidang->id,
+                'is_aktif' => 0,
+            ])->assertRedirect();
+        }
+
+        // 1. Master Dashboard 2027 tidak boleh menampilkan risiko nonaktif ataupun 10 risiko default
+        $dashResponse = $this->actingAs($admin)->get(route('dashboard.index', ['tahun' => 2027]))->assertOk();
+        $dashResponse->assertSee('Belum ada kejadian risiko aktif pada tahun 2027.');
+        $dashKejadian = $dashResponse->viewData('daftarKejadian');
+        $this->assertSame([], $dashKejadian);
+
+        // 2. Export PPTX 2027 tidak boleh menyertakan 5 risiko nonaktif ataupun 10 risiko default
+        $pptxResponse = $this->actingAs($admin)->get(route('dashboard.export-pptx', [
+            'tahun' => 2027,
+            'bulan' => 1,
+        ]))->assertOk();
+
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($pptxResponse->getFile()->getPathname()) === true);
+        $slideXml = '';
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if (is_string($name) && str_starts_with($name, 'ppt/slides/slide') && str_ends_with($name, '.xml')) {
+                $slideXml .= (string) $zip->getFromIndex($i);
+            }
+        }
+        $zip->close();
+        $pptxText = html_entity_decode(strip_tags($slideXml), ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $this->assertStringContainsString('Belum ada kejadian risiko aktif pada tahun 2027.', $pptxText);
+        $this->assertStringNotContainsString(Risiko::DAFTAR_KEJADIAN_RISIKO[1], $pptxText);
+        $this->assertStringNotContainsString(Risiko::DAFTAR_KEJADIAN_RISIKO[10], $pptxText);
+
+        // 3. Export PDF Profil Risiko 2027 tidak boleh menyertakan risiko nonaktif
+        $pdfResponse = $this->actingAs($admin)->get(route('risiko.export-profil-pdf', ['tahun' => 2027]))->assertOk();
+        $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
+
+        // 4. Portal Bidang, daftar risiko, & detail risiko diblokir untuk risiko nonaktif
+        $this->actingAs($pic)->get(route('dashboard.bidang', ['tahun' => 2027]))
+            ->assertOk()
+            ->assertDontSee(Risiko::DAFTAR_KEJADIAN_RISIKO[1]);
+        $this->actingAs($pic)->get(route('risiko.index', ['tahun' => 2027]))
+            ->assertOk()
+            ->assertDontSee(Risiko::DAFTAR_KEJADIAN_RISIKO[1]);
+        $this->actingAs($pic)->get(route('risiko.show', $risiko2027->first()))
+            ->assertForbidden();
+    }
 }

@@ -61,6 +61,7 @@ class ExportController extends Controller
 
         $risiko = Risiko::query()
             ->where('bidang_id', $bidang->id)
+            ->where('is_aktif', true)
             ->with([
                 'bidang:id,kode,nama',
                 'rencana' => fn (HasMany $query) => $query
@@ -180,7 +181,8 @@ class ExportController extends Controller
                     ->orderByDesc('tanggal_pengukuran'),
             ])
             ->whereHas('risiko', function (Builder $query) use ($validated, $user): void {
-                $query->where('kejadian_risiko', $validated['kejadian_risiko']);
+                $query->where('kejadian_risiko', $validated['kejadian_risiko'])
+                    ->where('is_aktif', true);
                 if (! $user->isPrivileged()) {
                     $query->where('bidang_id', $user->bidang_id);
                 } elseif (! empty($validated['bidang_id'])) {
@@ -229,8 +231,8 @@ class ExportController extends Controller
             'evaluasiBulanan' => fn ($q) => $q->where('tahun', $tahun)->orderByDesc('bulan'),
         ])
             ->where('tahun', $tahun)
+            ->where('is_aktif', true)
             ->when($bidangId, fn (Builder $q) => $q->where('bidang_id', $bidangId))
-            ->when(! $user->isPrivileged(), fn (Builder $q) => $q->where('is_aktif', true))
             ->orderByRaw('CASE WHEN kode_risiko IS NULL THEN 1 ELSE 0 END, kode_risiko ASC')
             ->orderByRaw('CASE WHEN prioritas_risiko IS NULL THEN 1 ELSE 0 END, prioritas_risiko ASC')
             ->orderByPriority()

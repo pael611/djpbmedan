@@ -272,7 +272,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach ($daftarKejadian as $item)
+                                @forelse ($daftarKejadian as $item)
                                     @php
                                         $kodeAwal = $item['klasifikasi_awal']['kode'] ?? null;
                                         $kodeKuartal = $item['klasifikasi_kuartal']['kode'] ?? null;
@@ -352,7 +352,13 @@
                                             @endif
                                         </td>
                                     </tr>
-                                @endforeach
+                                @empty
+                                    <tr>
+                                        <td colspan="9" class="px-4 py-6 text-center text-xs text-slate-500">
+                                            Belum ada kejadian risiko aktif pada tahun {{ $tahun }}. Silakan aktifkan melalui menu Penetapan Risiko.
+                                        </td>
+                                    </tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>

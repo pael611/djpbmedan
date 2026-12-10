@@ -33,7 +33,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
                 <div>
                     <h2 class="text-base font-bold text-[#005FAC]">Kejadian Risiko Tahun {{ $tahun }} (Urut Prioritas)</h2>
-                    <p class="text-xs text-slate-500">Setiap kejadian risiko aktif wajib memiliki minimal 1 Ketetapan IRU sebelum ditugaskan ke bidang.</p>
+                    <p class="text-xs text-slate-500">Setiap kejadian risiko aktif wajib memiliki minimal 1 Ketetapan IRU. Kejadian berstatus <strong>Nonaktif</strong> disembunyikan dari Dashboard, portal Bidang, serta ekspor PDF/PPTX.</p>
                 </div>
                 <span class="text-xs text-slate-500">{{ $risikoTahunBerjalan->where('is_aktif', true)->count() }} aktif dari {{ $risikoTahunBerjalan->count() }} risiko</span>
             </div>
@@ -55,15 +55,20 @@
                                 $klasifikasi = $r->klasifikasi;
                                 $jumlahIru = $r->indikatorIru->count();
                             @endphp
-                            <tr class="align-top transition hover:bg-slate-50/70">
+                            <tr class="align-top transition {{ $r->is_aktif ? 'hover:bg-slate-50/70' : 'bg-slate-50/80 opacity-80' }}">
                                 <td class="px-4 py-3 text-center">
                                     <div class="font-bold text-[#005FAC]">#{{ $loop->iteration }}</div>
                                     <div class="text-[11px] text-slate-400">ID {{ $r->id }}</div>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <a href="{{ route('risiko.show', $r) }}" class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
-                                        {{ $r->kejadian_risiko }}
-                                    </a>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <a href="{{ route('risiko.show', $r) }}" class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
+                                            {{ $r->kejadian_risiko }}
+                                        </a>
+                                        @if (! $r->is_aktif)
+                                            <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Nonaktif</span>
+                                        @endif
+                                    </div>
                                     <p class="mt-0.5 text-xs text-slate-500">
                                         {{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}
                                         · {{ $r->kategori_risiko ?? '-' }}

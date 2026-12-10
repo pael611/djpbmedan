@@ -305,9 +305,14 @@ class UprPptxExportService
             ->get()
             ->keyBy(fn (NilaiAwalRisiko $item): string => mb_strtolower(trim($item->kejadian_risiko)));
 
+        $sudahAdaPenetapanTahun = Risiko::query()
+            ->where('tahun', $tahun)
+            ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
+            ->exists();
+
         $semuaNamaKejadian = $risikoTahunIniCollection->isNotEmpty()
             ? $risikoTahunIni->keys()->all()
-            : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO);
+            : ($sudahAdaPenetapanTahun ? [] : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO));
 
         $daftarKejadian = [];
         $nomorUrut = 1;
@@ -510,6 +515,17 @@ class UprPptxExportService
         $this->styleCell($dh->nextCell()->setWidth($dWidths[2]), $labelAwalTahun, 'FF4BACC6', 'FFFFFFFF', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
         $this->styleCell($dh->nextCell()->setWidth($dWidths[3]), $labelKuartal, 'FF4BACC6', 'FFFFFFFF', 9, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
         $this->styleCell($dh->nextCell()->setWidth($dWidths[4]), 'Residual Harapan', 'FF005FAC', 'FFFFFFFF', 8, true, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+
+        if ($daftarKejadian === []) {
+            $emptyRow = $daftar->createRow()->setHeight(36);
+            $this->styleCell($emptyRow->nextCell()->setWidth($dWidths[0]), '-', 'FFF8FAFC', 'FF64748B', 9, false, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+            $this->styleCell($emptyRow->nextCell()->setWidth($dWidths[1]), "Belum ada kejadian risiko aktif pada tahun {$tahun}.", 'FFF8FAFC', 'FF64748B', 9, false, Alignment::HORIZONTAL_LEFT, 'FFFFFFFF');
+            $this->styleCell($emptyRow->nextCell()->setWidth($dWidths[2]), '-', 'FFF8FAFC', 'FF64748B', 9, false, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+            $this->styleCell($emptyRow->nextCell()->setWidth($dWidths[3]), '-', 'FFF8FAFC', 'FF64748B', 9, false, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+            $this->styleCell($emptyRow->nextCell()->setWidth($dWidths[4]), '-', 'FFF8FAFC', 'FF64748B', 9, false, Alignment::HORIZONTAL_CENTER, 'FFFFFFFF');
+
+            return;
+        }
 
         $rowHeight = max(24, min(48, (int) floor(480 / max(1, count($daftarKejadian)))));
         foreach ($daftarKejadian as $item) {
@@ -1002,7 +1018,7 @@ class UprPptxExportService
 
         $pL3 = $cardLeft->createParagraph();
         $pL3->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
-        $pL3->createTextRun("Level Kemungkinan {$risiko->level_kemungkinan} · Level Dampak {$risiko->level_dampak}")
+        $pL3->createTextRun("Level Kemungkinan {$risiko->level_kemungkinan} · Level Dampak {$risiko->level_dampak} · Periode TW {$risiko->triwulan}/{$risiko->tahun}")
             ->getFont()->setName('Calibri')->setBold(false)->setSize(9.5)->setColor(new Color('FF475569'));
 
         // Kartu kanan: Rekomendasi Besaran Risiko

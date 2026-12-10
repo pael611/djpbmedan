@@ -25,6 +25,20 @@
 @endphp
 
 <div class="space-y-6">
+    @if (! $risiko->is_aktif)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FAB715] bg-amber-50/80 px-4 py-3 text-xs text-amber-950">
+            <div>
+                <span class="font-bold text-[#005FAC]">Status Kejadian Risiko: Nonaktif</span>
+                <span class="ml-1">Kejadian risiko ini tidak ditampilkan pada Dashboard, portal Bidang, maupun ekspor PDF/PPTX.</span>
+            </div>
+            @if (auth()->user()->isPrivileged())
+                <a href="{{ route('risiko.penetapan', ['tahun' => $risiko->tahun]) }}" class="font-semibold text-[#005FAC] hover:underline">
+                    Kelola di Penetapan Risiko &rarr;
+                </a>
+            @endif
+        </div>
+    @endif
+
     {{-- Header Sederhana & Ringkas --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="min-w-0 space-y-1">

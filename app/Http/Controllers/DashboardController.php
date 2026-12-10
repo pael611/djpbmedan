@@ -101,12 +101,16 @@ class DashboardController extends Controller
             ->get()
             ->keyBy('kejadian_risiko');
 
-        // Susun tabel Daftar Kejadian Risiko dinamis (seluruh risiko aktif tahun berjalan + 10 baku jika tahun kosong)
+        // Susun tabel Daftar Kejadian Risiko dinamis (seluruh risiko aktif tahun berjalan; kosong jika semua dinonaktifkan)
         $daftarKejadian = [];
         $groupedRisiko = $risikoTahunIni->groupBy('kejadian_risiko');
+        $sudahAdaPenetapanTahun = Risiko::query()
+            ->where('tahun', $tahun)
+            ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id))
+            ->exists();
         $semuaNamaKejadian = $risikoTahunIni->isNotEmpty()
             ? $groupedRisiko->keys()->all()
-            : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO);
+            : ($sudahAdaPenetapanTahun ? [] : array_values(Risiko::DAFTAR_KEJADIAN_RISIKO));
 
         $nomorIndex = 1;
         foreach ($semuaNamaKejadian as $namaKejadian) {
@@ -222,6 +226,7 @@ class DashboardController extends Controller
             ])
             ->whereHas('risiko', function ($query) use ($kejadianTerpilih, $request): void {
                 $query->where('kejadian_risiko', $kejadianTerpilih)
+                    ->where('is_aktif', true)
                     ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->bidang_id));
             })
             ->orderBy('id')

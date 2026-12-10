@@ -510,7 +510,8 @@ class Risiko extends Model
 
     public function bolehDiaksesOleh(User $user): bool
     {
-        return $user->isPrivileged() || ($this->bidang_id !== null && $user->bidang_id === $this->bidang_id);
+        return $user->isPrivileged()
+            || ($this->is_aktif && $this->bidang_id !== null && $user->bidang_id === $this->bidang_id);
     }
 
     /**
