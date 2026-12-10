@@ -398,15 +398,19 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
 
         $zip = new \ZipArchive();
         $this->assertTrue($zip->open($pptxResponse->getFile()->getPathname()) === true);
-        $slideXml = '';
+        $pptxText = '';
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = $zip->getNameIndex($i);
             if (is_string($name) && str_starts_with($name, 'ppt/slides/slide') && str_ends_with($name, '.xml')) {
-                $slideXml .= (string) $zip->getFromIndex($i);
+                $xml = $zip->getFromIndex($i);
+                if (is_string($xml) && preg_match_all('/<a:t[^>]*>(.*?)<\/a:t>/s', $xml, $matches)) {
+                    foreach ($matches[1] as $run) {
+                        $pptxText .= ' '.html_entity_decode(str_replace(['<![CDATA[', ']]>'], '', $run), ENT_QUOTES | ENT_XML1, 'UTF-8');
+                    }
+                }
             }
         }
         $zip->close();
-        $pptxText = html_entity_decode(strip_tags($slideXml), ENT_QUOTES | ENT_XML1, 'UTF-8');
         $this->assertStringContainsString('Belum ada kejadian risiko aktif pada tahun 2027.', $pptxText);
         $this->assertStringNotContainsString(Risiko::DAFTAR_KEJADIAN_RISIKO[1], $pptxText);
         $this->assertStringNotContainsString(Risiko::DAFTAR_KEJADIAN_RISIKO[10], $pptxText);
