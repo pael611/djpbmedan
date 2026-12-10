@@ -1002,7 +1002,7 @@ class UprPptxExportService
 
         $pL3 = $cardLeft->createParagraph();
         $pL3->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
-        $pL3->createTextRun("Level Kemungkinan {$risiko->level_kemungkinan} · Level Dampak {$risiko->level_dampak} · Periode TW {$romawiRekomendasi} / {{$tahunRekomendasi} - 1}")
+        $pL3->createTextRun("Level Kemungkinan {$risiko->level_kemungkinan} · Level Dampak {$risiko->level_dampak}")
             ->getFont()->setName('Calibri')->setBold(false)->setSize(9.5)->setColor(new Color('FF475569'));
 
         // Kartu kanan: Rekomendasi Besaran Risiko
