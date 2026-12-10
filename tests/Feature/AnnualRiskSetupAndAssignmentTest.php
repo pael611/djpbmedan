@@ -419,10 +419,10 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
         $pdfResponse = $this->actingAs($admin)->get(route('risiko.export-profil-pdf', ['tahun' => 2027]))->assertOk();
         $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
 
-        // 4. Portal Bidang, daftar risiko, & detail risiko diblokir untuk risiko nonaktif
-        $this->actingAs($pic)->get(route('dashboard.bidang', ['tahun' => 2027]))
-            ->assertOk()
-            ->assertDontSee(Risiko::DAFTAR_KEJADIAN_RISIKO[1]);
+        // 4. Portal Bidang (tahun 2027), daftar risiko, & detail risiko diblokir untuk risiko nonaktif
+        $bidangResp = $this->actingAs($pic)->get(route('dashboard.bidang', ['tahun' => 2027]))->assertOk();
+        $this->assertCount(0, $bidangResp->viewData('risiko'));
+        $this->assertFalse($bidangResp->viewData('risikoPerTahun')->has(2027));
         $this->actingAs($pic)->get(route('risiko.index', ['tahun' => 2027]))
             ->assertOk()
             ->assertDontSee(Risiko::DAFTAR_KEJADIAN_RISIKO[1]);
