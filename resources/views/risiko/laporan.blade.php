@@ -9,9 +9,7 @@
             'rejected' => 'Ditolak',
         ];
         $labelPeriode =
-            ($bulan ?? null) && isset($daftarBulan[$bulan])
-                ? $daftarBulan[$bulan] . ' ' . $tahun
-                : 'Tahun ' . $tahun;
+            ($bulan ?? null) && isset($daftarBulan[$bulan]) ? $daftarBulan[$bulan] . ' ' . $tahun : 'Tahun ' . $tahun;
         $richTextClass =
             'rich-text-content break-words [&_p]:mb-1 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:pl-0.5 [&_a]:break-all [&_a]:text-[#005FAC] [&_a]:underline [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic';
     @endphp
@@ -20,8 +18,10 @@
         {{-- Header --}}
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi | {{ $labelPeriode }}</h1>
-                <p class="mt-0.5 text-sm text-slate-500">Menampilkan rencana &amp; progres mitigasi terverifikasi, beserta besaran risiko bulanan terkini.</p>
+                <h1 class="text-2xl font-bold tracking-tight text-[#005FAC]">Laporan Progres Mitigasi | {{ $labelPeriode }}
+                </h1>
+                <p class="mt-0.5 text-sm text-slate-500">Menampilkan rencana &amp; progres mitigasi terverifikasi, beserta
+                    besaran risiko bulanan terkini.</p>
             </div>
             <a href="{{ route('risiko.export-profil-pdf', array_filter(['tahun' => $tahun, 'bulan' => $bulan, 'bidang_id' => request('bidang_id')])) }}"
                 class="inline-flex h-9 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
@@ -38,8 +38,18 @@
         @if (auth()->user()->role === 'ADMIN')
             @php
                 $bulanPdf = [
-                    1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-                    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+                    1 => 'Januari',
+                    'Februari',
+                    'Maret',
+                    'April',
+                    'Mei',
+                    'Juni',
+                    'Juli',
+                    'Agustus',
+                    'September',
+                    'Oktober',
+                    'November',
+                    'Desember',
                 ];
                 $triwulanPdf = ['I', 'II', 'III', 'IV'];
                 $bidangPdf = request('bidang', request('bidang_id', ''));
@@ -61,7 +71,8 @@
                         </select>
                     </div>
                     <div>
-                        <label for="bulan-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Aktual sampai bulan</label>
+                        <label for="bulan-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Aktual sampai
+                            bulan</label>
                         <select id="bulan-aktual-pdf" name="bulan_aktual" required
                             class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                             @foreach ($bulanPdf as $nomorBulan => $namaBulan)
@@ -72,13 +83,15 @@
                         </select>
                     </div>
                     <div>
-                        <label for="tahun-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun aktual</label>
+                        <label for="tahun-aktual-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun
+                            aktual</label>
                         <input id="tahun-aktual-pdf" type="number" name="tahun_aktual" min="2020" max="2100"
                             value="{{ request('tahun_aktual', now()->year) }}" required
                             class="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                     </div>
                     <div>
-                        <label for="triwulan-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Triwulan rekomendasi</label>
+                        <label for="triwulan-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Triwulan
+                            rekomendasi</label>
                         <select id="triwulan-rekomendasi-pdf" name="triwulan_rekomendasi" required
                             class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                             @foreach ($triwulanPdf as $nomorTriwulan => $namaTriwulan)
@@ -89,7 +102,8 @@
                         </select>
                     </div>
                     <div>
-                        <label for="tahun-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun rekomendasi</label>
+                        <label for="tahun-rekomendasi-pdf" class="mb-1 block text-xs font-medium text-slate-600">Tahun
+                            rekomendasi</label>
                         <input id="tahun-rekomendasi-pdf" type="number" name="tahun_rekomendasi" min="2020"
                             max="2100" value="{{ request('tahun_rekomendasi', now()->year) }}" required
                             class="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
@@ -162,7 +176,8 @@
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             <div data-expandable-wrap>
-                                                <div data-expandable class="line-clamp-3 text-slate-700">{{ $r->sasaran }}</div>
+                                                <div data-expandable class="line-clamp-3 text-slate-700">
+                                                    {{ $r->sasaran }}</div>
                                                 <button type="button" data-expand-btn
                                                     class="mt-1 hidden text-xs font-medium text-[#005FAC] hover:underline">
                                                     Lihat selengkapnya
@@ -172,7 +187,8 @@
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             <div data-expandable-wrap>
                                                 <div data-expandable class="line-clamp-3 font-medium text-slate-900">
-                                                    <a href="{{ route('risiko.show', $r) }}" class="hover:text-[#005FAC] hover:underline">
+                                                    <a href="{{ route('risiko.show', $r) }}"
+                                                        class="hover:text-[#005FAC] hover:underline">
                                                         {{ $r->kejadian_risiko }}
                                                     </a>
                                                 </div>
@@ -188,29 +204,36 @@
                                                 <span class="h-2.5 w-2.5 shrink-0 rounded-full"
                                                     style="background-color: {{ $klasifikasi['hex'] }}"></span>
                                                 {{ $r->besaran_risiko }}
-                                                <span class="text-xs font-normal text-slate-500">({{ $klasifikasi['label'] }})</span>
+                                                <span
+                                                    class="text-xs font-normal text-slate-500">({{ $klasifikasi['label'] }})</span>
                                             </span>
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5 text-xs text-slate-600"
                                             rowspan="{{ $total }}">
                                             <div class="font-medium text-slate-800">{{ $r->kategori_risiko ?? '-' }}</div>
-                                            <div class="text-slate-500">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</div>
+                                            <div class="text-slate-500">
+                                                {{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}
+                                            </div>
                                         </td>
                                         <td class="border border-slate-200 px-3 py-2.5" rowspan="{{ $total }}">
                                             @if ($r->proyeksi)
-                                                <div class="text-xs font-medium text-slate-500">TW {{ $r->proyeksi->triwulan }}/{{ $r->proyeksi->tahun }}</div>
+                                                <div class="text-xs font-medium text-slate-500">TW
+                                                    {{ $r->proyeksi->triwulan }}/{{ $r->proyeksi->tahun }}</div>
                                                 <div data-expandable-wrap class="mt-0.5">
-                                                    <div data-expandable class="line-clamp-3 text-slate-800">{{ $r->proyeksi->deskripsi_rekomendasi }}</div>
+                                                    <div data-expandable class="line-clamp-3 text-slate-800">
+                                                        {{ $r->proyeksi->deskripsi_rekomendasi }}</div>
                                                     <button type="button" data-expand-btn
                                                         class="mt-1 hidden text-xs font-medium text-[#005FAC] hover:underline">
                                                         Lihat selengkapnya
                                                     </button>
                                                 </div>
                                                 @if ($r->proyeksi->rekomendasi_besaran && $klasifikasiProyeksi)
-                                                    <div class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                                                    <div
+                                                        class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                                                         <span class="h-2 w-2 shrink-0 rounded-full"
                                                             style="background-color: {{ $klasifikasiProyeksi['hex'] }}"></span>
-                                                        Proyeksi {{ $r->proyeksi->rekomendasi_besaran }} ({{ $klasifikasiProyeksi['label'] }})
+                                                        Proyeksi {{ $r->proyeksi->rekomendasi_besaran }}
+                                                        ({{ $klasifikasiProyeksi['label'] }})
                                                     </div>
                                                 @endif
                                             @else
@@ -277,7 +300,8 @@
                             @endforeach
                         @empty
                             <tr>
-                                <td colspan="11" class="px-4 py-8 text-center text-slate-500">Tidak ada data laporan untuk filter ini.</td>
+                                <td colspan="11" class="px-4 py-8 text-center text-slate-500">Tidak ada data laporan
+                                    untuk filter ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

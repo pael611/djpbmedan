@@ -36,11 +36,14 @@
     <div class="mx-auto max-w-3xl space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <a href="{{ route('risiko.index') }}" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-[#005FAC]">
+                <a href="{{ route('risiko.index') }}"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-[#005FAC]">
                     &larr; Kembali ke Daftar Kejadian Risiko
                 </a>
-                <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-[#005FAC]">{{ $risiko->exists ? 'Ubah' : 'Input' }} Kejadian Risiko</h1>
-                <p class="mt-0.5 text-sm text-slate-500">Formulir rapat awal tahun untuk menambah kejadian risiko baru beserta prioritas, nilai awal tahun, dan ketetapan IRU.</p>
+                <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-[#005FAC]">{{ $risiko->exists ? 'Ubah' : 'Input' }}
+                    Kejadian Risiko</h1>
+                <p class="mt-0.5 text-sm text-slate-500">Formulir rapat awal tahun untuk menambah kejadian risiko baru
+                    beserta prioritas, nilai awal tahun, dan ketetapan IRU.</p>
             </div>
             <a href="{{ route('risiko.penetapan', ['tahun' => $tahunForm]) }}"
                 class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
@@ -60,7 +63,8 @@
                 <h2 class="text-sm font-bold text-[#005FAC]">1. Informasi Kejadian Risiko</h2>
 
                 <div>
-                    <label for="kejadian_risiko" class="mb-1 block text-sm font-medium text-slate-700">a. Nama Kejadian Risiko</label>
+                    <label for="kejadian_risiko" class="mb-1 block text-sm font-medium text-slate-700">a. Nama Kejadian
+                        Risiko</label>
                     <input id="kejadian_risiko" name="kejadian_risiko" type="text" list="preset-kejadian-risiko"
                         value="{{ $selectedKejadian }}" required maxlength="255"
                         placeholder="Ketik nama kejadian risiko baru atau pilih dari daftar preset…"
@@ -80,23 +84,26 @@
                             </option>
                         @endforeach
                     </datalist>
-                    <p class="mt-1 text-xs text-slate-500">Anda dapat mengetik nama kejadian risiko baru hasil rapat awal tahun, atau memilih dari daftar saran agar kolom terkait terisi otomatis.</p>
+                    <p class="mt-1 text-xs text-slate-500">Anda dapat mengetik nama kejadian risiko baru hasil rapat awal
+                        tahun, atau memilih dari daftar saran agar kolom terkait terisi otomatis.</p>
                 </div>
 
                 <div>
-                    <label for="bidang_id" class="mb-1 block text-sm font-medium text-slate-700">b. Bidang Penanggung Jawab</label>
+                    <label for="bidang_id" class="mb-1 block text-sm font-medium text-slate-700">b. Bidang Penanggung
+                        Jawab</label>
                     <select id="bidang_id" name="bidang_id" class="{{ $inputClass }}" required>
                         @foreach ($bidangList as $b)
-                            <option value="{{ $b->id }}" data-kode="{{ $b->kode }}" @selected(old('bidang_id', $risiko->bidang_id) == $b->id)>{{ $b->nama }}</option>
+                            <option value="{{ $b->id }}" data-kode="{{ $b->kode }}"
+                                @selected(old('bidang_id', $risiko->bidang_id) == $b->id)>{{ $b->nama }}</option>
                         @endforeach
                     </select>
                 </div>
 
                 <div>
-                    <label for="sasaran" class="mb-1 block text-sm font-medium text-slate-700">c. Sasaran Organisasi</label>
+                    <label for="sasaran" class="mb-1 block text-sm font-medium text-slate-700">c. Sasaran
+                        Organisasi</label>
                     <textarea id="sasaran" name="sasaran" rows="2" required
-                        placeholder="Tuliskan sasaran organisasi yang terkait dengan kejadian risiko ini…"
-                        class="{{ $inputClass }}">{{ $sasaranTerpilih }}</textarea>
+                        placeholder="Tuliskan sasaran organisasi yang terkait dengan kejadian risiko ini…" class="{{ $inputClass }}">{{ $sasaranTerpilih }}</textarea>
                 </div>
 
                 <div>
@@ -116,11 +123,12 @@
             {{-- Bagian 2: Penilaian Level, Kriteria Low Frequency Event, LR & Residual Harapan --}}
             @php
                 $kriteriaTerpilih = collect(old('kriteria_kemungkinan', $risiko->kriteria_kemungkinan ?? []))
-                    ->map(fn ($v) => (int) $v)
+                    ->map(fn($v) => (int) $v)
                     ->all();
             @endphp
             <div class="space-y-4 border-t border-slate-100 pt-5">
-                <h2 class="text-sm font-bold text-[#005FAC]">2. Penilaian Level Risiko, Penentuan LR &amp; Risiko Residual Harapan</h2>
+                <h2 class="text-sm font-bold text-[#005FAC]">2. Penilaian Level Risiko, Penentuan LR &amp; Risiko Residual
+                    Harapan</h2>
 
                 {{-- Panduan Sistematis Tabel 2.2 Kriteria Kemungkinan (Low Frequency Event) --}}
                 <div class="rounded-xl border border-[#005FAC]/25 bg-[#F8FAFC] p-4" data-lfe-calculator>
@@ -129,10 +137,12 @@
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="h-3.5 w-1 rounded-full bg-[#FAB715]"></span>
-                                <h3 class="text-xs font-bold text-[#005FAC]">Penentuan Sistematis Level Kemungkinan (Kriteria Low Frequency Event)</h3>
+                                <h3 class="text-xs font-bold text-[#005FAC]">Penentuan Sistematis Level Kemungkinan
+                                    (Kriteria Low Frequency Event)</h3>
                             </div>
                             <p class="mt-0.5 text-[11px] text-slate-600">
-                                Centang kriteria historis yang <strong>Terpenuhi</strong>. Sistem otomatis menentukan level kemungkinan tertinggi yang terpenuhi dan menghitung Level Risiko (LR).
+                                Centang kriteria historis yang <strong>Terpenuhi</strong>. Sistem otomatis menentukan level
+                                kemungkinan tertinggi yang terpenuhi dan menghitung Level Risiko (LR).
                             </p>
                         </div>
                         <button type="button" id="btn-terapkan-lfe"
@@ -145,9 +155,12 @@
                         <table class="w-full border-collapse text-xs">
                             <thead>
                                 <tr class="bg-[#005FAC] text-white">
-                                    <th class="border-b border-r border-white/20 px-2.5 py-2 text-left font-semibold">Level Kemungkinan</th>
-                                    <th class="border-b border-r border-white/20 px-2.5 py-2 text-left font-semibold">Kriteria Low Frequency Event</th>
-                                    <th class="w-36 border-b border-white/20 px-2.5 py-2 text-center font-semibold">Pemenuhan Kriteria</th>
+                                    <th class="border-b border-r border-white/20 px-2.5 py-2 text-left font-semibold">Level
+                                        Kemungkinan</th>
+                                    <th class="border-b border-r border-white/20 px-2.5 py-2 text-left font-semibold">
+                                        Kriteria Low Frequency Event</th>
+                                    <th class="w-36 border-b border-white/20 px-2.5 py-2 text-center font-semibold">
+                                        Pemenuhan Kriteria</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200">
@@ -164,13 +177,13 @@
                                         </td>
                                         <td class="px-2.5 py-2 text-center">
                                             <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
-                                                <input type="checkbox" name="kriteria_kemungkinan[]" value="{{ $lvl }}"
-                                                    data-lfe-check="{{ $lvl }}"
+                                                <input type="checkbox" name="kriteria_kemungkinan[]"
+                                                    value="{{ $lvl }}" data-lfe-check="{{ $lvl }}"
                                                     data-lfe-label="{{ $info['label'] }}"
                                                     data-lfe-kriteria="{{ $info['kriteria'] }}"
-                                                    @checked($checkedLfe)
-                                                    class="h-4 w-4 accent-[#005FAC]">
-                                                <span data-lfe-status="{{ $lvl }}" class="{{ $checkedLfe ? 'text-[#005FAC]' : 'text-slate-400' }}">
+                                                    @checked($checkedLfe) class="h-4 w-4 accent-[#005FAC]">
+                                                <span data-lfe-status="{{ $lvl }}"
+                                                    class="{{ $checkedLfe ? 'text-[#005FAC]' : 'text-slate-400' }}">
                                                     {{ $checkedLfe ? 'Terpenuhi' : 'Tidak terpenuhi' }}
                                                 </span>
                                             </label>
@@ -181,14 +194,17 @@
                         </table>
                     </div>
 
-                    <div id="lfe-summary" class="mt-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
-                        Belum ada kriteria yang dicentang. Centang kriteria yang terpenuhi atau pilih LK dan LD secara langsung di bawah.
+                    <div id="lfe-summary"
+                        class="mt-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                        Belum ada kriteria yang dicentang. Centang kriteria yang terpenuhi atau pilih LK dan LD secara
+                        langsung di bawah.
                     </div>
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="k" class="mb-1 block text-sm font-medium text-slate-700">e. Keputusan Level Kemungkinan (LK)</label>
+                        <label for="k" class="mb-1 block text-sm font-medium text-slate-700">e. Keputusan Level
+                            Kemungkinan (LK)</label>
                         <select id="k" name="level_kemungkinan" class="{{ $inputClass }}" required>
                             @for ($i = 1; $i <= 5; $i++)
                                 <option value="{{ $i }}" @selected(old('level_kemungkinan', $risiko->level_kemungkinan ?? 1) == $i)>
@@ -197,16 +213,19 @@
                         </select>
                     </div>
                     <div>
-                        <label for="d" class="mb-1 block text-sm font-medium text-slate-700">e. Keputusan Level Dampak (LD)</label>
+                        <label for="d" class="mb-1 block text-sm font-medium text-slate-700">e. Keputusan Level
+                            Dampak (LD)</label>
                         <select id="d" name="level_dampak" class="{{ $inputClass }}" required>
                             @for ($i = 1; $i <= 5; $i++)
-                                <option value="{{ $i }}" @selected(old('level_dampak', $risiko->level_dampak ?? 1) == $i)>{{ $labelDampak[$i] }}</option>
+                                <option value="{{ $i }}" @selected(old('level_dampak', $risiko->level_dampak ?? 1) == $i)>{{ $labelDampak[$i] }}
+                                </option>
                             @endfor
                         </select>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm">
+                <div
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm">
                     <span class="text-slate-600">Hasil Besaran Risiko, Level Risiko (LR) &amp; Selera</span>
                     <span class="inline-flex items-center gap-2 font-bold text-slate-900">
                         <span id="preview-dot" class="h-3 w-3 rounded-full"></span>
@@ -218,35 +237,43 @@
                 <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                     <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h3 class="text-xs font-bold text-[#005FAC]">Risiko Residual Harapan (Target Pasca-Mitigasi)</h3>
-                            <p class="text-[11px] text-slate-500">Diisi Admin sebagai target penurunan risiko akhir tahun. Otomatis tampil di kolom terakhir Dashboard Master &amp; PDF Profil.</p>
+                            <h3 class="text-xs font-bold text-[#005FAC]">Risiko Residual Harapan (Target Pasca-Mitigasi)
+                            </h3>
+                            <p class="text-[11px] text-slate-500">Diisi Admin sebagai target penurunan risiko akhir tahun.
+                                Otomatis tampil di kolom terakhir Dashboard Master &amp; PDF Profil.</p>
                         </div>
-                        <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800">
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800">
                             <span id="residual-preview-dot" class="h-2.5 w-2.5 rounded-full bg-slate-300"></span>
                             <span id="residual-preview">Belum diisi</span>
                         </span>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-3">
                         <div>
-                            <label for="residual_lk" class="mb-1 block text-xs font-medium text-slate-700">Residual LK (Kemungkinan)</label>
+                            <label for="residual_lk" class="mb-1 block text-xs font-medium text-slate-700">Residual LK
+                                (Kemungkinan)</label>
                             <select id="residual_lk" name="residual_lk" class="{{ $inputClass }}">
                                 <option value="">Tidak diisi</option>
                                 @for ($i = 1; $i <= 5; $i++)
-                                    <option value="{{ $i }}" @selected((int) old('residual_lk', $risiko->residual_lk) === $i)>{{ $labelKemungkinan[$i] }}</option>
+                                    <option value="{{ $i }}" @selected((int) old('residual_lk', $risiko->residual_lk) === $i)>
+                                        {{ $labelKemungkinan[$i] }}</option>
                                 @endfor
                             </select>
                         </div>
                         <div>
-                            <label for="residual_ld" class="mb-1 block text-xs font-medium text-slate-700">Residual LD (Dampak)</label>
+                            <label for="residual_ld" class="mb-1 block text-xs font-medium text-slate-700">Residual LD
+                                (Dampak)</label>
                             <select id="residual_ld" name="residual_ld" class="{{ $inputClass }}">
                                 <option value="">Tidak diisi</option>
                                 @for ($i = 1; $i <= 5; $i++)
-                                    <option value="{{ $i }}" @selected((int) old('residual_ld', $risiko->residual_ld) === $i)>{{ $labelDampak[$i] }}</option>
+                                    <option value="{{ $i }}" @selected((int) old('residual_ld', $risiko->residual_ld) === $i)>
+                                        {{ $labelDampak[$i] }}</option>
                                 @endfor
                             </select>
                         </div>
                         <div>
-                            <label for="residual_lr_display" class="mb-1 block text-xs font-medium text-slate-700">Residual LR (Otomatis)</label>
+                            <label for="residual_lr_display"
+                                class="mb-1 block text-xs font-medium text-slate-700">Residual LR (Otomatis)</label>
                             <input id="residual_lr_display" type="text" readonly
                                 value="{{ $risiko->residual_lr ? 'LR 0' . $risiko->residual_lr : '-' }}"
                                 class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
@@ -256,7 +283,8 @@
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="tahun" class="mb-1 block text-sm font-medium text-slate-700">f. Tahun Berlaku (1 Tahun / 4 Triwulan)</label>
+                        <label for="tahun" class="mb-1 block text-sm font-medium text-slate-700">f. Tahun Berlaku (1
+                            Tahun / 4 Triwulan)</label>
                         <input id="tahun" type="number" name="tahun" min="2020" max="2100"
                             value="{{ $tahunForm }}" class="{{ $inputClass }}" required>
                     </div>
@@ -264,7 +292,8 @@
                         <label for="triwulan" class="mb-1 block text-sm font-medium text-slate-700">Triwulan Input</label>
                         <select id="triwulan" name="triwulan" class="{{ $inputClass }}" required>
                             @foreach ($labelTriwulan as $tw => $namaTw)
-                                <option value="{{ $tw }}" @selected($triwulanForm === $tw)>{{ $namaTw }}</option>
+                                <option value="{{ $tw }}" @selected($triwulanForm === $tw)>{{ $namaTw }}
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -273,7 +302,8 @@
                 <div>
                     <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
                         <input type="hidden" name="is_aktif" value="0">
-                        <input type="checkbox" name="is_aktif" value="1" @checked(old('is_aktif', $risiko->is_aktif ?? true)) class="h-4 w-4 accent-[#005FAC]">
+                        <input type="checkbox" name="is_aktif" value="1" @checked(old('is_aktif', $risiko->is_aktif ?? true))
+                            class="h-4 w-4 accent-[#005FAC]">
                         <span>Aktif berlaku pada tahun terpilih</span>
                     </label>
                 </div>
@@ -285,7 +315,8 @@
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="bobot_area_dampak" class="mb-1 block text-sm font-medium text-slate-700">g. Area Dampak (7 Level Prioritas)</label>
+                        <label for="bobot_area_dampak" class="mb-1 block text-sm font-medium text-slate-700">g. Area
+                            Dampak (7 Level Prioritas)</label>
                         <select id="bobot_area_dampak" name="bobot_area_dampak" class="{{ $inputClass }}">
                             <option value="">Tidak dipilih</option>
                             @foreach (\App\Models\Risiko::AREA_DAMPAK as $urutan => $namaArea)
@@ -296,7 +327,8 @@
                         </select>
                     </div>
                     <div>
-                        <label for="kategori_risiko" class="mb-1 block text-sm font-medium text-slate-700">h. Prioritas Kategori Risiko (6 Level)</label>
+                        <label for="kategori_risiko" class="mb-1 block text-sm font-medium text-slate-700">h. Prioritas
+                            Kategori Risiko (6 Level)</label>
                         <select id="kategori_risiko" name="kategori_risiko" class="{{ $inputClass }}">
                             <option value="">Tidak dipilih</option>
                             @foreach (\App\Models\Risiko::KATEGORI_RISIKO as $kategori => $urutan)
@@ -310,18 +342,20 @@
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="urutan_judgement" class="mb-1 block text-sm font-medium text-slate-700">i. Urutan Judgement Pimpinan UPR (Opsional)</label>
-                        <input id="urutan_judgement" type="number" name="urutan_judgement" min="1" max="100"
-                            placeholder="Diisi jika besaran, area, &amp; kategori sama"
+                        <label for="urutan_judgement" class="mb-1 block text-sm font-medium text-slate-700">i. Urutan
+                            Judgement Pimpinan UPR (Opsional)</label>
+                        <input id="urutan_judgement" type="number" name="urutan_judgement" min="1"
+                            max="100" placeholder="Diisi jika besaran, area, &amp; kategori sama"
                             value="{{ old('urutan_judgement', $risiko->urutan_judgement) }}"
                             class="{{ $inputClass }}">
                     </div>
                     <div>
                         <label for="nilai_tahun_sebelumnya" class="mb-1 block text-sm font-medium text-slate-700">
-                            j. Nilai Besaran <span id="label-pxx">P{{ substr((string) $tahunForm, -2) }}</span> (Skala 1–25, Opsional)
+                            j. Nilai Besaran <span id="label-pxx">P{{ substr((string) $tahunForm, -2) }}</span> (Skala
+                            1–25, Opsional)
                         </label>
-                        <input id="nilai_tahun_sebelumnya" type="number" name="nilai_tahun_sebelumnya" min="1" max="25"
-                            placeholder="Nilai besaran awal tahun (opsional)"
+                        <input id="nilai_tahun_sebelumnya" type="number" name="nilai_tahun_sebelumnya" min="1"
+                            max="25" placeholder="Nilai besaran awal tahun (opsional)"
                             value="{{ old('nilai_tahun_sebelumnya', $nilaiAwalTahun ?? $risiko->nilai_tahun_sebelumnya) }}"
                             class="{{ $inputClass }}">
                     </div>
@@ -332,24 +366,27 @@
             @unless ($risiko->exists)
                 <div class="space-y-4 border-t border-slate-100 pt-5" data-inline-iru>
                     <div>
-                        <h2 class="text-sm font-bold text-[#005FAC]">4. Penetapan Nilai IRU Awal Tahun (Opsional di sini / Wajib sebelum aktif)</h2>
-                        <p class="mt-0.5 text-xs text-slate-500">Isi langsung indikator IRU agar kejadian risiko siap ditugaskan ke bidang.</p>
+                        <h2 class="text-sm font-bold text-[#005FAC]">4. Penetapan Nilai IRU Awal Tahun (Opsional di sini /
+                            Wajib sebelum aktif)</h2>
+                        <p class="mt-0.5 text-xs text-slate-500">Isi langsung indikator IRU agar kejadian risiko siap
+                            ditugaskan ke bidang.</p>
                     </div>
                     <div class="grid gap-4 sm:grid-cols-3">
                         <div class="sm:col-span-2">
-                            <label for="iru_nama_indikator" class="mb-1 block text-xs font-medium text-slate-700">Nama Indikator IRU</label>
+                            <label for="iru_nama_indikator" class="mb-1 block text-xs font-medium text-slate-700">Nama
+                                Indikator IRU</label>
                             <input id="iru_nama_indikator" name="iru_nama_indikator" type="text" maxlength="150"
-                                value="{{ old('iru_nama_indikator') }}" placeholder="Contoh: Persentase ketepatan revisi DIPA"
-                                class="{{ $inputClass }}">
+                                value="{{ old('iru_nama_indikator') }}"
+                                placeholder="Contoh: Persentase ketepatan revisi DIPA" class="{{ $inputClass }}">
                         </div>
                         <div>
                             <label for="iru_satuan" class="mb-1 block text-xs font-medium text-slate-700">Satuan</label>
                             <input id="iru_satuan" name="iru_satuan" type="text" maxlength="50"
-                                value="{{ old('iru_satuan') }}" placeholder="%, jumlah, hari"
-                                class="{{ $inputClass }}">
+                                value="{{ old('iru_satuan') }}" placeholder="%, jumlah, hari" class="{{ $inputClass }}">
                         </div>
                         <div>
-                            <label for="iru_polarisasi" class="mb-1 block text-xs font-medium text-slate-700">Polarisasi</label>
+                            <label for="iru_polarisasi"
+                                class="mb-1 block text-xs font-medium text-slate-700">Polarisasi</label>
                             <select id="iru_polarisasi" name="iru_polarisasi" class="{{ $inputClass }}">
                                 <option value="minimize" @selected(old('iru_polarisasi', 'minimize') === 'minimize')>Minimize (BM &amp; BA)</option>
                                 <option value="maximize" @selected(old('iru_polarisasi') === 'maximize')>Maximize (BM &amp; BB)</option>
@@ -357,17 +394,20 @@
                             </select>
                         </div>
                         <div>
-                            <label for="iru_batas_aman" class="mb-1 block text-xs font-medium text-slate-700">BM (Batas Aman)</label>
+                            <label for="iru_batas_aman" class="mb-1 block text-xs font-medium text-slate-700">BM (Batas
+                                Aman)</label>
                             <input id="iru_batas_aman" name="iru_batas_aman" type="number" step="any"
                                 value="{{ old('iru_batas_aman') }}" class="{{ $inputClass }}">
                         </div>
                         <div>
-                            <label for="iru_batas_atas" class="mb-1 block text-xs font-medium text-slate-700">BA (Batas Atas)</label>
+                            <label for="iru_batas_atas" class="mb-1 block text-xs font-medium text-slate-700">BA (Batas
+                                Atas)</label>
                             <input id="iru_batas_atas" name="iru_batas_atas" type="number" step="any"
                                 value="{{ old('iru_batas_atas') }}" class="{{ $inputClass }}">
                         </div>
                         <div>
-                            <label for="iru_batas_bawah" class="mb-1 block text-xs font-medium text-slate-700">BB (Batas Bawah)</label>
+                            <label for="iru_batas_bawah" class="mb-1 block text-xs font-medium text-slate-700">BB (Batas
+                                Bawah)</label>
                             <input id="iru_batas_bawah" name="iru_batas_bawah" type="number" step="any"
                                 value="{{ old('iru_batas_bawah') }}" class="{{ $inputClass }}">
                         </div>
@@ -386,11 +426,13 @@
                             class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('penyebab', $risiko->penyebab) }}</textarea>
                     </label>
                     <label class="block text-xs font-medium text-slate-600">Sistem Pengendalian yang Dilaksanakan
-                        <textarea name="sistem_pengendalian" rows="3" placeholder="Tuliskan peraturan / SOP / pengendalian yang sudah berjalan..."
+                        <textarea name="sistem_pengendalian" rows="3"
+                            placeholder="Tuliskan peraturan / SOP / pengendalian yang sudah berjalan..."
                             class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('sistem_pengendalian', $risiko->sistem_pengendalian) }}</textarea>
                     </label>
                     <label class="block text-xs font-medium text-slate-600">Penjelasan Kemungkinan (LK)
-                        <textarea name="penjelasan_lk" rows="3" placeholder="Dasar penetapan level kemungkinan (probabilitas/frekuensi)..."
+                        <textarea name="penjelasan_lk" rows="3"
+                            placeholder="Dasar penetapan level kemungkinan (probabilitas/frekuensi)..."
                             class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">{{ old('penjelasan_lk', $risiko->penjelasan_lk) }}</textarea>
                     </label>
                     <label class="block text-xs font-medium text-slate-600">Penjelasan Dampak (LD)
@@ -429,8 +471,7 @@
         const warna = b => b >= 20 ? ['#B71C1C', 'Sangat Tinggi · Risiko Utama'] :
             b >= 16 ? ['#E65100', 'Tinggi · Risiko Utama'] :
             b >= 12 ? ['#F9A825', 'Sedang · Risiko Utama'] :
-            b >= 6 ? ['#1B5E20', 'Rendah · Area Penerimaan'] :
-            ['#0D47A1', 'Sangat Rendah · Area Penerimaan'];
+            b >= 6 ? ['#1B5E20', 'Rendah · Area Penerimaan'] : ['#0D47A1', 'Sangat Rendah · Area Penerimaan'];
 
         function hitungLevelRisiko(besaran) {
             if (besaran >= 20) return 5;
@@ -502,7 +543,8 @@
             const summaryEl = document.getElementById('lfe-summary');
             if (!terpenuhi.length) {
                 if (summaryEl) {
-                    summaryEl.innerHTML = 'Belum ada kriteria yang dicentang. Centang kriteria yang terpenuhi atau pilih LK dan LD secara langsung di bawah.';
+                    summaryEl.innerHTML =
+                        'Belum ada kriteria yang dicentang. Centang kriteria yang terpenuhi atau pilih LK dan LD secara langsung di bawah.';
                 }
                 return null;
             }
@@ -519,9 +561,10 @@
             const daftarLabel = terpenuhi.map((t) => t.label + ' (' + t.level + ')').join(', ');
 
             if (summaryEl) {
-                summaryEl.innerHTML = 'Kondisi terpenuhi: <strong>' + daftarLabel + '</strong>. '
-                    + 'Level Kemungkinan tertinggi yang terpenuhi: <strong class="text-[#005FAC]">Level ' + tertinggi.level + ' (' + tertinggi.label + ')</strong> '
-                    + '| Estimasi bersama LD ' + ldNow + ': <strong>Besaran ' + besaranEst + ' (LR 0' + lrEst + ')</strong>.';
+                summaryEl.innerHTML = 'Kondisi terpenuhi: <strong>' + daftarLabel + '</strong>. ' +
+                    'Level Kemungkinan tertinggi yang terpenuhi: <strong class="text-[#005FAC]">Level ' + tertinggi.level +
+                    ' (' + tertinggi.label + ')</strong> ' +
+                    '| Estimasi bersama LD ' + ldNow + ': <strong>Besaran ' + besaranEst + ' (LR 0' + lrEst + ')</strong>.';
             }
             return tertinggi;
         }
@@ -546,9 +589,11 @@
             }
             const penjelasanLkEl = document.querySelector('textarea[name="penjelasan_lk"]');
             if (penjelasanLkEl) {
-                penjelasanLkEl.value = 'Berdasarkan kriteria Low Frequency Event, level kemungkinan tertinggi yang terpenuhi adalah Level '
-                    + tertinggi.level + ' (' + tertinggi.label + ': ' + tertinggi.kriteria + '). '
-                    + 'Mempertimbangkan data historis, status IRU, dan keputusan pimpinan UPR, ditetapkan LK pada level ' + tertinggi.level + '.';
+                penjelasanLkEl.value =
+                    'Berdasarkan kriteria Low Frequency Event, level kemungkinan tertinggi yang terpenuhi adalah Level ' +
+                    tertinggi.level + ' (' + tertinggi.label + ': ' + tertinggi.kriteria + '). ' +
+                    'Mempertimbangkan data historis, status IRU, dan keputusan pimpinan UPR, ditetapkan LK pada level ' +
+                    tertinggi.level + '.';
             }
         });
 
@@ -596,7 +641,8 @@
                     nilaiPrevEl.value = match.dataset.besaranAwal;
                 }
                 if (bidangEl && match.dataset.bidang) {
-                    const optBidang = Array.from(bidangEl.options).find((o) => o.dataset.kode === match.dataset.bidang);
+                    const optBidang = Array.from(bidangEl.options).find((o) => o.dataset.kode === match.dataset
+                        .bidang);
                     if (optBidang) bidangEl.value = optBidang.value;
                 }
                 hitung();

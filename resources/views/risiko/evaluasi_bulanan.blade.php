@@ -16,12 +16,13 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <a href="{{ route('dashboard.index', ['tahun' => $tahun, 'bulan' => $bulan]) }}"
-                   class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-[#005FAC]">
+                    class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-[#005FAC]">
                     &larr; Kembali ke Dashboard Master
                 </a>
                 <h1 class="mt-1 text-2xl font-bold tracking-tight text-[#005FAC]">Penilaian Besaran Risiko Bulanan</h1>
                 <p class="mt-0.5 text-sm text-slate-500">
-                    Periode <strong>{{ $namaBulanAktif }} {{ $tahun }}</strong> (otomatis mengisi kolom <strong>Q{{ $triwulan }}</strong> di Dashboard Master &amp; Matriks 5×5).
+                    Periode <strong>{{ $namaBulanAktif }} {{ $tahun }}</strong> (otomatis mengisi kolom
+                    <strong>Q{{ $triwulan }}</strong> di Dashboard Master &amp; Matriks 5×5).
                 </p>
             </div>
         </div>
@@ -39,11 +40,13 @@
                     <select name="bulan" onchange="this.form.requestSubmit()"
                         class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 focus:border-[#005FAC] focus:outline-none">
                         @foreach ($daftarBulan as $n => $nama)
-                            <option value="{{ $n }}" @selected($bulan === $n)>{{ $nama }} (TW {{ $romawiTw[(int) ceil($n / 3)] }})</option>
+                            <option value="{{ $n }}" @selected($bulan === $n)>{{ $nama }} (TW
+                                {{ $romawiTw[(int) ceil($n / 3)] }})</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="flex h-9 items-center rounded-lg border border-[#005FAC]/20 bg-[#005FAC]/5 px-3 text-xs font-semibold text-[#005FAC]">
+                <div
+                    class="flex h-9 items-center rounded-lg border border-[#005FAC]/20 bg-[#005FAC]/5 px-3 text-xs font-semibold text-[#005FAC]">
                     Triwulan {{ $romawiTw[$triwulan] }} (otomatis)
                 </div>
                 <div>
@@ -76,8 +79,10 @@
                 <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
                         <div>
-                            <h2 class="text-sm font-bold text-slate-900">Daftar Kejadian Risiko Aktif ({{ $baris->count() }})</h2>
-                            <p class="text-xs text-slate-500">Nilai LK &amp; LD otomatis diisi dari bulan sebelumnya. Sesuaikan yang berubah lalu klik simpan.</p>
+                            <h2 class="text-sm font-bold text-slate-900">Daftar Kejadian Risiko Aktif
+                                ({{ $baris->count() }})</h2>
+                            <p class="text-xs text-slate-500">Nilai LK &amp; LD otomatis diisi dari bulan sebelumnya.
+                                Sesuaikan yang berubah lalu klik simpan.</p>
                         </div>
                         <button type="submit"
                             class="inline-flex h-9 items-center rounded-lg bg-[#005FAC] px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-[#004b8a]">
@@ -90,7 +95,8 @@
                             <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                                 <tr>
                                     <th class="w-28 whitespace-nowrap px-3 py-2.5 text-center">
-                                        <label class="inline-flex cursor-pointer select-none items-center justify-center gap-1.5">
+                                        <label
+                                            class="inline-flex cursor-pointer select-none items-center justify-center gap-1.5">
                                             <input type="checkbox" id="eval-select-all" checked
                                                 class="h-4 w-4 accent-[#005FAC]" aria-label="Pilih semua kejadian risiko">
                                             <span>Pilih Semua</span>
@@ -113,15 +119,17 @@
                                         $prev = $row['sebelumnya'];
                                         $klas = \App\Models\Risiko::klasifikasi($row['besaran_default']);
                                     @endphp
-                                    <tr class="align-middle transition hover:bg-slate-50/70" data-eval-row="{{ $r->id }}">
+                                    <tr class="align-middle transition hover:bg-slate-50/70"
+                                        data-eval-row="{{ $r->id }}">
                                         <td class="px-3 py-3 text-center">
                                             <input type="hidden" name="items[{{ $r->id }}][simpan]" value="0">
-                                            <input type="checkbox" name="items[{{ $r->id }}][simpan]" value="1" checked data-eval-check
-                                                class="h-4 w-4 accent-[#005FAC]" aria-label="Simpan penilaian {{ $r->kejadian_risiko }}">
+                                            <input type="checkbox" name="items[{{ $r->id }}][simpan]" value="1"
+                                                checked data-eval-check class="h-4 w-4 accent-[#005FAC]"
+                                                aria-label="Simpan penilaian {{ $r->kejadian_risiko }}">
                                         </td>
                                         <td class="px-3 py-3">
                                             <a href="{{ route('risiko.show', ['risiko' => $r, 'tahun' => $tahun, 'bulan' => $bulan]) }}"
-                                               class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
+                                                class="font-medium text-slate-900 hover:text-[#005FAC] hover:underline">
                                                 {{ \Illuminate\Support\Str::limit($r->kejadian_risiko, 80) }}
                                             </a>
                                             <div class="mt-0.5 text-xs text-slate-500">
@@ -136,7 +144,8 @@
                                         <td class="whitespace-nowrap px-3 py-3 text-center text-xs text-slate-600">
                                             @if ($prev)
                                                 <div class="font-semibold text-slate-800">{{ $prev->besaran_risiko }}</div>
-                                                <div class="text-[11px] text-slate-400">{{ $daftarBulan[$prev->bulan] ?? $prev->bulan }}</div>
+                                                <div class="text-[11px] text-slate-400">
+                                                    {{ $daftarBulan[$prev->bulan] ?? $prev->bulan }}</div>
                                             @else
                                                 <div class="font-semibold text-slate-800">{{ $r->besaran_risiko }}</div>
                                                 <div class="text-[11px] text-slate-400">Awal tahun</div>
@@ -153,13 +162,15 @@
                                             @else
                                                 <span class="text-slate-400">IRU: -</span>
                                             @endif
-                                            <div class="text-[11px] text-slate-500">{{ $row['jumlah_progres'] }} progres</div>
+                                            <div class="text-[11px] text-slate-500">{{ $row['jumlah_progres'] }} progres
+                                            </div>
                                         </td>
                                         <td class="px-2 py-3 text-center">
                                             <select name="items[{{ $r->id }}][level_kemungkinan]" data-eval-lk
                                                 class="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-center text-sm font-semibold text-slate-800 focus:border-[#005FAC] focus:outline-none">
                                                 @for ($i = 1; $i <= 5; $i++)
-                                                    <option value="{{ $i }}" @selected($row['lk_default'] === $i)>{{ $i }}</option>
+                                                    <option value="{{ $i }}" @selected($row['lk_default'] === $i)>
+                                                        {{ $i }}</option>
                                                 @endfor
                                             </select>
                                         </td>
@@ -167,18 +178,22 @@
                                             <select name="items[{{ $r->id }}][level_dampak]" data-eval-ld
                                                 class="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-center text-sm font-semibold text-slate-800 focus:border-[#005FAC] focus:outline-none">
                                                 @for ($i = 1; $i <= 5; $i++)
-                                                    <option value="{{ $i }}" @selected($row['ld_default'] === $i)>{{ $i }}</option>
+                                                    <option value="{{ $i }}" @selected($row['ld_default'] === $i)>
+                                                        {{ $i }}</option>
                                                 @endfor
                                             </select>
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3 text-center">
-                                            <span class="inline-flex items-center gap-1.5 font-bold text-slate-900" data-eval-preview>
-                                                <span class="h-2.5 w-2.5 rounded-full" data-eval-dot style="background-color: {{ $klas['hex'] }}"></span>
+                                            <span class="inline-flex items-center gap-1.5 font-bold text-slate-900"
+                                                data-eval-preview>
+                                                <span class="h-2.5 w-2.5 rounded-full" data-eval-dot
+                                                    style="background-color: {{ $klas['hex'] }}"></span>
                                                 <span data-eval-score>{{ $row['besaran_default'] }}</span>
                                             </span>
                                         </td>
                                         <td class="px-3 py-3">
-                                            <input type="text" name="items[{{ $r->id }}][catatan]" maxlength="500"
+                                            <input type="text" name="items[{{ $r->id }}][catatan]"
+                                                maxlength="500"
                                                 value="{{ old('items.' . $r->id . '.catatan', $eval?->catatan) }}"
                                                 placeholder="Catatan rapat UPR…"
                                                 class="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-[#005FAC] focus:outline-none">
@@ -201,7 +216,7 @@
     </div>
 
     <script>
-        (function () {
+        (function() {
             const matriks = @json($matriksBesaranJs);
             const warnaUntuk = (b) => {
                 if (b >= 20) return '#DC2626';
