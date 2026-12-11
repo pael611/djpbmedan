@@ -7,6 +7,7 @@ use App\Models\PemantauanIru;
 use App\Models\PeriodeTerkunci;
 use App\Models\RiwayatPerubahan;
 use Carbon\CarbonImmutable;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -231,7 +232,10 @@ class PemantauanIruController extends Controller
         $target = $paths[$index] ?? null;
         abort_unless($target && Storage::disk('local')->exists($target), 404);
 
-        return Storage::disk('local')->download($target);
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('local');
+
+        return $disk->download($target);
     }
 
     private function ensureFormulirMitigasiDisetujui(Request $request, \App\Models\Risiko $risiko): void
