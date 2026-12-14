@@ -50,13 +50,14 @@ class TkpmrService
             ->whereHas('rencana.risiko', fn ($q) => $q->where('tahun', $tahun)->where('is_aktif', true))
             ->count();
 
-        $pemantauanIruApproved = PemantauanIru::whereYear('tanggal_pengukuran', $tahun)
+        $pemantauanIruApproved = PemantauanIru::with('indikatorRisiko')
+            ->whereYear('tanggal_pengukuran', $tahun)
             ->where('status_verifikasi', 'approved')
-            ->whereHas('indikator.risiko', fn ($q) => $q->where('tahun', $tahun)->where('is_aktif', true))
+            ->whereHas('indikatorRisiko.risiko', fn ($q) => $q->where('tahun', $tahun)->where('is_aktif', true))
             ->get();
 
         $jumlahIruApproved = $pemantauanIruApproved->count();
-        $jumlahIruAman = $pemantauanIruApproved->filter(fn (PemantauanIru $p): bool => in_array($p->status_batas, ['aman', 'hijau'], true))->count();
+        $jumlahIruAman = $pemantauanIruApproved->filter(fn (PemantauanIru $p): bool => strtolower($p->status) === 'aman')->count();
 
         $jumlahLed = empty($risikoIdsAktif)
             ? 0
