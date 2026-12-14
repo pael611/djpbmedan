@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdendumPiagamController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvaluasiBulananController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\PeriodeTerkunciController;
 use App\Http\Controllers\PermintaanPersetujuanController;
 use App\Http\Controllers\RekomendasiRisikoController;
 use App\Http\Controllers\RisikoController;
+use App\Http\Controllers\TkpmrController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -70,6 +72,22 @@ Route::middleware('auth')->group(function () {
         ->middleware('role.dashboard')->name('risiko.penetapan.apply');
     Route::put('/risiko/{risiko}/assign', [PenetapanRisikoController::class, 'updateAssignment'])
         ->middleware('role.dashboard')->name('risiko.penetapan.assign');
+
+    // Adendum Piagam Manajemen Risiko (KMK-105 — khusus Admin/SKKI)
+    Route::get('/risiko/adendum', [AdendumPiagamController::class, 'index'])
+        ->middleware('role.dashboard')->name('risiko.adendum.index');
+    Route::post('/risiko/adendum', [AdendumPiagamController::class, 'store'])
+        ->middleware('role.dashboard')->name('risiko.adendum.store');
+    Route::get('/risiko/adendum/{adendum}/pdf', [AdendumPiagamController::class, 'exportPdf'])
+        ->middleware('role.dashboard')->name('risiko.adendum.pdf');
+
+    // Penilaian Mandiri TKPMR untuk UKMR (SKKI/Admin)
+    Route::get('/tkpmr', [TkpmrController::class, 'index'])
+        ->middleware('role.dashboard')->name('tkpmr.index');
+    Route::post('/tkpmr', [TkpmrController::class, 'store'])
+        ->middleware('role.dashboard')->name('tkpmr.store');
+    Route::get('/tkpmr/{penilaianTkpmr}/pdf', [TkpmrController::class, 'exportPdf'])
+        ->middleware('role.dashboard')->name('tkpmr.pdf');
 
     // Formulir Mitigasi Risiko (Diisi tiap bidang & Admin, Cross-Check Admin, Export PDF)
     Route::get('/formulir-mitigasi', [FormulirMitigasiController::class, 'index'])

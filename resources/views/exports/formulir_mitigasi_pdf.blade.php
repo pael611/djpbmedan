@@ -7,43 +7,43 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 6mm 6mm 8mm 6mm;
+            margin: 10mm 10mm 12mm 10mm;
         }
 
         body {
             color: #111827;
             font-family: DejaVu Sans, sans-serif;
-            font-size: 7.5px;
-            line-height: 1.3;
+            font-size: 8.5px;
+            line-height: 1.35;
             margin: 0;
         }
 
         .doc-title {
-            font-size: 11px;
+            font-size: 12px;
             font-weight: bold;
-            margin: 0 0 6px 0;
+            margin: 0 0 10px 0;
             text-align: center;
             text-transform: uppercase;
         }
 
         table.meta {
             border-collapse: collapse;
-            margin-bottom: 6px;
+            margin-bottom: 10px;
             width: 100%;
         }
 
         table.meta td {
             border: none;
-            font-size: 8px;
+            font-size: 9px;
             font-weight: bold;
-            padding: 1px 0;
+            padding: 1.5px 0;
             vertical-align: top;
         }
 
-        /* Tabel utama Formulir Mitigasi | table-layout: auto + width 1% pada kolom angka agar sel teks panjang maksimal */
+        /* Tabel utama Formulir Mitigasi | header otomatis berulang di tiap halaman & baris tidak terpotong */
         table.mitigasi {
             border-collapse: collapse;
-            table-layout: auto;
+            table-layout: fixed;
             width: 100%;
         }
 
@@ -63,39 +63,62 @@
         table.mitigasi th,
         table.mitigasi td {
             border: 1px solid #111827;
-            padding: 3px 4px;
+            padding: 4px 5px;
             word-wrap: break-word;
-            overflow-wrap: break-word;
         }
 
         table.mitigasi th {
             background-color: #ffffff;
-            font-size: 7.2px;
+            font-size: 8.5px;
             font-weight: bold;
             text-align: center;
             vertical-align: middle;
         }
 
         table.mitigasi td {
-            font-size: 7.2px;
+            font-size: 8px;
             vertical-align: top;
         }
 
-        table.mitigasi th.num-col,
-        table.mitigasi td.num-col {
-            font-size: 6.8px;
-            padding: 2.5px 3px;
+        .col-no {
             text-align: center;
-            white-space: nowrap;
-            width: 1%;
+            width: 3.5%;
         }
 
-        table.mitigasi th.text-col,
-        table.mitigasi td.text-col {
-            font-size: 7.2px;
-            padding: 3px 4px;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
+        .col-kejadian {
+            width: 15.5%;
+        }
+
+        .col-opsi {
+            width: 11%;
+        }
+
+        .col-aksi {
+            width: 22%;
+        }
+
+        .col-output {
+            width: 8%;
+        }
+
+        .col-target {
+            width: 5%;
+        }
+
+        .col-kendala {
+            width: 11%;
+        }
+
+        .col-sumber {
+            width: 8%;
+        }
+
+        .col-jadwal {
+            width: 8%;
+        }
+
+        .col-pj {
+            width: 8%;
         }
 
         .bullet-line {
@@ -162,19 +185,19 @@
     <table class="mitigasi">
         <thead>
             <tr>
-                <th rowspan="2" class="num-col">No</th>
-                <th rowspan="2" class="text-col">Kejadian Risiko</th>
+                <th rowspan="2" class="col-no">No</th>
+                <th rowspan="2" class="col-kejadian">Kejadian Risiko</th>
                 <th colspan="8">Rencana Mitigasi</th>
             </tr>
             <tr>
-                <th class="text-col">Opsi Mitigasi Risiko</th>
-                <th class="text-col">Rencana Aksi<br>Mitigasi Risiko</th>
-                <th class="text-col">Output</th>
-                <th class="num-col">Target</th>
-                <th class="text-col">Kendala</th>
-                <th class="text-col">Sumber Daya<br>yang<br>Dibutuhkan</th>
-                <th class="text-col">Jadwal<br>Implementasi</th>
-                <th class="text-col">Penanggung<br>Jawab</th>
+                <th class="col-opsi">Opsi Mitigasi Risiko</th>
+                <th class="col-aksi">Rencana Aksi<br>Mitigasi Risiko</th>
+                <th class="col-output">Output</th>
+                <th class="col-target">Target</th>
+                <th class="col-kendala">Kendala</th>
+                <th class="col-sumber">Sumber Daya<br>yang<br>Dibutuhkan</th>
+                <th class="col-jadwal">Jadwal<br>Implementasi</th>
+                <th class="col-pj">Penanggung<br>Jawab</th>
             </tr>
         </thead>
         <tbody>
@@ -190,52 +213,52 @@
                     $pjLines = $formatBullets($fm?->penanggung_jawab ?: ($r->bidang?->nama ?? ''));
                 @endphp
                 <tr>
-                    <td class="num-col">{{ $penomoranRisiko[$r->id] ?? ($r->kode_risiko ?: $loop->iteration) }}</td>
-                    <td class="text-col">{{ $r->kejadian_risiko }}</td>
-                    <td class="text-col">{{ $fm?->opsi_mitigasi ?: '-' }}</td>
-                    <td class="text-col">
+                    <td class="col-no">{{ $penomoranRisiko[$r->id] ?? ($r->kode_risiko ?: $loop->iteration) }}</td>
+                    <td class="col-kejadian">{{ $r->kejadian_risiko }}</td>
+                    <td class="col-opsi">{{ $fm?->opsi_mitigasi ?: '-' }}</td>
+                    <td class="col-aksi">
                         @forelse ($aksiLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
                             <span>-</span>
                         @endforelse
                     </td>
-                    <td class="text-col">
+                    <td class="col-output">
                         @forelse ($outputLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
                             <span>-</span>
                         @endforelse
                     </td>
-                    <td class="num-col">
+                    <td class="col-target">
                         @forelse ($targetLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
                             <span>-</span>
                         @endforelse
                     </td>
-                    <td class="text-col">
+                    <td class="col-kendala">
                         @forelse ($kendalaLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
                             <span>-</span>
                         @endforelse
                     </td>
-                    <td class="text-col">
+                    <td class="col-sumber">
                         @forelse ($sumberLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
                             <span>-</span>
                         @endforelse
                     </td>
-                    <td class="text-col">
+                    <td class="col-jadwal">
                         @forelse ($jadwalLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty
                             <span>-</span>
                         @endforelse
                     </td>
-                    <td class="text-col">
+                    <td class="col-pj">
                         @forelse ($pjLines as $ln)
                             <div class="bullet-line">&bull; {{ $ln }}</div>
                         @empty

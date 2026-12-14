@@ -191,10 +191,13 @@ class FormulirMitigasiController extends Controller
             ->orderByPriority()
             ->get();
 
+        $penomoran = Risiko::petaPenomoranBaku($daftarRisiko);
+
         $pdf = Pdf::loadView('exports.formulir_mitigasi_pdf', [
             'tahun' => $tahun,
             'daftarRisiko' => $daftarRisiko,
             'bidangFilter' => $bidangFilter,
+            'penomoranRisiko' => $penomoran['risiko'],
         ])->setPaper('a4', 'landscape');
 
         $suffix = $bidangFilter ? '-'.Str::slug($bidangFilter->kode) : '';

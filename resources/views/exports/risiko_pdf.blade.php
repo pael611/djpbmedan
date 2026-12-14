@@ -243,7 +243,7 @@
                                 </td>
                                 <td>
                                     <div class="header-label">Risiko</div>
-                                    <div class="header-value">{{ $risiko->kejadian_risiko }}</div>
+                                    <div class="header-value"><strong>{{ $report['nomor_risiko'] ?? '1.1' }}</strong> {{ $risiko->kejadian_risiko }}</div>
                                 </td>
                             </tr>
                             <tr>
@@ -309,6 +309,17 @@
                 </td>
             </tr>
         </table>
+
+        @if(!empty($report['iru_list']))
+            <div class="section">
+                <div class="section-title">Indikator Risiko Utama (IRU)</div>
+                <div class="section-content">
+                    @foreach($report['iru_list'] as $iruItem)
+                        <div style="margin-bottom: 3px;"><strong>{{ $iruItem['kode'] }}</strong> {{ $iruItem['nama'] }}</div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         <div class="section">
             <div class="section-title">Rencana Mitigasi</div>

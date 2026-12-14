@@ -297,7 +297,7 @@
                 @endphp
                 <tr>
                     <td class="text-col">{{ $r->sasaran }}</td>
-                    <td class="num-col">{{ $r->kode_risiko ?: $loop->iteration }}</td>
+                    <td class="num-col">{{ $it['nomor_risiko'] ?? ($r->kode_risiko ?: $loop->iteration) }}</td>
                     <td class="text-col">{{ $r->kejadian_risiko }}</td>
                     <td class="text-col">{{ $r->penyebab ?: '-' }}</td>
                     <td class="text-col">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</td>
@@ -316,7 +316,7 @@
                     <td class="num-col">{{ $formatDuaDigit($r->residual_lr) }}</td>
                     <td class="text-col">
                         @forelse ($r->indikatorIru as $iru)
-                            <div style="margin-bottom: 2px;">{{ $iru->nama_indikator }}</div>
+                            <div style="margin-bottom: 2px;"><strong>{{ $penomoranIru[$iru->id] ?? (($it['nomor_risiko'] ?? $loop->parent->iteration) . ' ' . chr(97 + ($loop->index % 26))) }}</strong> {{ $iru->nama_indikator }}</div>
                         @empty
                             <span class="muted">-</span>
                         @endforelse

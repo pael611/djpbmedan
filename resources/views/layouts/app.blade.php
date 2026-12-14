@@ -110,6 +110,12 @@
                         class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         Laporan
                     </a>
+                    @if (auth()->user()->isPrivileged())
+                        <a href="{{ route('tkpmr.index') }}"
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('tkpmr.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                            TKPMR
+                        </a>
+                    @endif
                 </div>
 
                 {{-- Info User & Logout Desktop (>= lg) --}}
@@ -207,6 +213,12 @@
                     class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
                     Laporan
                 </a>
+                @if (auth()->user()->isPrivileged())
+                    <a href="{{ route('tkpmr.index') }}"
+                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('tkpmr.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                        TKPMR (UKMR)
+                    </a>
+                @endif
             </div>
 
             {{-- Footer Sidebar (Logout) --}}

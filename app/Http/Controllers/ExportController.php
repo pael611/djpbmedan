@@ -64,6 +64,7 @@ class ExportController extends Controller
             ->where('is_aktif', true)
             ->with([
                 'bidang:id,kode,nama',
+                'indikatorIru' => fn (HasMany $query) => $query->orderBy('id'),
                 'rencana' => fn (HasMany $query) => $query
                     ->select('id', 'risiko_id', 'deskripsi_rencana', 'status_verifikasi')
                     ->orderBy('id'),
@@ -90,6 +91,8 @@ class ExportController extends Controller
             ->orderByPriority()
             ->get();
 
+        $penomoranTahun = Risiko::petaPenomoranBakuTahun($actualYear);
+        $penomoranFallback = Risiko::petaPenomoranBaku($risiko);
         $reports = [];
 
         foreach ($risiko as $risk) {
@@ -97,8 +100,25 @@ class ExportController extends Controller
                 fn ($plan) => $plan->progres
             );
 
+            $nomorRisiko = $penomoranTahun['risiko'][$risk->id]
+                ?? $penomoranFallback['risiko'][$risk->id]
+                ?? '1.1';
+
+            $iruList = $risk->indikatorIru->values()->map(function (IndikatorRisiko $iru, int $idx) use ($penomoranTahun, $penomoranFallback, $nomorRisiko): array {
+                $kodeIru = $penomoranTahun['iru'][$iru->id]
+                    ?? $penomoranFallback['iru'][$iru->id]
+                    ?? ($nomorRisiko.' '.chr(97 + ($idx % 26)));
+
+                return [
+                    'kode' => $kodeIru,
+                    'nama' => $iru->nama_indikator,
+                ];
+            })->all();
+
             $reports[] = [
                 'risiko' => $risk,
+                'nomor_risiko' => $nomorRisiko,
+                'iru_list' => $iruList,
                 'progresAktual' => $progress
                     ->filter(fn (ProgresMitigasi $item): bool => (int) $item->tahun < $actualYear
                         || (int) $item->tahun === $actualYear && (int) $item->bulan <= $actualMonth)
@@ -143,11 +163,17 @@ class ExportController extends Controller
                 ->orderByDesc('tanggal_pengukuran'),
         ]);
 
+        $penomoran = Risiko::petaPenomoranBakuTahun((int) ($indikatorRisiko->risiko->tahun ?? $tahun));
+        $nomorRisiko = $penomoran['risiko'][$indikatorRisiko->risiko_id] ?? '1.1';
+        $nomorIru = $penomoran['iru'][$indikatorRisiko->id] ?? ($nomorRisiko.' a');
+
         $pdf = Pdf::loadView('exports.manual_iru_pdf', [
             'items' => [[
                 'risiko' => $indikatorRisiko->risiko,
                 'indikator' => $indikatorRisiko,
                 'riwayat' => $indikatorRisiko->riwayatTriwulanan($tahun),
+                'nomor_risiko' => $nomorRisiko,
+                'nomor_iru' => $nomorIru,
             ]],
             'tahun' => $tahun,
             'kejadianDipilih' => $indikatorRisiko->risiko->kejadian_risiko,
@@ -192,11 +218,19 @@ class ExportController extends Controller
             ->orderBy('id')
             ->get();
 
-        $items = $indikatorList->map(fn (IndikatorRisiko $indikator): array => [
-            'risiko' => $indikator->risiko,
-            'indikator' => $indikator,
-            'riwayat' => $indikator->riwayatTriwulanan($tahun),
-        ])->all();
+        $penomoran = Risiko::petaPenomoranBakuTahun($tahun);
+        $items = $indikatorList->values()->map(function (IndikatorRisiko $indikator, int $idx) use ($penomoran, $tahun): array {
+            $nomorRisiko = $penomoran['risiko'][$indikator->risiko_id] ?? '1.1';
+            $nomorIru = $penomoran['iru'][$indikator->id] ?? ($nomorRisiko.' '.chr(97 + ($idx % 26)));
+
+            return [
+                'risiko' => $indikator->risiko,
+                'indikator' => $indikator,
+                'riwayat' => $indikator->riwayatTriwulanan($tahun),
+                'nomor_risiko' => $nomorRisiko,
+                'nomor_iru' => $nomorIru,
+            ];
+        })->all();
 
         $pdf = Pdf::loadView('exports.manual_iru_pdf', [
             'items' => $items,
@@ -245,7 +279,9 @@ class ExportController extends Controller
             }
         }
 
-        $items = $daftarRisiko->map(function (Risiko $r, int $idx) use ($bulan, $tahun, $mode, &$matriksPeta): array {
+        $penomoran = Risiko::petaPenomoranBaku($daftarRisiko);
+
+        $items = $daftarRisiko->map(function (Risiko $r, int $idx) use ($bulan, $tahun, $mode, $penomoran, &$matriksPeta): array {
             if ($mode === 'awal') {
                 $lk = (int) ($r->lk_awal ?? $r->level_kemungkinan);
                 $ld = (int) ($r->ld_awal ?? $r->level_dampak);
@@ -260,7 +296,7 @@ class ExportController extends Controller
             }
 
             $lr = Risiko::hitungLevelRisiko($besaran);
-            $kodeLabel = $r->kode_risiko ?: (string) ($idx + 1);
+            $kodeLabel = $penomoran['risiko'][$r->id] ?? ($r->kode_risiko ?: (string) ($idx + 1));
             $matriksPeta[$lk][$ld]->push([
                 'kode' => $kodeLabel,
                 'jenis_risiko' => $r->jenis_risiko ?? 'downside',
@@ -268,6 +304,7 @@ class ExportController extends Controller
 
             return [
                 'risiko' => $r,
+                'nomor_risiko' => $kodeLabel,
                 'lk' => $lk,
                 'ld' => $ld,
                 'besaran' => $besaran,
@@ -284,6 +321,7 @@ class ExportController extends Controller
 
         $pdf = Pdf::loadView('exports.profil_risiko_pdf', [
             'items' => $items,
+            'penomoranIru' => $penomoran['iru'],
             'matriksPeta' => $matriksPeta,
             'tahun' => $tahun,
             'bulan' => $bulan,

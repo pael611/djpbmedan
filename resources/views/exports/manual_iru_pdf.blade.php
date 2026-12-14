@@ -124,12 +124,12 @@
             <tr>
                 <td class="label-col">Risiko</td>
                 <td class="colon-col">:</td>
-                <td class="value-col">{{ $risiko->kejadian_risiko }}</td>
+                <td class="value-col"><strong>{{ $entry['nomor_risiko'] ?? '1.1' }}</strong> {{ $risiko->kejadian_risiko }}</td>
             </tr>
             <tr>
                 <td class="label-col">IRU</td>
                 <td class="colon-col">:</td>
-                <td class="value-col">{{ $indikator->nama_indikator }}</td>
+                <td class="value-col"><strong>{{ $entry['nomor_iru'] ?? '1.1 a' }}</strong> {{ $indikator->nama_indikator }}</td>
             </tr>
             <tr>
                 <td class="label-col">Deskripsi IRU</td>

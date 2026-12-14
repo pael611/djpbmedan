@@ -42,11 +42,14 @@ class PenetapanRisikoController extends Controller
             ->unique('kejadian_risiko')
             ->values();
 
+        $komposisiKategori = Risiko::evaluasiKomposisiKategori($risikoTahunBerjalan);
+
         return view('risiko.penetapan', compact(
             'tahun',
             'bidangList',
             'risikoTahunBerjalan',
-            'kandidatTahunLalu'
+            'kandidatTahunLalu',
+            'komposisiKategori'
         ));
     }
 
