@@ -232,7 +232,7 @@ class Kmk105GovernanceComplianceTest extends TestCase
         // PIC tidak boleh mengakses modul Adendum
         $this->actingAs($pic)
             ->get(route('risiko.adendum.index', ['tahun' => 2026]))
-            ->assertForbidden();
+            ->assertRedirect(route('dashboard.bidang'));
 
         // Ubah assignment untuk memicu catatan RiwayatPerubahan
         $this->actingAs($admin)
@@ -296,7 +296,7 @@ class Kmk105GovernanceComplianceTest extends TestCase
         // Non-privileged user ditolak
         $this->actingAs($pic)
             ->get(route('tkpmr.index', ['tahun' => 2026]))
-            ->assertForbidden();
+            ->assertRedirect(route('dashboard.bidang'));
 
         $this->actingAs($skki)
             ->get(route('tkpmr.index', ['tahun' => 2026]))
