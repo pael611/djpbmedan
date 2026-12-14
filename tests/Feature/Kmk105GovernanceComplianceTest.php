@@ -6,7 +6,9 @@ use App\Models\AdendumPiagam;
 use App\Models\Bidang;
 use App\Models\FormulirMitigasi;
 use App\Models\IndikatorRisiko;
+use App\Models\KejadianLed;
 use App\Models\PenilaianTkpmr;
+use App\Models\PeriodeTerkunci;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
 use App\Models\User;
@@ -291,6 +293,49 @@ class Kmk105GovernanceComplianceTest extends TestCase
             'password' => 'password',
             'role' => 'PPA_I',
             'bidang_id' => $bidang->id,
+        ]);
+
+        // Siapkan data aktual agar seluruh query metrik TKPMR (IRU, LED, PeriodeTerkunci) teruji
+        $risikoTkpmr = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Sasaran TKPMR',
+            'kejadian_risiko' => 'Risiko Uji TKPMR',
+            'jenis_risiko' => 'downside',
+            'kategori_risiko' => 'Operasional',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 3,
+            'besaran_risiko' => 11,
+            'level_risiko' => 'Sedang',
+            'tahun' => 2026,
+            'triwulan' => 1,
+            'is_aktif' => true,
+        ]);
+        $indikatorTkpmr = $risikoTkpmr->indikatorIru()->create([
+            'nama_indikator' => 'IRU Uji TKPMR',
+            'satuan' => '%',
+            'polarisasi' => 'minimize',
+            'batas_aman' => 5,
+            'batas_atas' => 10,
+            'periode_pemantauan' => 'bulanan',
+        ]);
+        $indikatorTkpmr->pemantauanIru()->create([
+            'tanggal_pengukuran' => '2026-03-15',
+            'nilai_aktual' => 4,
+            'status_verifikasi' => 'approved',
+        ]);
+        KejadianLed::create([
+            'risiko_id' => $risikoTkpmr->id,
+            'user_id' => $skki->id,
+            'terjadi_pada' => '2026-03-10 09:00:00',
+            'uraian_kejadian' => 'Insiden Uji TKPMR',
+            'dampak' => 'Dampak minor',
+            'status_verifikasi' => 'approved',
+        ]);
+        PeriodeTerkunci::create([
+            'tahun' => 2026,
+            'bulan' => 1,
+            'dikunci_oleh' => $skki->id,
+            'dikunci_pada' => now(),
         ]);
 
         // Non-privileged user ditolak

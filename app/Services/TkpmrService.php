@@ -62,10 +62,10 @@ class TkpmrService
         $jumlahLed = empty($risikoIdsAktif)
             ? 0
             : KejadianLed::whereIn('risiko_id', $risikoIdsAktif)
-                ->whereYear('tanggal_kejadian', $tahun)
+                ->whereYear('terjadi_pada', $tahun)
                 ->count();
 
-        $jumlahPeriodeTerkunci = PeriodeTerkunci::where('tahun', $tahun)->where('is_locked', true)->count();
+        $jumlahPeriodeTerkunci = PeriodeTerkunci::where('tahun', $tahun)->count();
         $jumlahAdendum = AdendumPiagam::where('tahun', $tahun)->count();
 
         $risikoTerkendali = $risikoAktif->filter(function (Risiko $r) use ($tahun): bool {
