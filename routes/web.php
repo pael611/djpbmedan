@@ -16,7 +16,6 @@ use App\Http\Controllers\PeriodeTerkunciController;
 use App\Http\Controllers\PermintaanPersetujuanController;
 use App\Http\Controllers\RekomendasiRisikoController;
 use App\Http\Controllers\RisikoController;
-use App\Http\Controllers\TkpmrController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -80,14 +79,6 @@ Route::middleware('auth')->group(function () {
         ->middleware('role.dashboard')->name('risiko.adendum.store');
     Route::get('/risiko/adendum/{adendum}/pdf', [AdendumPiagamController::class, 'exportPdf'])
         ->middleware('role.dashboard')->name('risiko.adendum.pdf');
-
-    // Penilaian Mandiri TKPMR untuk UKMR (SKKI/Admin)
-    Route::get('/tkpmr', [TkpmrController::class, 'index'])
-        ->middleware('role.dashboard')->name('tkpmr.index');
-    Route::post('/tkpmr', [TkpmrController::class, 'store'])
-        ->middleware('role.dashboard')->name('tkpmr.store');
-    Route::get('/tkpmr/{penilaianTkpmr}/pdf', [TkpmrController::class, 'exportPdf'])
-        ->middleware('role.dashboard')->name('tkpmr.pdf');
 
     // Formulir Mitigasi Risiko (Diisi tiap bidang & Admin, Cross-Check Admin, Export PDF)
     Route::get('/formulir-mitigasi', [FormulirMitigasiController::class, 'index'])

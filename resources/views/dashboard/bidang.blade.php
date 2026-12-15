@@ -36,37 +36,44 @@
             </div>
         </div>
 
-        {{-- Panduan Alur Kerja Bidang (Praktis & Sistematis - Tema DJPb) --}}
+        @php
+            $formRingkas = $formulirRingkasan ?? ['total' => $risiko->count(), 'disetujui' => 0, 'menunggu' => 0, 'ditolak' => 0, 'belum_isi' => 0];
+            $formulirBelumSelesai = ($formRingkas['belum_isi'] ?? 0) + ($formRingkas['ditolak'] ?? 0);
+        @endphp
+        {{-- Panduan Cepat Bidang (3 Langkah Sederhana) --}}
         <section class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div class="flex items-center gap-2">
                     <span class="h-4 w-1 rounded-full bg-[#FAB715]"></span>
-                    <h2 class="text-sm font-bold text-[#005FAC]">Panduan Alur Kerja Bidang (3 Langkah)</h2>
+                    <h2 class="text-sm font-bold text-[#005FAC]">Alur Kerja Bidang (3 Langkah Mudah)</h2>
                 </div>
-                <span class="text-xs text-slate-500">Semua input diverifikasi Admin agar data Kanwil tetap seragam</span>
+                <span class="text-xs text-slate-500">Ikuti urutan ini setiap bulan agar pelaporan bidang tepat waktu</span>
             </div>
             <div class="grid gap-2.5 sm:grid-cols-3">
-                <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}"
+                    class="group flex items-start gap-2.5 rounded-xl border {{ $formulirBelumSelesai > 0 ? 'border-[#FAB715] bg-amber-50/40' : 'border-slate-200 bg-slate-50/70' }} p-3 text-xs transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
                     <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">1</span>
                     <div>
-                        <div class="font-bold text-slate-900">Pilih Kejadian Risiko</div>
-                        <p class="mt-0.5 text-slate-600">Klik tombol <strong>Isi Sekarang</strong> pada kewajiban bulan ini atau pilih dari tabel di bawah.</p>
+                        <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Isi Formulir Mitigasi</div>
+                        <p class="mt-0.5 text-slate-600">Lengkapi rencana aksi, output, &amp; target mitigasi ({{ $formRingkas['disetujui'] }}/{{ $formRingkas['total'] }} disetujui Admin).</p>
                     </div>
-                </div>
-                <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                </a>
+                <a href="#kewajiban-bulan-ini"
+                    class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
                     <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">2</span>
                     <div>
-                        <div class="font-bold text-slate-900">Isi Progres &amp; Realisasi IRU</div>
-                        <p class="mt-0.5 text-slate-600">Laporkan progres mitigasi bulanan, nilai aktual IRU, serta unggah bukti pendukung.</p>
+                        <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Isi Progres &amp; IRU Bulanan</div>
+                        <p class="mt-0.5 text-slate-600">Klik <strong>Isi Sekarang</strong> pada daftar kewajiban di bawah untuk melapor progres &amp; nilai aktual IRU.</p>
                     </div>
-                </div>
-                <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                </a>
+                <a href="#ringkasan-bidang"
+                    class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
                     <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">3</span>
                     <div>
-                        <div class="font-bold text-slate-900">Pantau Status Persetujuan</div>
-                        <p class="mt-0.5 text-slate-600">Data menunggu validasi Admin. Jika ada catatan perbaikan, segera perbaiki sebelum periode dikunci.</p>
+                        <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Pantau Status &amp; Ringkasan</div>
+                        <p class="mt-0.5 text-slate-600">Cek persetujuan Admin, matriks risiko bidang, dan progres Januari–Desember di bawah.</p>
                     </div>
-                </div>
+                </a>
             </div>
         </section>
 
@@ -76,13 +83,17 @@
         </div>
 
         {{-- Checklist Kewajiban Bulan Ini (Ringkas & Fokus) --}}
-        <section class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
+        <section id="kewajiban-bulan-ini" class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm font-bold text-[#005FAC]">Kewajiban Bulan {{ $namaBulanKewajiban }} {{ $tahun }}</h2>
-                    <p class="text-xs text-slate-500">Isi rencana mitigasi, progres bulanan (diverifikasi Admin), realisasi IRU, dan LED jika ada.</p>
+                    <p class="text-xs text-slate-500">Pastikan Formulir Mitigasi disetujui, lalu lengkapi laporan progres bulanan dan nilai aktual IRU.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}"
+                        class="rounded-lg border {{ $formulirBelumSelesai > 0 ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50/70 text-emerald-800' }} px-2.5 py-1 font-medium transition hover:opacity-85">
+                        Formulir Mitigasi: <strong>{{ $formRingkas['disetujui'] }}/{{ $formRingkas['total'] }}</strong>
+                    </a>
                     <span class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700">
                         Progres: <strong>{{ $kewajibanData['sudah_progres'] }}/{{ $kewajibanData['total'] }}</strong>
                     </span>
@@ -141,7 +152,7 @@
         </section>
 
         {{-- Matriks Risiko Bidang (1 Matriks Bersih + Ringkasan & Legenda di samping) --}}
-        <div class="grid items-start gap-5 lg:grid-cols-12">
+        <div id="ringkasan-bidang" class="grid items-start gap-5 lg:grid-cols-12">
             <div class="min-w-0 lg:col-span-7">
                 @include('partials.matriks', [
                     'matriks' => $matriksSaatIni,

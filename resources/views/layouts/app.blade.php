@@ -64,19 +64,16 @@
                     </a>
                 </div>
 
-                {{-- Menu Navigasi Desktop (>= lg) --}}
+                {{-- Menu Navigasi Desktop (>= lg) - Urut Alur Kerja --}}
                 <div class="hidden lg:flex lg:items-center lg:gap-1">
                     @if (auth()->user()->isPrivileged())
                         <a href="{{ route('dashboard.index') }}"
                             class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('dashboard.index') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            Dashboard Master
+                            Dashboard
                         </a>
-                        <a href="{{ route('persetujuan.index') }}"
-                            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            <span>Persetujuan</span>
-                            @if (($jumlahAntreanPersetujuan ?? 0) > 0)
-                                <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanPersetujuan }}</span>
-                            @endif
+                        <a href="{{ route('risiko.penetapan') }}"
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                            Penetapan
                         </a>
                     @endif
                     @if (auth()->user()->bidang_id)
@@ -85,20 +82,6 @@
                             Dashboard Bidang
                         </a>
                     @endif
-                    @if (auth()->user()->isPrivileged())
-                        <a href="{{ route('risiko.penetapan') }}"
-                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            Penetapan
-                        </a>
-                        <a href="{{ route('risiko.evaluasi-bulanan') }}"
-                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.evaluasi-bulanan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            Evaluasi Bulanan
-                        </a>
-                    @endif
-                    <a href="{{ route('risiko.index') }}"
-                        class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                        Kejadian Risiko
-                    </a>
                     <a href="{{ route('formulir-mitigasi.index') }}"
                         class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('formulir-mitigasi.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         <span>Formulir Mitigasi</span>
@@ -106,16 +89,27 @@
                             <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanFormulirMitigasi }}</span>
                         @endif
                     </a>
+                    @if (auth()->user()->isPrivileged())
+                        <a href="{{ route('persetujuan.index') }}"
+                            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                            <span>Persetujuan</span>
+                            @if (($jumlahAntreanPersetujuan ?? 0) > 0)
+                                <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanPersetujuan }}</span>
+                            @endif
+                        </a>
+                        <a href="{{ route('risiko.evaluasi-bulanan') }}"
+                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.evaluasi-bulanan*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                            Penilaian Bulanan
+                        </a>
+                    @endif
+                    <a href="{{ route('risiko.index') }}"
+                        class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
+                        Daftar Risiko
+                    </a>
                     <a href="{{ route('risiko.laporan') }}"
                         class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         Laporan
                     </a>
-                    @if (auth()->user()->isPrivileged())
-                        <a href="{{ route('tkpmr.index') }}"
-                            class="rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('tkpmr.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
-                            TKPMR
-                        </a>
-                    @endif
                 </div>
 
                 {{-- Info User & Logout Desktop (>= lg) --}}
@@ -172,14 +166,11 @@
                 @if (auth()->user()->isPrivileged())
                     <a href="{{ route('dashboard.index') }}"
                         class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('dashboard.index') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                        Dashboard Master
+                        Dashboard
                     </a>
-                    <a href="{{ route('persetujuan.index') }}"
-                        class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                        <span>Persetujuan</span>
-                        @if (($jumlahAntreanPersetujuan ?? 0) > 0)
-                            <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanPersetujuan }}</span>
-                        @endif
+                    <a href="{{ route('risiko.penetapan') }}"
+                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                        Penetapan Tahunan
                     </a>
                 @endif
                 @if (auth()->user()->bidang_id)
@@ -188,20 +179,6 @@
                         Dashboard Bidang
                     </a>
                 @endif
-                @if (auth()->user()->isPrivileged())
-                    <a href="{{ route('risiko.penetapan') }}"
-                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.penetapan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                        Penetapan Tahunan
-                    </a>
-                    <a href="{{ route('risiko.evaluasi-bulanan') }}"
-                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.evaluasi-bulanan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                        Evaluasi Bulanan
-                    </a>
-                @endif
-                <a href="{{ route('risiko.index') }}"
-                    class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                    Kejadian Risiko
-                </a>
                 <a href="{{ route('formulir-mitigasi.index') }}"
                     class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('formulir-mitigasi.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
                     <span>Formulir Mitigasi</span>
@@ -209,16 +186,27 @@
                         <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanFormulirMitigasi }}</span>
                     @endif
                 </a>
+                @if (auth()->user()->isPrivileged())
+                    <a href="{{ route('persetujuan.index') }}"
+                        class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('persetujuan.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                        <span>Persetujuan</span>
+                        @if (($jumlahAntreanPersetujuan ?? 0) > 0)
+                            <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanPersetujuan }}</span>
+                        @endif
+                    </a>
+                    <a href="{{ route('risiko.evaluasi-bulanan') }}"
+                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.evaluasi-bulanan*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                        Penilaian Bulanan
+                    </a>
+                @endif
+                <a href="{{ route('risiko.index') }}"
+                    class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.index', 'risiko.show', 'risiko.create', 'risiko.edit') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
+                    Daftar Risiko
+                </a>
                 <a href="{{ route('risiko.laporan') }}"
                     class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('risiko.laporan') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
                     Laporan
                 </a>
-                @if (auth()->user()->isPrivileged())
-                    <a href="{{ route('tkpmr.index') }}"
-                        class="flex items-center rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('tkpmr.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
-                        TKPMR (UKMR)
-                    </a>
-                @endif
             </div>
 
             {{-- Footer Sidebar (Logout) --}}

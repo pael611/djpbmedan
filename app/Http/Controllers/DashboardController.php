@@ -386,6 +386,7 @@ class DashboardController extends Controller
 
         $semuaRisikoBidang = Risiko::with([
             'bidang',
+            'formulirMitigasi',
             'evaluasiBulanan' => fn ($q) => $q->orderByDesc('tahun')->orderByDesc('bulan'),
             'indikatorIru.pemantauanIru' => fn ($q) => $q->orderByDesc('tanggal_pengukuran'),
             'rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan'),
@@ -481,6 +482,13 @@ class DashboardController extends Controller
                 'total' => $risikoAktifTahun->count(),
                 'sudah_progres' => $sudahProgres,
                 'sudah_iru' => $sudahIru,
+            ],
+            'formulirRingkasan' => [
+                'total' => $risikoAktifTahun->count(),
+                'disetujui' => $risikoAktifTahun->filter(fn (Risiko $r): bool => $r->formulirMitigasiDisetujui())->count(),
+                'menunggu' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'pending')->count(),
+                'ditolak' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'rejected')->count(),
+                'belum_isi' => $risikoAktifTahun->filter(fn (Risiko $r): bool => $r->formulirMitigasi === null)->count(),
             ],
             'daftarBelumLengkap' => $daftarBelumLengkap,
             'daftarDitolak' => $daftarDitolak,
