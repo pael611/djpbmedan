@@ -728,7 +728,16 @@ class MitigasiController extends Controller
         $target = $paths[$index] ?? null;
         abort_unless($target && Storage::disk('local')->exists($target), 404);
 
-        return Storage::disk('local')->download($target);
+        $stream = Storage::disk('local')->readStream($target);
+        abort_unless(is_resource($stream), 404);
+
+        return response()->streamDownload(static function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, basename($target));
     }
 
     public function evidenceProgres(Request $request, ProgresMitigasi $progres)
@@ -741,12 +750,31 @@ class MitigasiController extends Controller
             $target = $paths[$index] ?? null;
             abort_unless($target && Storage::disk('local')->exists($target), 404);
 
-            return Storage::disk('local')->download($target);
+            $stream = Storage::disk('local')->readStream($target);
+            abort_unless(is_resource($stream), 404);
+
+            return response()->streamDownload(static function () use ($stream): void {
+                try {
+                    fpassthru($stream);
+                } finally {
+                    fclose($stream);
+                }
+            }, basename($target));
         }
 
         abort_unless($progres->file_bukti, 404);
 
-        return Storage::disk('public')->download($progres->file_bukti);
+        $disk = Storage::disk('public');
+        $stream = $disk->readStream($progres->file_bukti);
+        abort_unless(is_resource($stream), 404);
+
+        return response()->streamDownload(static function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, basename($progres->file_bukti));
     }
 
     /**

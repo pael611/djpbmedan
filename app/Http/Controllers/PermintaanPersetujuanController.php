@@ -459,7 +459,7 @@ class PermintaanPersetujuanController extends Controller
         $path = $permintaanPersetujuan->payload['bukti_path'] ?? null;
         abort_unless(is_string($path), 404);
 
-        return Storage::disk('local')->download($path);
+        return response()->download(Storage::disk('local')->path($path));
     }
 
     /**
