@@ -26,7 +26,7 @@
         <section class="rounded-xl border border-slate-200 bg-white p-5">
             <div class="border-b border-slate-100 pb-3">
                 <h2 class="text-base font-bold text-[#005FAC]">Terbitkan Adendum Piagam Baru</h2>
-                <p class="mt-0.5 text-xs text-slate-500">Pilih butir perubahan dari <code>riwayat_perubahan</code> untuk dirangkum ke dalam PDF Adendum Piagam.</p>
+                <p class="mt-0.5 text-xs text-slate-500">Menampilkan hasil akhir perubahan yang telah disetujui Admin (1 baris per kejadian risiko, tanpa duplikasi validasi Kepala Bidang).</p>
             </div>
 
             @if ($riwayatFormatted->isNotEmpty())

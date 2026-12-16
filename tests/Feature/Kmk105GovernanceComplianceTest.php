@@ -448,4 +448,143 @@ class Kmk105GovernanceComplianceTest extends TestCase
 
         $this->assertDatabaseMissing('adendum_piagam', ['id' => $adendum->id]);
     }
+
+    public function test_adendum_deduplicates_per_risiko_and_excludes_kabid_intermediate_approvals(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PAPK', 'nama' => 'Bidang PAPK']);
+
+        $admin = User::create([
+            'name' => 'Administrator',
+            'username' => 'admin-dedup',
+            'email' => 'admin-dedup@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        $kabid = User::create([
+            'name' => 'Kepala Bidang PAPK',
+            'username' => 'kabid-dedup',
+            'email' => 'kabid-dedup@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $risiko = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Sasaran PAPK',
+            'kejadian_risiko' => 'Adanya anomali data pada hasil analisis LK BUN',
+            'jenis_risiko' => 'downside',
+            'kategori_risiko' => 'Operasional',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 3,
+            'tahun' => 2026,
+            'triwulan' => 1,
+            'is_aktif' => true,
+        ]);
+
+        // Log tahap perantara Kepala Bidang (harus dikecualikan dari Adendum)
+        $rwKabid = RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: 5,
+            aksi: 'kabid_approved',
+            risikoId: $risiko->id,
+            ringkasan: 'Validasi Kepala Bidang (update): Rencana mitigasi #5 diteruskan ke Admin',
+            dataSebelum: ['deskripsi_rencana' => 'Mengadakan sosialisasi'],
+            dataSesudah: ['deskripsi_rencana' => 'Mengadakan sosialisasi (TESST ADEDUM)'],
+            dilakukanOleh: $kabid->id,
+        );
+
+        // Log Admin pertama (lebih lama, harus terdeduplikasi oleh log Admin terbaru pada risiko yang sama)
+        $rwAdminLama = RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: 5,
+            aksi: 'edited',
+            risikoId: $risiko->id,
+            ringkasan: 'Perubahan disetujui: Rencana mitigasi #5 (versi lama)',
+            dataSebelum: ['deskripsi_rencana' => 'Mengadakan sosialisasi awal'],
+            dataSesudah: ['deskripsi_rencana' => 'Mengadakan sosialisasi'],
+            dilakukanOleh: $admin->id,
+        );
+        $rwAdminLama->update(['terjadi_pada' => now()->subHour()]);
+
+        // Log final approval Admin terbaru (satu-satunya yang harus tampil untuk risiko ini)
+        $rwAdminFinal = RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: 5,
+            aksi: 'edited',
+            risikoId: $risiko->id,
+            ringkasan: 'Perubahan disetujui: Rencana mitigasi #5',
+            dataSebelum: ['deskripsi_rencana' => 'Mengadakan sosialisasi'],
+            dataSesudah: ['deskripsi_rencana' => 'Mengadakan sosialisasi (TESST ADEDUM)'],
+            dilakukanOleh: $admin->id,
+        );
+
+        // 1. Halaman /risiko/adendum hanya menampilkan 1 baris (approval final Admin) dan tidak menampilkan baris Kabid
+        $response = $this->actingAs($admin)
+            ->get(route('risiko.adendum.index', ['tahun' => 2026]))
+            ->assertOk()
+            ->assertSee('Perubahan disetujui: Rencana mitigasi #5')
+            ->assertDontSee('Disetujui Kepala Bidang')
+            ->assertDontSee('Kepala Bidang PAPK')
+            ->assertDontSee('versi lama');
+
+        $this->assertSame(1, substr_count($response->getContent(), 'name="riwayat_ids[]"'));
+
+        // 2. Penerbitan Adendum mengabaikan ID kabid_approved dan tetap menyimpan 1 entri final Admin per risiko
+        $this->actingAs($admin)
+            ->post(route('risiko.adendum.store'), [
+                'tahun' => 2026,
+                'nomor_adendum' => 'ADD-DEDUP/UPR-SUMUT/2026',
+                'judul' => 'Adendum Tanpa Redudansi',
+                'tanggal_terbit' => '2026-12-16',
+                'riwayat_ids' => [$rwKabid->id, $rwAdminLama->id, $rwAdminFinal->id],
+            ])
+            ->assertRedirect(route('risiko.adendum.index', ['tahun' => 2026]));
+
+        $adendum = AdendumPiagam::where('nomor_adendum', 'ADD-DEDUP/UPR-SUMUT/2026')->firstOrFail();
+        $this->assertSame(1, $adendum->jumlah_perubahan);
+        $this->assertSame([$rwAdminFinal->id], $adendum->riwayat_ids);
+        $this->assertSame('Rencana Mitigasi: Mengadakan sosialisasi (TESST ADEDUM)', $adendum->ringkasan_perubahan[0]['sesudah']);
+
+        // 3. Adendum lama yang terlanjur berisi baris Kabid + Admin tetap tersaring bersih saat Edit & Export PDF
+        $legacyAdendum = AdendumPiagam::create([
+            'tahun' => 2026,
+            'nomor_adendum' => 'ADD-LEGACY/UPR-SUMUT/2026',
+            'judul' => 'Adendum Legacy Redudan',
+            'tanggal_terbit' => '2026-12-16',
+            'ringkasan_perubahan' => [
+                [
+                    'riwayat_id' => $rwKabid->id,
+                    'risiko_id' => $risiko->id,
+                    'aksi' => 'Disetujui Kepala Bidang',
+                    'ringkasan' => 'Validasi Kepala Bidang (update): Rencana mitigasi #5 diteruskan ke Admin',
+                    'sebelum' => 'Rencana Mitigasi: Mengadakan sosialisasi',
+                    'sesudah' => 'Rencana Mitigasi: Mengadakan sosialisasi (TESST ADEDUM)',
+                ],
+                [
+                    'riwayat_id' => $rwAdminFinal->id,
+                    'risiko_id' => $risiko->id,
+                    'aksi' => 'Diubah',
+                    'ringkasan' => 'Perubahan disetujui: Rencana mitigasi #5',
+                    'sebelum' => 'Rencana Mitigasi: Mengadakan sosialisasi',
+                    'sesudah' => 'Rencana Mitigasi: Mengadakan sosialisasi (TESST ADEDUM)',
+                ],
+            ],
+            'jumlah_perubahan' => 2,
+            'riwayat_ids' => [$rwKabid->id, $rwAdminFinal->id],
+            'diterbitkan_oleh' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('risiko.adendum.edit', $legacyAdendum))
+            ->assertOk()
+            ->assertSee('Perubahan disetujui: Rencana mitigasi #5')
+            ->assertDontSee('Validasi Kepala Bidang');
+
+        $this->actingAs($admin)
+            ->get(route('risiko.adendum.pdf', $legacyAdendum))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
 }

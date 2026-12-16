@@ -19,6 +19,20 @@ class AdendumPiagamController extends Controller
      *
      * @var array<int, string>
      */
+    /**
+     * Aksi final pada riwayat perubahan yang sah masuk ke Adendum Piagam (bukan tahap perantara/penolakan).
+     *
+     * @var array<int, string>
+     */
+    private const FINAL_ADENDUM_ACTIONS = ['edited', 'deleted', 'iru_updated'];
+
+    /**
+     * Role yang berwenang melakukan final approval untuk Adendum Piagam.
+     *
+     * @var array<int, string>
+     */
+    private const ADMIN_ROLES = ['ADMIN', 'SKKI'];
+
     private const IGNORED_SNAPSHOT_KEYS = [
         'id',
         'user_id',
@@ -105,16 +119,21 @@ class AdendumPiagamController extends Controller
             ->unique()
             ->all();
 
-        $riwayatList = RiwayatPerubahan::with(['risiko.bidang', 'pelaku'])
+        $riwayatQuery = RiwayatPerubahan::with(['risiko.bidang', 'pelaku'])
             ->where(function ($q) use ($tahun): void {
                 $q->whereHas('risiko', fn ($rq) => $rq->where('tahun', $tahun))
                     ->orWhere(function ($q2) use ($tahun): void {
                         $q2->whereNull('risiko_id')->whereYear('terjadi_pada', $tahun);
                     });
-            })
-            ->latest('terjadi_pada')
-            ->limit(200)
-            ->get();
+            });
+
+        $riwayatList = $this->deduplicateByRisiko(
+            $this->applyFinalAdminApprovedFilter($riwayatQuery)
+                ->latest('terjadi_pada')
+                ->latest('id')
+                ->limit(200)
+                ->get()
+        );
 
         $penomoran = Risiko::petaPenomoranBakuTahun($tahun);
         $bidangMap = Bidang::pluck('nama', 'id')->all();
@@ -180,10 +199,21 @@ class AdendumPiagamController extends Controller
             : "Adendum Piagam Manajemen Risiko Tahun {$tahun} #{$urutan}";
         $tanggalTerbit = $data['tanggal_terbit'] ?? now()->toDateString();
 
-        $riwayatRecords = RiwayatPerubahan::with(['risiko.bidang', 'pelaku'])
-            ->whereIn('id', $data['riwayat_ids'])
-            ->orderBy('terjadi_pada')
-            ->get();
+        $riwayatRecords = $this->deduplicateByRisiko(
+            $this->applyFinalAdminApprovedFilter(
+                RiwayatPerubahan::with(['risiko.bidang', 'pelaku'])
+                    ->whereIn('id', $data['riwayat_ids'])
+            )
+                ->latest('terjadi_pada')
+                ->latest('id')
+                ->get()
+        );
+
+        if ($riwayatRecords->isEmpty()) {
+            return back()
+                ->withErrors(['riwayat_ids' => 'Pilih minimal satu perubahan yang sudah disetujui final oleh Admin.'])
+                ->withInput();
+        }
 
         $penomoran = Risiko::petaPenomoranBakuTahun($tahun);
         $bidangMap = Bidang::pluck('nama', 'id')->all();
@@ -345,21 +375,56 @@ class AdendumPiagamController extends Controller
     private function resolveButirPerubahan(AdendumPiagam $adendum): array
     {
         $items = $adendum->ringkasan_perubahan ?? [];
+        if ($items === []) {
+            return [];
+        }
+
+        $riwayatIds = collect($adendum->riwayat_ids ?? [])
+            ->merge(collect($items)->pluck('riwayat_id'))
+            ->filter(fn ($id): bool => is_numeric($id) && (int) $id > 0)
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $riwayatMap = $riwayatIds !== []
+            ? RiwayatPerubahan::with('pelaku')->whereIn('id', $riwayatIds)->get()->keyBy('id')
+            : collect();
+
         $hasLegacyRawDump = collect($items)->contains(function (array $item): bool {
             return $this->looksLikeLegacyRawDump((string) ($item['sebelum'] ?? ''))
                 || $this->looksLikeLegacyRawDump((string) ($item['sesudah'] ?? ''));
         });
+        $bidangMap = $hasLegacyRawDump ? Bidang::pluck('nama', 'id')->all() : [];
 
-        if (! $hasLegacyRawDump || empty($adendum->riwayat_ids)) {
-            return array_values($items);
-        }
+        $filtered = collect($items)
+            ->filter(function (array $item) use ($riwayatMap): bool {
+                $riwayatId = isset($item['riwayat_id']) && is_numeric($item['riwayat_id']) ? (int) $item['riwayat_id'] : null;
+                if ($riwayatId !== null && $riwayatMap->has($riwayatId)) {
+                    $rw = $riwayatMap->get($riwayatId);
+                    if (! in_array($rw->aksi, self::FINAL_ADENDUM_ACTIONS, true)) {
+                        return false;
+                    }
+                    if ($rw->pelaku !== null && ! in_array($rw->pelaku->role, self::ADMIN_ROLES, true)) {
+                        return false;
+                    }
 
-        $bidangMap = Bidang::pluck('nama', 'id')->all();
-        $riwayatMap = RiwayatPerubahan::whereIn('id', $adendum->riwayat_ids)->get()->keyBy('id');
+                    return true;
+                }
 
-        return collect($items)
+                $aksiLabel = strtolower(trim((string) ($item['aksi'] ?? '')));
+                $ringkasan = strtolower(trim((string) ($item['ringkasan'] ?? '')));
+                if (in_array($aksiLabel, ['disetujui kepala bidang', 'ditolak kepala bidang', 'kabid_approved', 'kabid_rejected'], true)) {
+                    return false;
+                }
+                if (str_starts_with($ringkasan, 'validasi kepala bidang') || str_starts_with($ringkasan, 'penolakan kepala bidang')) {
+                    return false;
+                }
+
+                return true;
+            })
             ->map(function (array $item) use ($riwayatMap, $bidangMap): array {
-                $riwayatId = $item['riwayat_id'] ?? null;
+                $riwayatId = isset($item['riwayat_id']) && is_numeric($item['riwayat_id']) ? (int) $item['riwayat_id'] : null;
                 $needsCleanup = $this->looksLikeLegacyRawDump((string) ($item['sebelum'] ?? ''))
                     || $this->looksLikeLegacyRawDump((string) ($item['sesudah'] ?? ''));
 
@@ -372,8 +437,44 @@ class AdendumPiagamController extends Controller
 
                 return $item;
             })
-            ->values()
-            ->all();
+            ->values();
+
+        // Deduplikasi per kejadian risiko agar tidak terjadi redudansi di PDF / Edit Adendum
+        $deduped = [];
+        $seenRisikoIndex = [];
+        foreach ($filtered as $item) {
+            $risikoId = $item['risiko_id'] ?? null;
+            if ($risikoId !== null && $risikoId !== '') {
+                $key = (int) $risikoId;
+                if (isset($seenRisikoIndex[$key])) {
+                    $deduped[$seenRisikoIndex[$key]] = $item;
+                    continue;
+                }
+                $seenRisikoIndex[$key] = count($deduped);
+            }
+            $deduped[] = $item;
+        }
+
+        return array_values($deduped);
+    }
+
+    private function applyFinalAdminApprovedFilter($query)
+    {
+        return $query
+            ->whereIn('aksi', self::FINAL_ADENDUM_ACTIONS)
+            ->where(function ($pq): void {
+                $pq->whereHas('pelaku', fn ($u) => $u->whereIn('role', self::ADMIN_ROLES))
+                    ->orWhereNull('dilakukan_oleh');
+            });
+    }
+
+    private function deduplicateByRisiko($riwayatCollection)
+    {
+        return $riwayatCollection
+            ->unique(static fn (RiwayatPerubahan $rw): string => $rw->risiko_id !== null
+                ? 'risiko:' . $rw->risiko_id
+                : 'obj:' . $rw->model_type . ':' . $rw->model_id)
+            ->values();
     }
 
     private function looksLikeLegacyRawDump(string $text): bool
