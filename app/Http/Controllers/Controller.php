@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PermintaanPersetujuan;
+use App\Support\PerubahanAuditFormatter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,11 +29,15 @@ abstract class Controller
         $user = $request->user();
         $requiresKabidStage = in_array($subjectType, self::KABID_STAGE_SUBJECTS, true);
 
+        $enrichedPayload = is_array($payload) ? $payload : [];
+        $enrichedPayload['_snapshot'] = PerubahanAuditFormatter::extractSubstantiveSnapshot($subject);
+        $enrichedPayload['_meta'] = PerubahanAuditFormatter::extractMeta($subject);
+
         $attributes = [
             'subject_type' => $subjectType,
             'subject_id' => $subject->getKey(),
             'action' => $action,
-            'payload' => $payload,
+            'payload' => $enrichedPayload,
             'requested_by' => $user->id,
             'status' => 'pending',
         ];

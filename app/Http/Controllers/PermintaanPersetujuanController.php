@@ -10,6 +10,7 @@ use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
 use App\Models\RiwayatPerubahan;
 use App\Services\MitigasiSyncService;
+use App\Support\PerubahanAuditFormatter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -74,10 +75,13 @@ class PermintaanPersetujuanController extends Controller
             $pendingIru = new LengthAwarePaginator([], 0, 20, 1, ['pageName' => 'iru_page']);
             $riwayatTerbaru = RiwayatPerubahan::query()
                 ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
-                ->with(['pelaku', 'risiko'])
+                ->with(['pelaku', 'risiko.bidang'])
                 ->latest('terjadi_pada')
-                ->limit(20)
+                ->limit(25)
                 ->get();
+
+            $permintaanDetails = $this->buildPermintaanDetails($permintaan);
+            $riwayatDetails = $this->buildRiwayatDetails($riwayatTerbaru);
 
             return view('persetujuan.index', compact(
                 'permintaan',
@@ -86,7 +90,9 @@ class PermintaanPersetujuanController extends Controller
                 'pendingPlans',
                 'pendingProgress',
                 'pendingIru',
-                'riwayatTerbaru'
+                'riwayatTerbaru',
+                'permintaanDetails',
+                'riwayatDetails'
             ));
         }
 
@@ -129,10 +135,13 @@ class PermintaanPersetujuanController extends Controller
             ->paginate(20, ['*'], 'iru_page');
 
         $riwayatTerbaru = RiwayatPerubahan::query()
-            ->with(['pelaku', 'risiko'])
+            ->with(['pelaku', 'risiko.bidang'])
             ->latest('terjadi_pada')
-            ->limit(20)
+            ->limit(25)
             ->get();
+
+        $permintaanDetails = $this->buildPermintaanDetails($permintaan);
+        $riwayatDetails = $this->buildRiwayatDetails($riwayatTerbaru);
 
         return view('persetujuan.index', compact(
             'permintaan',
@@ -141,7 +150,9 @@ class PermintaanPersetujuanController extends Controller
             'pendingPlans',
             'pendingProgress',
             'pendingIru',
-            'riwayatTerbaru'
+            'riwayatTerbaru',
+            'permintaanDetails',
+            'riwayatDetails'
         ));
     }
 
@@ -162,7 +173,7 @@ class PermintaanPersetujuanController extends Controller
         if ($user->isKepalaBidang()) {
             $this->ensureStatus($permintaanPersetujuan, 'pending_kabid', 'Hanya permintaan yang menunggu validasi Kepala Bidang yang dapat diproses.');
 
-            DB::transaction(function () use ($user, $permintaanPersetujuan, $requestRisk): void {
+            DB::transaction(function () use ($user, $permintaanPersetujuan, $requestRisk, $subject): void {
                 $lockedRequest = PermintaanPersetujuan::query()
                     ->lockForUpdate()
                     ->findOrFail($permintaanPersetujuan->id);
@@ -175,13 +186,27 @@ class PermintaanPersetujuanController extends Controller
                     'catatan_kabid' => null,
                 ]);
 
+                $substantiveSebelum = PerubahanAuditFormatter::extractSubstantiveSnapshot($subject);
+                $logSebelum = $substantiveSebelum;
+                $logSesudah = null;
+                if ($lockedRequest->action === 'update') {
+                    $cleanUsulan = PerubahanAuditFormatter::stripInternalKeys($lockedRequest->payload ?? []);
+                    $diff = PerubahanAuditFormatter::extractChangedOnly(
+                        $substantiveSebelum,
+                        array_merge($substantiveSebelum, $cleanUsulan)
+                    );
+                    $logSebelum = $diff['sebelum'];
+                    $logSesudah = $diff['sesudah'];
+                }
+
                 RiwayatPerubahan::catat(
                     modelType: $lockedRequest->subject_type,
                     modelId: $lockedRequest->subject_id,
                     aksi: 'kabid_approved',
                     risikoId: $requestRisk?->id,
                     ringkasan: "Validasi Kepala Bidang ({$lockedRequest->action}): {$lockedRequest->subjectDescription()} diteruskan ke Admin",
-                    dataSesudah: $lockedRequest->payload,
+                    dataSebelum: $logSebelum,
+                    dataSesudah: $logSesudah,
                     dilakukanOleh: $user->id
                 );
             });
@@ -247,7 +272,13 @@ class PermintaanPersetujuanController extends Controller
             $lockedSubject = $subjectClass::query()
                 ->lockForUpdate()
                 ->findOrFail($lockedRequest->subject_id);
-            $snapshotSebelum = $lockedSubject->toArray();
+
+            $substantiveSebelum = PerubahanAuditFormatter::extractSubstantiveSnapshot($lockedSubject);
+            $metaSubjek = PerubahanAuditFormatter::extractMeta($lockedSubject);
+            $storedPayload = is_array($lockedRequest->payload) ? $lockedRequest->payload : [];
+            $storedPayload['_snapshot'] = $storedPayload['_snapshot'] ?? $substantiveSebelum;
+            $storedPayload['_meta'] = $storedPayload['_meta'] ?? $metaSubjek;
+            $deskripsiSubjek = $lockedRequest->subjectDescription();
 
             if ($lockedRequest->action === 'delete') {
                 $lockedSubject->delete();
@@ -256,12 +287,12 @@ class PermintaanPersetujuanController extends Controller
                     modelId: $lockedRequest->subject_id,
                     aksi: 'deleted',
                     risikoId: $requestRisk?->id,
-                    ringkasan: "Penghapusan disetujui: {$lockedRequest->subjectDescription()}",
-                    dataSebelum: $snapshotSebelum,
+                    ringkasan: "Penghapusan disetujui: {$deskripsiSubjek}",
+                    dataSebelum: $substantiveSebelum,
                     dilakukanOleh: $request->user()->id
                 );
             } elseif ($lockedRequest->action === 'update') {
-                $payload = $lockedRequest->payload ?? [];
+                $payload = PerubahanAuditFormatter::stripInternalKeys($storedPayload);
 
                 if ($lockedSubject instanceof KejadianLed) {
                     $payload['status_verifikasi'] = 'pending';
@@ -280,14 +311,17 @@ class PermintaanPersetujuanController extends Controller
                 }
 
                 $lockedSubject->update($payload);
+                $substantiveSesudah = PerubahanAuditFormatter::extractSubstantiveSnapshot($lockedSubject);
+                $diff = PerubahanAuditFormatter::extractChangedOnly($substantiveSebelum, $substantiveSesudah);
+
                 RiwayatPerubahan::catat(
                     modelType: $lockedRequest->subject_type,
                     modelId: $lockedRequest->subject_id,
                     aksi: 'edited',
                     risikoId: $requestRisk?->id,
-                    ringkasan: "Perubahan disetujui: {$lockedRequest->subjectDescription()}",
-                    dataSebelum: $snapshotSebelum,
-                    dataSesudah: $lockedSubject->toArray(),
+                    ringkasan: "Perubahan disetujui: {$deskripsiSubjek}",
+                    dataSebelum: $diff['sebelum'],
+                    dataSesudah: $diff['sesudah'],
                     dilakukanOleh: $request->user()->id
                 );
             } else {
@@ -298,6 +332,7 @@ class PermintaanPersetujuanController extends Controller
 
             $lockedRequest->update([
                 'status' => 'approved',
+                'payload' => $storedPayload,
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
@@ -372,13 +407,22 @@ class PermintaanPersetujuanController extends Controller
 
             $lockedRequest->update($updatePayload);
 
+            $subject = $lockedRequest->subject();
+            $logSebelum = $subject
+                ? PerubahanAuditFormatter::extractSubstantiveSnapshot($subject)
+                : (is_array($lockedRequest->payload['_snapshot'] ?? null) ? $lockedRequest->payload['_snapshot'] : null);
+            $logUsulan = $lockedRequest->action === 'update'
+                ? PerubahanAuditFormatter::stripInternalKeys($lockedRequest->payload ?? [])
+                : null;
+
             RiwayatPerubahan::catat(
                 modelType: $lockedRequest->subject_type,
                 modelId: $lockedRequest->subject_id,
                 aksi: $user->isKepalaBidang() ? 'kabid_rejected' : 'rejected',
                 risikoId: $requestRisk?->id,
                 ringkasan: ($user->isKepalaBidang() ? 'Penolakan Kepala Bidang' : 'Penolakan permintaan') . " ({$lockedRequest->action}): {$lockedRequest->subjectDescription()}",
-                dataSebelum: $lockedRequest->payload,
+                dataSebelum: $logSebelum,
+                dataSesudah: $logUsulan,
                 alasan: $data['review_note'],
                 dilakukanOleh: $user->id
             );
@@ -416,6 +460,34 @@ class PermintaanPersetujuanController extends Controller
         abort_unless(is_string($path), 404);
 
         return Storage::disk('local')->download($path);
+    }
+
+    /**
+     * @param  iterable<int, PermintaanPersetujuan>  $permintaan
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildPermintaanDetails(iterable $permintaan): array
+    {
+        $details = [];
+        foreach ($permintaan as $item) {
+            $details[$item->id] = PerubahanAuditFormatter::describePermintaan($item);
+        }
+
+        return $details;
+    }
+
+    /**
+     * @param  iterable<int, RiwayatPerubahan>  $riwayatTerbaru
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildRiwayatDetails(iterable $riwayatTerbaru): array
+    {
+        $details = [];
+        foreach ($riwayatTerbaru as $rw) {
+            $details[$rw->id] = PerubahanAuditFormatter::describeRiwayat($rw);
+        }
+
+        return $details;
     }
 
     private function ensureStatus(PermintaanPersetujuan $permintaan, string $expected, string $message): void

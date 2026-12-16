@@ -9,6 +9,7 @@ use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
 use App\Models\User;
 use App\Services\MitigasiSyncService;
+use App\Support\PerubahanAuditFormatter;
 use App\Support\RichTextSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -131,7 +132,7 @@ class MitigasiController extends Controller
             return back()->with('success', $request->user()->isKepalaBidang() ? 'Perubahan rencana mitigasi diteruskan ke Admin untuk final approval.' : 'Perubahan rencana mitigasi diajukan untuk validasi Kepala Bidang.');
         }
 
-        $sebelum = $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi']);
+        $sebelum = PerubahanAuditFormatter::extractSubstantiveSnapshot($rencana);
         $buktiLama = $rencana->semuaBuktiPaths();
         if ($request->hasFile('bukti_mitigasi')) {
             $storedBukti = $this->storeEvidenceList($request->file('bukti_mitigasi'));
@@ -141,14 +142,18 @@ class MitigasiController extends Controller
         $data = array_merge($data, $this->verificationAttributes($request->user()));
         $rencana->update($data);
 
+        $diff = PerubahanAuditFormatter::extractChangedOnly(
+            $sebelum,
+            PerubahanAuditFormatter::extractSubstantiveSnapshot($rencana)
+        );
         RiwayatPerubahan::catat(
             modelType: 'rencana',
             modelId: $rencana->id,
             aksi: 'edited',
             risikoId: $rencana->risiko_id,
             ringkasan: "Perubahan Rencana Mitigasi #{$rencana->id}",
-            dataSebelum: $sebelum,
-            dataSesudah: $rencana->only(['deskripsi_rencana', 'bukti_path', 'status_verifikasi']),
+            dataSebelum: $diff['sebelum'],
+            dataSesudah: $diff['sesudah'],
             dilakukanOleh: $request->user()->id
         );
 
@@ -223,7 +228,7 @@ class MitigasiController extends Controller
             return back()->with('success', $request->user()->isKepalaBidang() ? 'Penghapusan rencana mitigasi diteruskan ke Admin untuk final approval.' : 'Penghapusan rencana mitigasi diajukan untuk validasi Kepala Bidang.');
         }
 
-        $snapshot = $rencana->toArray();
+        $snapshot = PerubahanAuditFormatter::extractSubstantiveSnapshot($rencana);
         $risikoId = $rencana->risiko_id;
         $rencanaId = $rencana->id;
 
@@ -407,7 +412,7 @@ class MitigasiController extends Controller
             return back()->with('success', $request->user()->isKepalaBidang() ? 'Perubahan progres mitigasi diteruskan ke Admin untuk final approval.' : 'Perubahan progres mitigasi diajukan untuk validasi Kepala Bidang.');
         }
 
-        $sebelum = $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'bukti_path', 'status_verifikasi']);
+        $sebelum = PerubahanAuditFormatter::extractSubstantiveSnapshot($progres);
         $buktiLama = $progres->bukti_path;
         $fileBuktiLama = $progres->file_bukti;
         if ($request->hasFile('bukti_mitigasi')) {
@@ -419,14 +424,18 @@ class MitigasiController extends Controller
         $data = array_merge($data, $this->verificationAttributes($request->user()));
         $progres->update($data);
 
+        $diff = PerubahanAuditFormatter::extractChangedOnly(
+            $sebelum,
+            PerubahanAuditFormatter::extractSubstantiveSnapshot($progres)
+        );
         RiwayatPerubahan::catat(
             modelType: 'progres',
             modelId: $progres->id,
             aksi: 'edited',
             risikoId: $progres->rencana->risiko_id,
             ringkasan: "Perubahan Progres Mitigasi ({$progres->bulan}/{$progres->tahun})",
-            dataSebelum: $sebelum,
-            dataSesudah: $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'bukti_path', 'status_verifikasi']),
+            dataSebelum: $diff['sebelum'],
+            dataSesudah: $diff['sesudah'],
             dilakukanOleh: $request->user()->id
         );
 
@@ -501,7 +510,7 @@ class MitigasiController extends Controller
             return back()->with('success', $request->user()->isKepalaBidang() ? 'Penghapusan progres diteruskan ke Admin untuk final approval.' : 'Penghapusan progres diajukan untuk validasi Kepala Bidang.');
         }
 
-        $snapshot = $progres->toArray();
+        $snapshot = PerubahanAuditFormatter::extractSubstantiveSnapshot($progres);
         $risikoId = $progres->rencana->risiko_id;
         $progresId = $progres->id;
         $periode = "{$progres->bulan}/{$progres->tahun}";

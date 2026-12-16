@@ -8,6 +8,7 @@ use App\Models\PermintaanPersetujuan;
 use App\Models\ProgresMitigasi;
 use App\Models\RencanaMitigasi;
 use App\Models\Risiko;
+use App\Models\RiwayatPerubahan;
 use App\Models\User;
 use Database\Seeders\KepalaBidangSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -293,5 +294,124 @@ class KepalaBidangGovernanceTest extends TestCase
         $this->seed(KepalaBidangSeeder::class);
 
         $this->assertSame(6, User::where('role', 'KEPALA_BIDANG')->count());
+    }
+
+    public function test_kabid_and_admin_see_change_and_delete_details_and_preserve_clean_audit_logs(): void
+    {
+        Storage::fake('local');
+        [$bidangA, $bidangB, $admin, $kabidA, $kabidB, $picA, $risikoA] = $this->setupActors();
+
+        FormulirMitigasi::create([
+            'risiko_id' => $risikoA->id,
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi Awal',
+            'output' => 'Output',
+            'target' => '100%',
+            'status_verifikasi' => 'approved',
+        ]);
+
+        $rencana = $risikoA->rencana()->create([
+            'nomor_rencana' => 1,
+            'deskripsi_rencana' => '<p>Rencana awal sebelum diubah</p>',
+            'status_verifikasi' => 'approved',
+        ]);
+
+        // 1. PIC mengajukan perubahan rencana
+        $this->actingAs($picA)
+            ->put(route('rencana.update', $rencana), [
+                'deskripsi_rencana' => '<p>Rencana baru usulan PIC</p>',
+            ])
+            ->assertRedirect();
+
+        $permintaanUbah = PermintaanPersetujuan::where('subject_type', 'rencana')
+            ->where('subject_id', $rencana->id)
+            ->where('action', 'update')
+            ->firstOrFail();
+
+        // Kepala Bidang melihat detail sebelum vs usulan perubahan di /persetujuan
+        $this->actingAs($kabidA)
+            ->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('Rencana awal sebelum diubah')
+            ->assertSee('Rencana baru usulan PIC');
+
+        // Kepala Bidang validasi -> diteruskan ke Admin
+        $this->actingAs($kabidA)
+            ->post(route('persetujuan.approve', $permintaanUbah))
+            ->assertRedirect();
+
+        // Admin juga melihat detail sebelum vs usulan perubahan di /persetujuan
+        $this->actingAs($admin)
+            ->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('Rencana awal sebelum diubah')
+            ->assertSee('Rencana baru usulan PIC');
+
+        // Admin final approval -> log riwayat hanya menyimpan bagian yang berubah tanpa kolom teknis DB
+        $this->actingAs($admin)
+            ->post(route('persetujuan.approve', $permintaanUbah))
+            ->assertRedirect();
+
+        $logEdit = RiwayatPerubahan::where('model_type', 'rencana')
+            ->where('model_id', $rencana->id)
+            ->where('aksi', 'edited')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame(['deskripsi_rencana' => 'Rencana awal sebelum diubah'], $logEdit->data_sebelum);
+        $this->assertSame(['deskripsi_rencana' => 'Rencana baru usulan PIC'], $logEdit->data_sesudah);
+        $this->assertArrayNotHasKey('id', $logEdit->data_sebelum);
+        $this->assertArrayNotHasKey('updated_at', $logEdit->data_sesudah);
+
+        // 2. PIC mengajukan penghapusan rencana
+        $this->actingAs($picA)
+            ->delete(route('rencana.destroy', $rencana))
+            ->assertRedirect();
+
+        $permintaanHapus = PermintaanPersetujuan::where('subject_type', 'rencana')
+            ->where('subject_id', $rencana->id)
+            ->where('action', 'delete')
+            ->firstOrFail();
+
+        // Kepala Bidang melihat isi data yang akan dihapus
+        $this->actingAs($kabidA)
+            ->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('Data yang Akan Dihapus')
+            ->assertSee('Rencana baru usulan PIC');
+
+        $this->actingAs($kabidA)
+            ->post(route('persetujuan.approve', $permintaanHapus))
+            ->assertRedirect();
+
+        // Admin melihat isi data yang akan dihapus lalu menyetujui penghapusan
+        $this->actingAs($admin)
+            ->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('Data yang Akan Dihapus')
+            ->assertSee('Rencana baru usulan PIC');
+
+        $this->actingAs($admin)
+            ->post(route('persetujuan.approve', $permintaanHapus))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('rencana_mitigasi', ['id' => $rencana->id]);
+
+        // Log penghapusan tetap mempertahankan isi substantif data yang dihapus
+        $logDelete = RiwayatPerubahan::where('model_type', 'rencana')
+            ->where('model_id', $rencana->id)
+            ->where('aksi', 'deleted')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame('Rencana baru usulan PIC', $logDelete->data_sebelum['deskripsi_rencana'] ?? null);
+        $this->assertArrayNotHasKey('created_at', $logDelete->data_sebelum);
+
+        // Halaman /persetujuan tetap menampilkan data yang telah dihapus di Log Riwayat
+        $this->actingAs($admin)
+            ->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('Log Riwayat Perubahan &amp; Penghapusan', false)
+            ->assertSee('Rencana baru usulan PIC');
     }
 }
