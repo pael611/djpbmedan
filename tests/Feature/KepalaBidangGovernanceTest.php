@@ -411,7 +411,7 @@ class KepalaBidangGovernanceTest extends TestCase
         $this->actingAs($admin)
             ->get(route('persetujuan.index'))
             ->assertOk()
-            ->assertSee('Log Riwayat Perubahan &amp; Penghapusan', false)
+            ->assertSee('Log Riwayat Perubahan & Penghapusan', false)
             ->assertSee('Rencana baru usulan PIC');
     }
 }
