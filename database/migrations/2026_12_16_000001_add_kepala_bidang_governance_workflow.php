@@ -33,19 +33,28 @@ return new class extends Migration
                 continue;
             }
 
-            Schema::table($tableName, function (Blueprint $table) use ($tableName): void {
-                if (! Schema::hasColumn($tableName, 'disetujui_kabid_oleh')) {
+            $existingColumns = array_map('strtolower', Schema::getColumnListing($tableName));
+            $needOleh = ! in_array('disetujui_kabid_oleh', $existingColumns, true);
+            $needPada = ! in_array('disetujui_kabid_pada', $existingColumns, true);
+            $needCatatan = ! in_array('catatan_kabid', $existingColumns, true);
+
+            if (! $needOleh && ! $needPada && ! $needCatatan) {
+                continue;
+            }
+
+            Schema::table($tableName, function (Blueprint $table) use ($needOleh, $needPada, $needCatatan): void {
+                if ($needOleh) {
                     $table->foreignId('disetujui_kabid_oleh')
                         ->nullable()
                         ->constrained('users')
                         ->nullOnDelete();
                 }
 
-                if (! Schema::hasColumn($tableName, 'disetujui_kabid_pada')) {
+                if ($needPada) {
                     $table->timestamp('disetujui_kabid_pada')->nullable();
                 }
 
-                if (! Schema::hasColumn($tableName, 'catatan_kabid')) {
+                if ($needCatatan) {
                     $table->text('catatan_kabid')->nullable();
                 }
             });
@@ -66,14 +75,23 @@ return new class extends Migration
                 continue;
             }
 
-            Schema::table($tableName, function (Blueprint $table) use ($tableName): void {
-                if (Schema::hasColumn($tableName, 'disetujui_kabid_oleh')) {
+            $existingColumns = array_map('strtolower', Schema::getColumnListing($tableName));
+            $hasOleh = in_array('disetujui_kabid_oleh', $existingColumns, true);
+            $hasPada = in_array('disetujui_kabid_pada', $existingColumns, true);
+            $hasCatatan = in_array('catatan_kabid', $existingColumns, true);
+
+            if (! $hasOleh && ! $hasPada && ! $hasCatatan) {
+                continue;
+            }
+
+            Schema::table($tableName, function (Blueprint $table) use ($hasOleh, $hasPada, $hasCatatan): void {
+                if ($hasOleh) {
                     $table->dropConstrainedForeignId('disetujui_kabid_oleh');
                 }
-                if (Schema::hasColumn($tableName, 'disetujui_kabid_pada')) {
+                if ($hasPada) {
                     $table->dropColumn('disetujui_kabid_pada');
                 }
-                if (Schema::hasColumn($tableName, 'catatan_kabid')) {
+                if ($hasCatatan) {
                     $table->dropColumn('catatan_kabid');
                 }
             });
