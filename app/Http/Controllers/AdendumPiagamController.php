@@ -227,32 +227,101 @@ class AdendumPiagamController extends Controller
             ->with('success', "Adendum Piagam {$adendum->nomor_adendum} berhasil diterbitkan dengan {$adendum->jumlah_perubahan} butir perubahan.");
     }
 
+    public function edit(Request $request, AdendumPiagam $adendum)
+    {
+        abort_unless($request->user()->isPrivileged(), 403);
+
+        $butirPerubahan = $this->resolveButirPerubahan($adendum);
+
+        return view('risiko.adendum_edit', compact('adendum', 'butirPerubahan'));
+    }
+
+    public function update(Request $request, AdendumPiagam $adendum): RedirectResponse
+    {
+        abort_unless($request->user()->isPrivileged(), 403);
+
+        $data = $request->validate([
+            'nomor_adendum' => ['required', 'string', 'max:80'],
+            'judul' => ['required', 'string', 'max:255'],
+            'tanggal_terbit' => ['required', 'date'],
+            'dasar_perubahan' => ['nullable', 'string', 'max:2000'],
+            'butir' => ['required', 'array', 'min:1'],
+            'butir.*.riwayat_id' => ['nullable', 'integer'],
+            'butir.*.risiko_id' => ['nullable', 'integer'],
+            'butir.*.nomor_risiko' => ['nullable', 'string', 'max:50'],
+            'butir.*.kejadian_risiko' => ['nullable', 'string', 'max:500'],
+            'butir.*.bidang' => ['nullable', 'string', 'max:255'],
+            'butir.*.aksi' => ['nullable', 'string', 'max:100'],
+            'butir.*.ringkasan' => ['nullable', 'string', 'max:500'],
+            'butir.*.sebelum' => ['required', 'string', 'max:2000'],
+            'butir.*.sesudah' => ['required', 'string', 'max:2000'],
+            'butir.*.alasan' => ['nullable', 'string', 'max:1000'],
+            'butir.*.pelaku' => ['nullable', 'string', 'max:255'],
+            'butir.*.terjadi_pada' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $ringkasanPerubahan = collect($data['butir'])
+            ->map(fn (array $item): array => [
+                'riwayat_id' => isset($item['riwayat_id']) && $item['riwayat_id'] !== '' ? (int) $item['riwayat_id'] : null,
+                'risiko_id' => isset($item['risiko_id']) && $item['risiko_id'] !== '' ? (int) $item['risiko_id'] : null,
+                'nomor_risiko' => trim((string) ($item['nomor_risiko'] ?? '-')) ?: '-',
+                'kejadian_risiko' => trim((string) ($item['kejadian_risiko'] ?? '-')) ?: '-',
+                'bidang' => trim((string) ($item['bidang'] ?? '-')) ?: '-',
+                'aksi' => trim((string) ($item['aksi'] ?? 'Diubah')) ?: 'Diubah',
+                'ringkasan' => trim((string) ($item['ringkasan'] ?? '-')) ?: '-',
+                'sebelum' => trim((string) $item['sebelum']),
+                'sesudah' => trim((string) $item['sesudah']),
+                'alasan' => trim((string) ($item['alasan'] ?? '-')) ?: '-',
+                'pelaku' => trim((string) ($item['pelaku'] ?? $request->user()->name)) ?: $request->user()->name,
+                'terjadi_pada' => trim((string) ($item['terjadi_pada'] ?? now()->format('d/m/Y H:i'))) ?: now()->format('d/m/Y H:i'),
+            ])
+            ->values()
+            ->all();
+
+        $riwayatIds = collect($ringkasanPerubahan)
+            ->pluck('riwayat_id')
+            ->filter(fn ($id): bool => is_int($id) && $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $adendum->update([
+            'nomor_adendum' => trim((string) $data['nomor_adendum']),
+            'judul' => trim((string) $data['judul']),
+            'tanggal_terbit' => $data['tanggal_terbit'],
+            'dasar_perubahan' => isset($data['dasar_perubahan']) && trim((string) $data['dasar_perubahan']) !== ''
+                ? trim((string) $data['dasar_perubahan'])
+                : null,
+            'ringkasan_perubahan' => $ringkasanPerubahan,
+            'jumlah_perubahan' => count($ringkasanPerubahan),
+            'riwayat_ids' => $riwayatIds,
+        ]);
+
+        return redirect()
+            ->route('risiko.adendum.index', ['tahun' => $adendum->tahun])
+            ->with('success', "Adendum Piagam {$adendum->nomor_adendum} berhasil diperbarui.");
+    }
+
+    public function destroy(Request $request, AdendumPiagam $adendum): RedirectResponse
+    {
+        abort_unless($request->user()->isPrivileged(), 403);
+
+        $tahun = $adendum->tahun;
+        $nomor = $adendum->nomor_adendum;
+        $adendum->delete();
+
+        return redirect()
+            ->route('risiko.adendum.index', ['tahun' => $tahun])
+            ->with('success', "Adendum Piagam {$nomor} berhasil dihapus.");
+    }
+
     public function exportPdf(Request $request, AdendumPiagam $adendum): Response
     {
         abort_unless($request->user()->isPrivileged(), 403);
 
         $adendum->load('penerbit');
 
-        $bidangMap = Bidang::pluck('nama', 'id')->all();
-        $riwayatMap = ! empty($adendum->riwayat_ids)
-            ? RiwayatPerubahan::whereIn('id', $adendum->riwayat_ids)->get()->keyBy('id')
-            : collect();
-
-        $butirPerubahan = collect($adendum->ringkasan_perubahan ?? [])
-            ->map(function (array $item) use ($riwayatMap, $bidangMap): array {
-                $riwayatId = $item['riwayat_id'] ?? null;
-                if ($riwayatId !== null && $riwayatMap->has($riwayatId)) {
-                    $rw = $riwayatMap->get($riwayatId);
-                    $perubahan = $this->formatPerubahan($rw->data_sebelum, $rw->data_sesudah, $bidangMap);
-                    $item['sebelum'] = $perubahan['sebelum'];
-                    $item['sesudah'] = $perubahan['sesudah'];
-                }
-
-                return $item;
-            })
-            ->values()
-            ->all();
-
+        $butirPerubahan = $this->resolveButirPerubahan($adendum);
         $logoDataUri = $this->resolveLogoDataUri();
 
         $pdf = Pdf::loadView('exports.adendum_piagam_pdf', [
@@ -264,6 +333,52 @@ class AdendumPiagamController extends Controller
         $filename = Str::slug("adendum-piagam-{$adendum->nomor_adendum}").'.pdf';
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Mengembalikan butir perubahan yang sudah bersih.
+     * Hanya memformat ulang dari RiwayatPerubahan jika data lama masih mengandung kolom teknis DB,
+     * sehingga suntingan manual Admin pada fitur Edit tetap dipertahankan.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function resolveButirPerubahan(AdendumPiagam $adendum): array
+    {
+        $items = $adendum->ringkasan_perubahan ?? [];
+        $hasLegacyRawDump = collect($items)->contains(function (array $item): bool {
+            return $this->looksLikeLegacyRawDump((string) ($item['sebelum'] ?? ''))
+                || $this->looksLikeLegacyRawDump((string) ($item['sesudah'] ?? ''));
+        });
+
+        if (! $hasLegacyRawDump || empty($adendum->riwayat_ids)) {
+            return array_values($items);
+        }
+
+        $bidangMap = Bidang::pluck('nama', 'id')->all();
+        $riwayatMap = RiwayatPerubahan::whereIn('id', $adendum->riwayat_ids)->get()->keyBy('id');
+
+        return collect($items)
+            ->map(function (array $item) use ($riwayatMap, $bidangMap): array {
+                $riwayatId = $item['riwayat_id'] ?? null;
+                $needsCleanup = $this->looksLikeLegacyRawDump((string) ($item['sebelum'] ?? ''))
+                    || $this->looksLikeLegacyRawDump((string) ($item['sesudah'] ?? ''));
+
+                if ($needsCleanup && $riwayatId !== null && $riwayatMap->has($riwayatId)) {
+                    $rw = $riwayatMap->get($riwayatId);
+                    $perubahan = $this->formatPerubahan($rw->data_sebelum, $rw->data_sesudah, $bidangMap);
+                    $item['sebelum'] = $perubahan['sebelum'];
+                    $item['sesudah'] = $perubahan['sesudah'];
+                }
+
+                return $item;
+            })
+            ->values()
+            ->all();
+    }
+
+    private function looksLikeLegacyRawDump(string $text): bool
+    {
+        return preg_match('/\b(User Id|Created At|Updated At|Diverifikasi Oleh):/', $text) === 1;
     }
 
     private function resolveLogoDataUri(): ?string

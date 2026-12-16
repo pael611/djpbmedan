@@ -99,12 +99,9 @@
             text-align: justify;
         }
 
-        .item-context {
-            font-weight: bold;
-        }
-
         .item-detail {
-            margin-top: 1px;
+            margin: 0 0 10px 0;
+            text-align: justify;
         }
 
         .dasar-note {
@@ -182,18 +179,12 @@
                 <td class="section-letter">a.</td>
                 <td>
                     <div class="section-heading">Sebelum adendum</div>
-                    @if (! empty($items))
+                    @if (count($items) === 1)
+                        <div class="item-detail">{!! nl2br(e($items[0]['sebelum'] ?? '-')) !!}</div>
+                    @elseif (count($items) > 1)
                         <ol class="item-list">
                             @foreach ($items as $item)
-                                <li>
-                                    <span class="item-context">
-                                        [{{ $item['nomor_risiko'] ?? '-' }}] {{ $item['kejadian_risiko'] ?? '-' }}
-                                        @if (! empty($item['bidang']) && $item['bidang'] !== '-')
-                                            ({{ $item['bidang'] }})
-                                        @endif
-                                    </span>
-                                    <div class="item-detail">{!! nl2br(e($item['sebelum'] ?? '-')) !!}</div>
-                                </li>
+                                <li>{!! nl2br(e($item['sebelum'] ?? '-')) !!}</li>
                             @endforeach
                         </ol>
                     @else
@@ -205,18 +196,12 @@
                 <td class="section-letter">b.</td>
                 <td>
                     <div class="section-heading">Setelah adendum</div>
-                    @if (! empty($items))
+                    @if (count($items) === 1)
+                        <div class="item-detail">{!! nl2br(e($items[0]['sesudah'] ?? '-')) !!}</div>
+                    @elseif (count($items) > 1)
                         <ol class="item-list">
                             @foreach ($items as $item)
-                                <li>
-                                    <span class="item-context">
-                                        [{{ $item['nomor_risiko'] ?? '-' }}] {{ $item['kejadian_risiko'] ?? '-' }}
-                                        @if (! empty($item['bidang']) && $item['bidang'] !== '-')
-                                            ({{ $item['bidang'] }})
-                                        @endif
-                                    </span>
-                                    <div class="item-detail">{!! nl2br(e($item['sesudah'] ?? '-')) !!}</div>
-                                </li>
+                                <li>{!! nl2br(e($item['sesudah'] ?? '-')) !!}</li>
                             @endforeach
                         </ol>
                     @else

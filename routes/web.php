@@ -79,6 +79,12 @@ Route::middleware('auth')->group(function () {
         ->middleware('role.dashboard')->name('risiko.adendum.store');
     Route::get('/risiko/adendum/{adendum}/pdf', [AdendumPiagamController::class, 'exportPdf'])
         ->middleware('role.dashboard')->name('risiko.adendum.pdf');
+    Route::get('/risiko/adendum/{adendum}/edit', [AdendumPiagamController::class, 'edit'])
+        ->middleware('role.dashboard')->name('risiko.adendum.edit');
+    Route::put('/risiko/adendum/{adendum}', [AdendumPiagamController::class, 'update'])
+        ->middleware('role.dashboard')->name('risiko.adendum.update');
+    Route::delete('/risiko/adendum/{adendum}', [AdendumPiagamController::class, 'destroy'])
+        ->middleware('role.dashboard')->name('risiko.adendum.destroy');
 
     // Formulir Mitigasi Risiko (Diisi tiap bidang & Admin, Cross-Check Admin, Export PDF)
     Route::get('/formulir-mitigasi', [FormulirMitigasiController::class, 'index'])

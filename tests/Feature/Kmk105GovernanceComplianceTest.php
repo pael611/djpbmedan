@@ -357,4 +357,95 @@ class Kmk105GovernanceComplianceTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
     }
+
+    public function test_privileged_user_can_edit_and_delete_adendum_piagam(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA1', 'nama' => 'Bidang PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Edit Adendum',
+            'username' => 'admin-edit-adendum',
+            'email' => 'admin-edit-adendum@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $pic = User::create([
+            'name' => 'PIC Bidang',
+            'username' => 'pic-edit-adendum',
+            'email' => 'pic-edit-adendum@example.test',
+            'password' => 'password',
+            'role' => 'PPA_I',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $adendum = AdendumPiagam::create([
+            'tahun' => 2026,
+            'nomor_adendum' => 'ADD-03/UPR-SUMUT/2026',
+            'judul' => 'Adendum Awal',
+            'tanggal_terbit' => '2026-06-15',
+            'dasar_perubahan' => 'Dasar Awal',
+            'ringkasan_perubahan' => [
+                [
+                    'riwayat_id' => null,
+                    'nomor_risiko' => '1.1',
+                    'kejadian_risiko' => 'Risiko Contoh',
+                    'bidang' => 'Bidang PPA I',
+                    'sebelum' => 'Rencana Mitigasi: Sosialisasi awal',
+                    'sesudah' => 'Rencana Mitigasi: Sosialisasi revisi',
+                ],
+            ],
+            'jumlah_perubahan' => 1,
+            'riwayat_ids' => [],
+            'diterbitkan_oleh' => $admin->id,
+        ]);
+
+        // Bidang PIC dilarang mengakses edit atau hapus
+        $this->actingAs($pic)
+            ->get(route('risiko.adendum.edit', $adendum))
+            ->assertRedirect(route('dashboard.bidang'));
+
+        $this->actingAs($pic)
+            ->delete(route('risiko.adendum.destroy', $adendum))
+            ->assertRedirect(route('dashboard.bidang'));
+
+        // Admin membuka form edit
+        $this->actingAs($admin)
+            ->get(route('risiko.adendum.edit', $adendum))
+            ->assertOk()
+            ->assertSee('ADD-03/UPR-SUMUT/2026')
+            ->assertSee('Rencana Mitigasi: Sosialisasi awal');
+
+        // Admin memperbarui metadata dan redaksi Sebelum/Setelah Adendum
+        $this->actingAs($admin)
+            ->put(route('risiko.adendum.update', $adendum), [
+                'nomor_adendum' => 'ADD-03-REV/UPR-SUMUT/2026',
+                'judul' => 'Adendum Revisi',
+                'tanggal_terbit' => '2026-06-20',
+                'dasar_perubahan' => 'Hasil Rapat UPR',
+                'butir' => [
+                    [
+                        'sebelum' => 'Rencana Mitigasi: Sosialisasi awal (disunting)',
+                        'sesudah' => 'Rencana Mitigasi: Sosialisasi final',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('risiko.adendum.index', ['tahun' => 2026]));
+
+        $adendum->refresh();
+        $this->assertSame('ADD-03-REV/UPR-SUMUT/2026', $adendum->nomor_adendum);
+        $this->assertSame('Adendum Revisi', $adendum->judul);
+        $this->assertSame('Rencana Mitigasi: Sosialisasi awal (disunting)', $adendum->ringkasan_perubahan[0]['sebelum']);
+        $this->assertSame('Rencana Mitigasi: Sosialisasi final', $adendum->ringkasan_perubahan[0]['sesudah']);
+
+        $this->actingAs($admin)
+            ->get(route('risiko.adendum.pdf', $adendum))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        // Admin menghapus Adendum
+        $this->actingAs($admin)
+            ->delete(route('risiko.adendum.destroy', $adendum))
+            ->assertRedirect(route('risiko.adendum.index', ['tahun' => 2026]));
+
+        $this->assertDatabaseMissing('adendum_piagam', ['id' => $adendum->id]);
+    }
 }

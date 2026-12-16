@@ -133,7 +133,7 @@
                             <th class="px-4 py-3">Judul &amp; Dasar Perubahan</th>
                             <th class="px-4 py-3">Tanggal Terbit</th>
                             <th class="px-4 py-3 text-center">Butir Perubahan</th>
-                            <th class="px-4 py-3 text-right">Dokumen</th>
+                            <th class="px-4 py-3 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -156,10 +156,26 @@
                                     </span>
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3 text-right">
-                                    <a href="{{ route('risiko.adendum.pdf', $adendum) }}"
-                                        class="inline-flex h-8 items-center rounded-lg bg-[#FAB715] px-3 text-xs font-bold text-slate-900 transition hover:bg-[#e6a300]">
-                                        Unduh PDF Adendum
-                                    </a>
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        <a href="{{ route('risiko.adendum.pdf', $adendum) }}"
+                                            class="inline-flex h-8 items-center rounded-lg bg-[#FAB715] px-3 text-xs font-bold text-slate-900 transition hover:bg-[#e6a300]">
+                                            Unduh PDF
+                                        </a>
+                                        <a href="{{ route('risiko.adendum.edit', $adendum) }}"
+                                            class="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                                            Edit
+                                        </a>
+                                        <form method="POST" action="{{ route('risiko.adendum.destroy', $adendum) }}"
+                                            onsubmit="return confirm('Hapus Adendum Piagam {{ addslashes($adendum->nomor_adendum) }}? Butir riwayat perubahan terkait akan kembali tersedia untuk diadendum ulang.');"
+                                            class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                class="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
