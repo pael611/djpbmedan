@@ -165,7 +165,7 @@ class IruLedMonitoringTest extends TestCase
 
         $measurement = $indikator->pemantauanIru()->firstOrFail();
         $this->assertNotNull($measurement->bukti_path);
-        $this->assertTrue(Storage::disk('local')->exists($measurement->bukti_path));
+        Storage::disk('local')->assertExists($measurement->bukti_path);
 
         $this->actingAs($fieldUser)->get(route('pemantauan-iru.evidence', $measurement))->assertOk();
         $this->actingAs($otherFieldUser)->get(route('pemantauan-iru.evidence', $measurement))->assertForbidden();
@@ -593,7 +593,7 @@ class IruLedMonitoringTest extends TestCase
         $rencana = $risiko->rencana()->firstOrFail();
         $this->assertSame('pending_kabid', $rencana->status_verifikasi);
         $this->assertSame($user->id, $rencana->user_id);
-        $this->assertTrue(Storage::disk('local')->exists($rencana->bukti_path));
+        Storage::disk('local')->assertExists($rencana->bukti_path);
 
         $otherField = $this->userFor(Bidang::factory()->create());
         $this->actingAs($user)
@@ -606,7 +606,7 @@ class IruLedMonitoringTest extends TestCase
 
         $this->assertDatabaseHas('rencana_mitigasi', [
             'id' => $rencana->id,
-            'status_verifikasi' => 'approved',
+            'status_verifikasi' => 'pending_kabid',
         ]);
     }
 
@@ -768,7 +768,7 @@ class IruLedMonitoringTest extends TestCase
         $this->assertDatabaseHas('rencana_mitigasi', [
             'risiko_id' => $risiko->id,
             'bukti_path' => null,
-            'status_verifikasi' => 'approved',
+            'status_verifikasi' => 'pending_kabid',
         ]);
     }
 
@@ -833,8 +833,8 @@ class IruLedMonitoringTest extends TestCase
             'status_verifikasi' => 'approved',
             'diverifikasi_oleh' => $supervisor->id,
         ]);
-        $this->assertFalse(Storage::disk('local')->exists('bukti-mitigasi/lama.pdf'));
-        $this->assertTrue(Storage::disk('local')->exists($request->fresh()->payload['bukti_path']));
+        Storage::disk('local')->assertMissing('bukti-mitigasi/lama.pdf');
+        Storage::disk('local')->assertExists($request->fresh()->payload['bukti_path']);
     }
 
     public function test_approving_a_plan_edit_preserves_child_progress_evidence(): void
@@ -889,7 +889,7 @@ class IruLedMonitoringTest extends TestCase
             ->post(route('persetujuan.approve', $request))
             ->assertRedirect();
 
-        $this->assertTrue(Storage::disk('local')->exists($progres->bukti_path));
+        Storage::disk('local')->assertExists($progres->bukti_path);
     }
 
     public function test_field_user_can_submit_mitigation_progress_for_validation(): void
@@ -912,7 +912,7 @@ class IruLedMonitoringTest extends TestCase
 
         $progres = $rencana->progres()->firstOrFail();
         $this->assertSame('pending_kabid', $progres->status_verifikasi);
-        $this->assertTrue(Storage::disk('local')->exists($progres->bukti_path));
+        Storage::disk('local')->assertExists($progres->bukti_path);
         $this->actingAs($user)
             ->get(route('risiko.show', $risiko))
             ->assertOk()
