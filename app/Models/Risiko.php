@@ -459,8 +459,9 @@ class Risiko extends Model
 
         return match ($formulir->status_verifikasi) {
             'approved' => 'Disetujui Admin',
+            'pending_kabid' => 'Menunggu validasi Kepala Bidang',
             'rejected' => 'Ditolak (perlu perbaikan)',
-            default => 'Menunggu persetujuan Admin',
+            default => 'Menunggu final approval Admin',
         };
     }
 

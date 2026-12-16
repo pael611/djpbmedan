@@ -27,6 +27,9 @@ class PermintaanPersetujuan extends Model
         'status',
         'review_note',
         'reviewed_at',
+        'disetujui_kabid_oleh',
+        'disetujui_kabid_pada',
+        'catatan_kabid',
     ];
 
     protected function casts(): array
@@ -34,6 +37,7 @@ class PermintaanPersetujuan extends Model
         return [
             'payload' => 'array',
             'reviewed_at' => 'datetime',
+            'disetujui_kabid_pada' => 'datetime',
         ];
     }
 
@@ -45,6 +49,11 @@ class PermintaanPersetujuan extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function disetujuiKabidOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_kabid_oleh');
     }
 
     public function subject(): ?Model

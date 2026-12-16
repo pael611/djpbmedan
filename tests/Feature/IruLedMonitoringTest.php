@@ -591,7 +591,7 @@ class IruLedMonitoringTest extends TestCase
         ]);
 
         $rencana = $risiko->rencana()->firstOrFail();
-        $this->assertSame('approved', $rencana->status_verifikasi);
+        $this->assertSame('pending_kabid', $rencana->status_verifikasi);
         $this->assertSame($user->id, $rencana->user_id);
         Storage::disk('local')->assertExists($rencana->bukti_path);
 
@@ -802,7 +802,18 @@ class IruLedMonitoringTest extends TestCase
         $rencana->refresh();
         $request = PermintaanPersetujuan::query()->firstOrFail();
         $this->assertSame('Rencana awal.', $rencana->deskripsi_rencana);
-        $this->assertSame('pending', $request->status);
+        $this->assertSame('pending_kabid', $request->status);
+
+        $kabid = User::create([
+            'name' => 'Kepala Bidang Plan Edit',
+            'username' => 'kabid-plan-edit',
+            'email' => 'kabid-plan-edit@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $risiko->bidang_id,
+        ]);
+        $this->actingAs($kabid)->post(route('persetujuan.approve', $request))->assertRedirect();
+        $this->assertSame('pending', $request->fresh()->status);
 
         $supervisor = User::create([
             'name' => 'Supervisor',
@@ -855,6 +866,18 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $request = PermintaanPersetujuan::query()->firstOrFail();
+        $kabid = User::create([
+            'name' => 'Kepala Bidang Child Evidence',
+            'username' => 'kabid-child-evidence',
+            'email' => 'kabid-child-evidence@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $risiko->bidang_id,
+        ]);
+        $this->actingAs($kabid)
+            ->post(route('persetujuan.approve', $request))
+            ->assertRedirect();
+
         $supervisor = User::create([
             'name' => 'Supervisor',
             'username' => 'supervisor-child-evidence',
@@ -888,13 +911,26 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $progres = $rencana->progres()->firstOrFail();
-        $this->assertSame('pending', $progres->status_verifikasi);
+        $this->assertSame('pending_kabid', $progres->status_verifikasi);
         Storage::disk('local')->assertExists($progres->bukti_path);
         $this->actingAs($user)
             ->get(route('risiko.show', $risiko))
             ->assertOk()
             ->assertSee('Progres bidang.')
-            ->assertSee('Menunggu validasi');
+            ->assertSee('Menunggu validasi Kepala Bidang');
+
+        $kabid = User::create([
+            'name' => 'Kepala Bidang Progress Review',
+            'username' => 'kabid-progress-review',
+            'email' => 'kabid-progress-review@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $risiko->bidang_id,
+        ]);
+        $this->actingAs($kabid)
+            ->post(route('progres.verify', $progres), ['status_verifikasi' => 'approved'])
+            ->assertRedirect();
+        $this->assertSame('pending', $progres->fresh()->status_verifikasi);
 
         $supervisor = User::create([
             'name' => 'Supervisor',

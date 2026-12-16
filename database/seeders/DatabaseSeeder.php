@@ -28,7 +28,7 @@ class DatabaseSeeder extends Seeder
             'password' => 'password', 'role' => 'ADMIN', 'bidang_id' => null,
         ]);
 
-        // Satu user per bidang (password: password) -> GANTI di production!
+        // Satu user PIC per bidang (password: password) -> GANTI di production!
         foreach ($bidang as $kode => $nama) {
             User::updateOrCreate(['username' => strtolower($kode)], [
                 'name' => "User {$nama}", 'email' => strtolower($kode) . '@upr.test',
@@ -37,6 +37,8 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
+        // Akun Kepala Bidang untuk setiap bidang di database
+        $this->call(KepalaBidangSeeder::class);
         $this->call(KetetapanIru2026Seeder::class);
     }
 }

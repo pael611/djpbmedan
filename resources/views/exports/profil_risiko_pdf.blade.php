@@ -246,7 +246,8 @@
         <tr>
             <td style="width: 16%;">Unit Organisasi</td>
             <td style="width: 1.5%;">:</td>
-            <td>KANTOR WILAYAH DIREKTORAT JENDERAL PERBENDAHARAAN PROVINSI SUMATERA UTARA{{ $bidangFilter ? ' | ' . strtoupper($bidangFilter->nama) : '' }}</td>
+            <td>KANTOR WILAYAH DIREKTORAT JENDERAL PERBENDAHARAAN PROVINSI SUMATERA
+                UTARA{{ $bidangFilter ? ' | ' . strtoupper($bidangFilter->nama) : '' }}</td>
         </tr>
         <tr>
             <td>Periode Penetapan</td>
@@ -293,14 +294,18 @@
                 @php
                     $r = $it['risiko'];
                     $mitigasiYa = $r->keputusan_mitigasi === null ? true : (bool) $r->keputusan_mitigasi;
-                    $formatDuaDigit = fn (?int $val): string => $val !== null ? str_pad((string) $val, 2, '0', STR_PAD_LEFT) : '-';
+                    $formatDuaDigit = fn(?int $val): string => $val !== null
+                        ? str_pad((string) $val, 2, '0', STR_PAD_LEFT)
+                        : '-';
                 @endphp
                 <tr>
                     <td class="text-col">{{ $r->sasaran }}</td>
                     <td class="num-col">{{ $it['nomor_risiko'] ?? ($r->kode_risiko ?: $loop->iteration) }}</td>
                     <td class="text-col">{{ $r->kejadian_risiko }}</td>
                     <td class="text-col">{{ $r->penyebab ?: '-' }}</td>
-                    <td class="text-col">{{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}</td>
+                    <td class="text-col">
+                        {{ $r->area_dampak ?? (\App\Models\Risiko::areaDampakUntuk($r->bobot_area_dampak) ?? '-') }}
+                    </td>
                     <td class="short-col">{{ $r->kategori_risiko ?: '-' }}</td>
                     <td class="text-col">{{ $r->sistem_pengendalian ?: '-' }}</td>
                     <td class="num-col">{{ $formatDuaDigit($it['lk']) }}</td>
@@ -316,7 +321,9 @@
                     <td class="num-col">{{ $formatDuaDigit($r->residual_lr) }}</td>
                     <td class="text-col">
                         @forelse ($r->indikatorIru as $iru)
-                            <div style="margin-bottom: 2px;"><strong>{{ $penomoranIru[$iru->id] ?? (($it['nomor_risiko'] ?? $loop->parent->iteration) . ' ' . chr(97 + ($loop->index % 26))) }}</strong> {{ $iru->nama_indikator }}</div>
+                            <div style="margin-bottom: 2px;">
+                                <strong>{{ $penomoranIru[$iru->id] ?? ($it['nomor_risiko'] ?? $loop->parent->iteration) . ' ' . chr(97 + ($loop->index % 26)) }}</strong>
+                                {{ $iru->nama_indikator }}</div>
                         @empty
                             <span class="muted">-</span>
                         @endforelse
@@ -325,20 +332,30 @@
                         @forelse ($r->indikatorIru as $iru)
                             <div style="margin-bottom: 2px;">
                                 @if ($iru->batas_atas !== null)
-                                    <div>BA:{{ rtrim(rtrim(number_format((float) $iru->batas_atas, 2, '.', ''), '0'), '.') }}</div>
+                                    <div>
+                                        BA:{{ rtrim(rtrim(number_format((float) $iru->batas_atas, 2, '.', ''), '0'), '.') }}
+                                    </div>
                                 @endif
                                 @if ($iru->polarisasi === 'stabilize')
                                     @if ($iru->batas_aman_atas !== null)
-                                        <div>BM(A):{{ rtrim(rtrim(number_format((float) $iru->batas_aman_atas, 2, '.', ''), '0'), '.') }}</div>
+                                        <div>
+                                            BM(A):{{ rtrim(rtrim(number_format((float) $iru->batas_aman_atas, 2, '.', ''), '0'), '.') }}
+                                        </div>
                                     @endif
                                     @if ($iru->batas_aman_bawah !== null)
-                                        <div>BM(B):{{ rtrim(rtrim(number_format((float) $iru->batas_aman_bawah, 2, '.', ''), '0'), '.') }}</div>
+                                        <div>
+                                            BM(B):{{ rtrim(rtrim(number_format((float) $iru->batas_aman_bawah, 2, '.', ''), '0'), '.') }}
+                                        </div>
                                     @endif
                                 @elseif ($iru->batas_aman !== null)
-                                    <div>BM:{{ rtrim(rtrim(number_format((float) $iru->batas_aman, 2, '.', ''), '0'), '.') }}</div>
+                                    <div>
+                                        BM:{{ rtrim(rtrim(number_format((float) $iru->batas_aman, 2, '.', ''), '0'), '.') }}
+                                    </div>
                                 @endif
                                 @if ($iru->batas_bawah !== null)
-                                    <div>BB:{{ rtrim(rtrim(number_format((float) $iru->batas_bawah, 2, '.', ''), '0'), '.') }}</div>
+                                    <div>
+                                        BB:{{ rtrim(rtrim(number_format((float) $iru->batas_bawah, 2, '.', ''), '0'), '.') }}
+                                    </div>
                                 @endif
                             </div>
                         @empty
@@ -398,7 +415,8 @@
                             @if ($isiSel->isNotEmpty())
                                 <div class="peta-chips">
                                     @foreach ($isiSel as $entry)
-                                        <span class="{{ $entry['jenis_risiko'] === 'upside' ? 'chip-upside' : 'chip-downside' }}">
+                                        <span
+                                            class="{{ $entry['jenis_risiko'] === 'upside' ? 'chip-upside' : 'chip-downside' }}">
                                             {{ $entry['kode'] }}
                                         </span>
                                     @endforeach
@@ -414,7 +432,7 @@
             <div class="ttd-box">
                 <p>Medan, {{ now()->translatedFormat('d F Y') }}</p>
                 <p>Kepala Kanwil DJPb Provinsi Sumatera Utara</p>
-                <div style="height: 44px;"></div>
+                <div style="height: 60px;"></div>
                 <p style="font-weight: bold;">______________________________</p>
             </div>
         </div>

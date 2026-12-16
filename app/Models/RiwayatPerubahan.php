@@ -13,6 +13,8 @@ class RiwayatPerubahan extends Model
         'deleted' => 'Dihapus',
         'resubmitted' => 'Diajukan Ulang',
         'iru_updated' => 'Perubahan Ketetapan IRU',
+        'kabid_approved' => 'Disetujui Kepala Bidang',
+        'kabid_rejected' => 'Ditolak Kepala Bidang',
     ];
 
     protected $table = 'riwayat_perubahan';

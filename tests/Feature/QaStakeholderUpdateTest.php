@@ -115,7 +115,21 @@ class QaStakeholderUpdateTest extends TestCase
         ])->assertRedirect();
 
         $progres = ProgresMitigasi::firstOrFail();
-        $this->assertSame('pending', $progres->status_verifikasi);
+        $this->assertSame('pending_kabid', $progres->status_verifikasi);
+
+        // Validasi tahap 1 oleh Kepala Bidang agar naik ke tahap Admin
+        $kabid = User::create([
+            'name' => 'Kepala Bidang QA',
+            'username' => 'kabid-qa-progres',
+            'email' => 'kabid-qa-progres@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $bidang->id,
+        ]);
+        $this->actingAs($kabid)->post(route('progres.verify', $progres), [
+            'status_verifikasi' => 'approved',
+        ])->assertRedirect();
+        $this->assertSame('pending', $progres->fresh()->status_verifikasi);
 
         // 2. Penolakan tanpa alasan harus gagal validasi
         $this->actingAs($admin)->post(route('progres.verify', $progres), [
@@ -148,7 +162,7 @@ class QaStakeholderUpdateTest extends TestCase
         ])->assertRedirect();
 
         $progres->refresh();
-        $this->assertSame('pending', $progres->status_verifikasi);
+        $this->assertSame('pending_kabid', $progres->status_verifikasi);
         $this->assertNull($progres->catatan_verifikasi);
         $this->assertStringContainsString('Progres Maret setelah perbaikan', $progres->deskripsi_progres);
         $this->assertDatabaseHas('riwayat_perubahan', [

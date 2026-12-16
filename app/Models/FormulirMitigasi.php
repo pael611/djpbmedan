@@ -34,12 +34,16 @@ class FormulirMitigasi extends Model
         'diisi_oleh',
         'diverifikasi_oleh',
         'diverifikasi_pada',
+        'disetujui_kabid_oleh',
+        'disetujui_kabid_pada',
+        'catatan_kabid',
     ];
 
     protected function casts(): array
     {
         return [
             'diverifikasi_pada' => 'datetime',
+            'disetujui_kabid_pada' => 'datetime',
         ];
     }
 
@@ -56,5 +60,10 @@ class FormulirMitigasi extends Model
     public function verifikator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    public function disetujuiKabidOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_kabid_oleh');
     }
 }

@@ -244,7 +244,7 @@
                                         @php
                                             $progresBulan = $semuaProgres->where('bulan', $m);
                                             $adaApproved = $progresBulan->contains('status_verifikasi', 'approved');
-                                            $adaPending = $progresBulan->contains('status_verifikasi', 'pending');
+                                            $adaPending = $progresBulan->contains(fn ($pr) => in_array($pr->status_verifikasi, ['pending_kabid', 'pending'], true));
                                             $adaRejected = $progresBulan->contains('status_verifikasi', 'rejected');
                                             $evalBulanM = $evalTahunTabel->firstWhere('bulan', $m);
                                             $klasM = $evalBulanM ? \App\Models\Risiko::klasifikasi((int) $evalBulanM->besaran_risiko) : null;

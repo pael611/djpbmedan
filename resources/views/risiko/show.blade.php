@@ -7,7 +7,8 @@
     $bulanAktifInput = $bulanEvaluasi ?? now()->month;
     $triwulanAktifInput = (int) ceil($bulanAktifInput / 3);
     $statusLabel = [
-        'pending' => 'Menunggu validasi',
+        'pending_kabid' => 'Menunggu validasi Kepala Bidang',
+        'pending' => 'Menunggu final approval Admin',
         'approved' => 'Disetujui',
         'rejected' => 'Ditolak',
     ];
@@ -699,6 +700,7 @@
                             <span @class([
                                 'text-xs font-medium',
                                 'text-emerald-700' => $rencana->status_verifikasi === 'approved',
+                                'text-sky-700' => $rencana->status_verifikasi === 'pending_kabid',
                                 'text-amber-700' => $rencana->status_verifikasi === 'pending',
                                 'text-red-700' => $rencana->status_verifikasi === 'rejected',
                             ])>· {{ $statusLabel[$rencana->status_verifikasi] ?? 'Belum divalidasi' }}</span>
@@ -711,7 +713,7 @@
                                     {{ count($rencana->semuaBuktiPaths()) > 1 ? 'Bukti '.($idxRencanaBukti + 1) : 'Lihat Bukti' }}
                                 </a>
                             @endforeach
-                            @if (auth()->user()->isPrivileged() && $rencana->status_verifikasi === 'pending')
+                            @if ((auth()->user()->isPrivileged() && $rencana->status_verifikasi === 'pending') || (auth()->user()->canValidateBidang($risiko->bidang_id) && $rencana->status_verifikasi === 'pending_kabid'))
                                 <form method="POST" action="{{ route('rencana.verify', $rencana) }}">
                                     @csrf
                                     <button name="status_verifikasi" value="approved" class="{{ $btnSetujuClass }}">Setuju</button>
@@ -811,6 +813,7 @@
                                             <span @class([
                                                 'text-xs font-medium',
                                                 'text-emerald-700' => $p->status_verifikasi === 'approved',
+                                                'text-sky-700' => $p->status_verifikasi === 'pending_kabid',
                                                 'text-amber-700' => $p->status_verifikasi === 'pending',
                                                 'text-red-700' => $p->status_verifikasi === 'rejected',
                                             ])>· {{ $statusLabel[$p->status_verifikasi] ?? 'Belum divalidasi' }}</span>
@@ -827,7 +830,7 @@
                                             @elseif ($p->file_bukti)
                                                 <a class="{{ $btnBuktiClass }}" href="{{ route('progres.evidence', $p) }}">Lihat Bukti</a>
                                             @endif
-                                            @if (auth()->user()->isPrivileged() && $p->status_verifikasi === 'pending')
+                                            @if ((auth()->user()->isPrivileged() && $p->status_verifikasi === 'pending') || (auth()->user()->canValidateBidang($risiko->bidang_id) && $p->status_verifikasi === 'pending_kabid'))
                                                 <form method="POST" action="{{ route('progres.verify', $p) }}">
                                                     @csrf
                                                     <button name="status_verifikasi" value="approved" class="{{ $btnSetujuClass }}">Setuju</button>

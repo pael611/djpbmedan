@@ -197,7 +197,7 @@ class AnnualRiskSetupAndAssignmentTest extends TestCase
             'rencana_id' => $rencanaList[0]->id,
             'bulan' => 4,
             'tahun' => 2026,
-            'status_verifikasi' => 'pending',
+            'status_verifikasi' => 'pending_kabid',
         ]);
 
         // Bidang dashboard menampilkan tabel terpisah per tahun

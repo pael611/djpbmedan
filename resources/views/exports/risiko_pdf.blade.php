@@ -329,7 +329,7 @@
                         @foreach($risiko->rencana as $rencana)
                             <li>
                                 <div class="rich-text-content">{!! $rencana->deskripsi_rencana !!}</div>
-                                <span class="muted">({{ ['pending' => 'Menunggu validasi', 'approved' => 'Terverifikasi', 'rejected' => 'Ditolak'][$rencana->status_verifikasi] ?? 'Belum divalidasi' }})</span>
+                                <span class="muted">({{ ['pending_kabid' => 'Menunggu validasi Kepala Bidang', 'pending' => 'Menunggu final approval Admin', 'approved' => 'Terverifikasi', 'rejected' => 'Ditolak'][$rencana->status_verifikasi] ?? 'Belum divalidasi' }})</span>
                             </li>
                         @endforeach
                     </ol>
@@ -348,7 +348,7 @@
                             <li>
                                 <span class="muted">{{ $item->bulan }}/{{ $item->tahun }}:</span>
                                 <div class="rich-text-content">{!! $item->deskripsi_progres !!}</div>
-                                <span class="muted">({{ ['pending' => 'Menunggu validasi', 'approved' => 'Terverifikasi', 'rejected' => 'Ditolak'][$item->status_verifikasi] ?? 'Belum divalidasi' }})</span>
+                                <span class="muted">({{ ['pending_kabid' => 'Menunggu validasi Kepala Bidang', 'pending' => 'Menunggu final approval Admin', 'approved' => 'Terverifikasi', 'rejected' => 'Ditolak'][$item->status_verifikasi] ?? 'Belum divalidasi' }})</span>
                             </li>
                         @endforeach
                     </ol>

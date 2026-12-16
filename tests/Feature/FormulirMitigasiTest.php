@@ -92,7 +92,7 @@ class FormulirMitigasiTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $fm = FormulirMitigasi::where('risiko_id', $rPpa1->id)->firstOrFail();
-        $this->assertSame('pending', $fm->status_verifikasi);
+        $this->assertSame('pending_kabid', $fm->status_verifikasi);
         $this->assertSame('Bidang PPA I', $fm->penanggung_jawab);
 
         // Admin menolak tanpa alasan -> gagal validasi
@@ -135,7 +135,7 @@ class FormulirMitigasiTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertSame('pending', $fm->fresh()->status_verifikasi);
+        $this->assertSame('pending_kabid', $fm->fresh()->status_verifikasi);
 
         // Admin menyetujui
         $this->actingAs($admin)
@@ -210,5 +210,102 @@ class FormulirMitigasiTest extends TestCase
             ->get(route('formulir-mitigasi.export-pdf', ['tahun' => 2026]));
         $pdf->assertOk();
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+    }
+
+    public function test_bidirectional_sync_between_formulir_mitigasi_and_rencana_mitigasi(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA_I', 'nama' => 'Bidang PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Sync FM',
+            'username' => 'admin-sync-fm',
+            'email' => 'admin-sync-fm@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+        $pic = User::create([
+            'name' => 'PIC PPA I',
+            'username' => 'pic-sync-fm',
+            'email' => 'pic-sync-fm@example.test',
+            'password' => 'password',
+            'role' => 'PPA_I',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $risiko = Risiko::create([
+            'kode_risiko' => '1.1',
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Penganggaran berkualitas',
+            'kejadian_risiko' => 'Tingginya deviasi RPD',
+            'jenis_risiko' => 'downside',
+            'level_kemungkinan' => 4,
+            'level_dampak' => 4,
+            'triwulan' => 1,
+            'tahun' => 2026,
+            'is_aktif' => true,
+        ]);
+
+        // 1. Bidang mengisi Formulir Mitigasi (2 poin) -> masih pending, belum masuk rencana_mitigasi
+        $this->actingAs($pic)
+            ->post(route('formulir-mitigasi.upsert', $risiko), [
+                'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+                'rencana_aksi' => "1. Membuat surat ke satker secara berkala.
+2. Melakukan monitoring berkala terhadap satker.",
+                'output' => 'Laporan kegiatan',
+                'target' => '2',
+                'kendala' => 'Jadwal padat',
+                'sumber_daya' => 'SDM dan regulasi',
+                'jadwal_implementasi' => 'Triwulanan',
+            ])
+            ->assertRedirect();
+
+        $fm = FormulirMitigasi::where('risiko_id', $risiko->id)->firstOrFail();
+        $this->assertSame(0, $risiko->rencana()->count());
+
+        // 2. Admin approve Formulir Mitigasi -> 2 poin otomatis masuk ke rencana_mitigasi
+        $this->actingAs($admin)
+            ->post(route('formulir-mitigasi.verify', $fm), [
+                'status_verifikasi' => 'approved',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(2, $risiko->rencana()->count());
+        $this->assertDatabaseHas('rencana_mitigasi', [
+            'risiko_id' => $risiko->id,
+            'status_verifikasi' => 'approved',
+        ]);
+
+        // 3. Bidang menambah rencana mitigasi baru -> pending_kabid -> divalidasi Kabid -> final approval Admin -> sinkron ke Formulir Mitigasi
+        $kabid = User::create([
+            'name' => 'Kepala Bidang PPA I',
+            'username' => 'kabid-sync-test',
+            'email' => 'kabid-sync@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $bidang->id,
+        ]);
+
+        $this->actingAs($pic)
+            ->post(route('rencana.store', $risiko), [
+                'deskripsi_rencana' => '<p>3. Menyampaikan broadcast kewajiban revisi ke satker.</p>',
+            ])
+            ->assertRedirect();
+
+        $rencanaBaru = $risiko->rencana()->orderByDesc('id')->firstOrFail();
+        $this->assertSame('pending_kabid', $rencanaBaru->status_verifikasi);
+
+        $this->actingAs($kabid)
+            ->post(route('rencana.verify', $rencanaBaru), ['status_verifikasi' => 'approved'])
+            ->assertRedirect();
+        $this->assertSame('pending', $rencanaBaru->fresh()->status_verifikasi);
+
+        // 4. Admin melakukan Final Approval rencana baru -> otomatis sinkron ke Formulir Mitigasi tanpa duplikasi
+        $this->actingAs($admin)
+            ->post(route('rencana.verify', $rencanaBaru), ['status_verifikasi' => 'approved'])
+            ->assertRedirect();
+
+        $fm->refresh();
+        $this->assertSame('approved', $fm->status_verifikasi);
+        $this->assertStringContainsString('broadcast kewajiban revisi', $fm->rencana_aksi);
+        $this->assertSame(3, $risiko->rencana()->count());
     }
 }

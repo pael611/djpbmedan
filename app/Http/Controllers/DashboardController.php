@@ -486,7 +486,7 @@ class DashboardController extends Controller
             'formulirRingkasan' => [
                 'total' => $risikoAktifTahun->count(),
                 'disetujui' => $risikoAktifTahun->filter(fn (Risiko $r): bool => $r->formulirMitigasiDisetujui())->count(),
-                'menunggu' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'pending')->count(),
+                'menunggu' => $risikoAktifTahun->filter(fn (Risiko $r): bool => in_array($r->formulirMitigasi?->status_verifikasi ?? null, ['pending_kabid', 'pending'], true))->count(),
                 'ditolak' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'rejected')->count(),
                 'belum_isi' => $risikoAktifTahun->filter(fn (Risiko $r): bool => $r->formulirMitigasi === null)->count(),
             ],

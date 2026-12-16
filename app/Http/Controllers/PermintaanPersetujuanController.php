@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FormulirMitigasi;
 use App\Models\KejadianLed;
 use App\Models\PemantauanIru;
 use App\Models\PermintaanPersetujuan;
@@ -11,6 +12,7 @@ use App\Models\RiwayatPerubahan;
 use App\Services\MitigasiSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -19,33 +21,113 @@ class PermintaanPersetujuanController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless($request->user()->isPrivileged(), 403);
+        $user = $request->user();
+        abort_unless($user->isPrivileged() || $user->isKepalaBidang(), 403);
+
+        if ($user->isKepalaBidang()) {
+            $bidangId = (int) $user->bidang_id;
+
+            $pendingFormulir = FormulirMitigasi::query()
+                ->where('status_verifikasi', 'pending_kabid')
+                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->with(['risiko.bidang', 'pengisi'])
+                ->oldest()
+                ->paginate(20, ['*'], 'formulir_page');
+
+            $pendingPlans = RencanaMitigasi::query()
+                ->where('status_verifikasi', 'pending_kabid')
+                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->with(['risiko.bidang', 'user'])
+                ->oldest()
+                ->paginate(20, ['*'], 'rencana_page');
+
+            $pendingProgress = ProgresMitigasi::query()
+                ->where('status_verifikasi', 'pending_kabid')
+                ->whereHas('rencana.risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->with(['rencana.risiko.bidang', 'user'])
+                ->oldest()
+                ->paginate(20, ['*'], 'progres_page');
+
+            $rencanaIds = RencanaMitigasi::query()
+                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->pluck('id')
+                ->all();
+            $progresIds = ProgresMitigasi::query()
+                ->whereHas('rencana.risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->pluck('id')
+                ->all();
+
+            $permintaan = PermintaanPersetujuan::query()
+                ->with(['requester', 'reviewer', 'disetujuiKabidOleh'])
+                ->where('status', 'pending_kabid')
+                ->where(function ($q) use ($rencanaIds, $progresIds): void {
+                    $q->where(function ($rq) use ($rencanaIds): void {
+                        $rq->where('subject_type', 'rencana')->whereIn('subject_id', $rencanaIds ?: [-1]);
+                    })->orWhere(function ($pq) use ($progresIds): void {
+                        $pq->where('subject_type', 'progres')->whereIn('subject_id', $progresIds ?: [-1]);
+                    });
+                })
+                ->latest()
+                ->paginate(30);
+
+            $pendingEvidence = new LengthAwarePaginator([], 0, 20, 1, ['pageName' => 'bukti_page']);
+            $pendingIru = new LengthAwarePaginator([], 0, 20, 1, ['pageName' => 'iru_page']);
+            $riwayatTerbaru = RiwayatPerubahan::query()
+                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->with(['pelaku', 'risiko'])
+                ->latest('terjadi_pada')
+                ->limit(20)
+                ->get();
+
+            return view('persetujuan.index', compact(
+                'permintaan',
+                'pendingFormulir',
+                'pendingEvidence',
+                'pendingPlans',
+                'pendingProgress',
+                'pendingIru',
+                'riwayatTerbaru'
+            ));
+        }
+
+        // Admin / SKKI: Final Approval atas pengajuan yang sudah lolos validasi Kepala Bidang
+        $pendingFormulir = FormulirMitigasi::query()
+            ->where('status_verifikasi', 'pending')
+            ->with(['risiko.bidang', 'pengisi', 'disetujuiKabidOleh'])
+            ->oldest()
+            ->paginate(20, ['*'], 'formulir_page');
 
         $permintaan = PermintaanPersetujuan::query()
-            ->with(['requester', 'reviewer'])
+            ->with(['requester', 'reviewer', 'disetujuiKabidOleh'])
+            ->where('status', '!=', 'pending_kabid')
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->latest()
             ->paginate(30);
+
         $pendingEvidence = KejadianLed::query()
             ->where('status_verifikasi', 'pending')
             ->with(['risiko.bidang', 'user'])
             ->oldest('terjadi_pada')
             ->paginate(20, ['*'], 'bukti_page');
+
         $pendingPlans = RencanaMitigasi::query()
             ->where('status_verifikasi', 'pending')
-            ->with(['risiko.bidang', 'user'])
+            ->with(['risiko.bidang', 'user', 'disetujuiKabidOleh'])
             ->oldest()
             ->paginate(20, ['*'], 'rencana_page');
+
         $pendingProgress = ProgresMitigasi::query()
             ->where('status_verifikasi', 'pending')
-            ->with(['rencana.risiko.bidang', 'user'])
+            ->with(['rencana.risiko.bidang', 'user', 'disetujuiKabidOleh'])
             ->oldest()
             ->paginate(20, ['*'], 'progres_page');
+
         $pendingIru = PemantauanIru::query()
             ->where('status_verifikasi', 'pending')
             ->with(['indikatorRisiko.risiko.bidang', 'user'])
             ->oldest('tanggal_pengukuran')
             ->paginate(20, ['*'], 'iru_page');
+
         $riwayatTerbaru = RiwayatPerubahan::query()
             ->with(['pelaku', 'risiko'])
             ->latest('terjadi_pada')
@@ -54,6 +136,7 @@ class PermintaanPersetujuanController extends Controller
 
         return view('persetujuan.index', compact(
             'permintaan',
+            'pendingFormulir',
             'pendingEvidence',
             'pendingPlans',
             'pendingProgress',
@@ -64,13 +147,56 @@ class PermintaanPersetujuanController extends Controller
 
     public function approve(Request $request, PermintaanPersetujuan $permintaanPersetujuan): RedirectResponse
     {
-        abort_unless($request->user()->isPrivileged(), 403);
-        abort_if((int) $permintaanPersetujuan->requested_by === (int) $request->user()->id, 403);
-        $this->ensurePending($permintaanPersetujuan);
-
+        $user = $request->user();
         $subject = $permintaanPersetujuan->subject();
         abort_if(! $subject, 404);
         $requestRisk = $permintaanPersetujuan->subjectRisk();
+
+        $bolehKabid = $user->canValidateBidang($requestRisk?->bidang_id)
+            && in_array($permintaanPersetujuan->subject_type, ['rencana', 'progres'], true);
+
+        abort_unless($user->isPrivileged() || $bolehKabid, 403);
+        abort_if((int) $permintaanPersetujuan->requested_by === (int) $user->id, 403);
+
+        // Tahap 1: Validasi Kepala Bidang (pending_kabid -> pending)
+        if ($user->isKepalaBidang()) {
+            $this->ensureStatus($permintaanPersetujuan, 'pending_kabid', 'Hanya permintaan yang menunggu validasi Kepala Bidang yang dapat diproses.');
+
+            DB::transaction(function () use ($user, $permintaanPersetujuan, $requestRisk): void {
+                $lockedRequest = PermintaanPersetujuan::query()
+                    ->lockForUpdate()
+                    ->findOrFail($permintaanPersetujuan->id);
+                $this->ensureStatus($lockedRequest, 'pending_kabid', 'Permintaan ini sudah ditinjau sebelumnya.');
+
+                $lockedRequest->update([
+                    'status' => 'pending',
+                    'disetujui_kabid_oleh' => $user->id,
+                    'disetujui_kabid_pada' => now(),
+                    'catatan_kabid' => null,
+                ]);
+
+                RiwayatPerubahan::catat(
+                    modelType: $lockedRequest->subject_type,
+                    modelId: $lockedRequest->subject_id,
+                    aksi: 'kabid_approved',
+                    risikoId: $requestRisk?->id,
+                    ringkasan: "Validasi Kepala Bidang ({$lockedRequest->action}): {$lockedRequest->subjectDescription()} diteruskan ke Admin",
+                    dataSesudah: $lockedRequest->payload,
+                    dilakukanOleh: $user->id
+                );
+            });
+
+            return back()->with('success', 'Permintaan perubahan divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.');
+        }
+
+        // Tahap 2: Final Approval Admin / SKKI (wajib sudah lolos validasi Kepala Bidang)
+        $this->ensureStatus(
+            $permintaanPersetujuan,
+            'pending',
+            $permintaanPersetujuan->status === 'pending_kabid'
+                ? 'Permintaan ini harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
+                : 'Permintaan ini sudah ditinjau sebelumnya.'
+        );
 
         if ($permintaanPersetujuan->action === 'update' && $subject instanceof KejadianLed) {
             abort_unless($permintaanPersetujuan->payload['bukti_path'] ?? null, 422);
@@ -111,7 +237,7 @@ class PermintaanPersetujuanController extends Controller
             $lockedRequest = PermintaanPersetujuan::query()
                 ->lockForUpdate()
                 ->findOrFail($permintaanPersetujuan->id);
-            $this->ensurePending($lockedRequest);
+            $this->ensureStatus($lockedRequest, 'pending', 'Permintaan ini sudah ditinjau sebelumnya.');
             $subjectClass = PermintaanPersetujuan::SUBJECT_TYPES[$lockedRequest->subject_type] ?? null;
             if (! $subjectClass) {
                 throw ValidationException::withMessages([
@@ -147,6 +273,10 @@ class PermintaanPersetujuanController extends Controller
                     $payload['diverifikasi_oleh'] = $request->user()->id;
                     $payload['diverifikasi_pada'] = now();
                     $payload['catatan_verifikasi'] = null;
+                    if (($lockedSubject instanceof RencanaMitigasi || $lockedSubject instanceof ProgresMitigasi) && $lockedRequest->disetujui_kabid_oleh) {
+                        $payload['disetujui_kabid_oleh'] = $lockedRequest->disetujui_kabid_oleh;
+                        $payload['disetujui_kabid_pada'] = $lockedRequest->disetujui_kabid_pada;
+                    }
                 }
 
                 $lockedSubject->update($payload);
@@ -202,14 +332,21 @@ class PermintaanPersetujuanController extends Controller
             );
         }
 
-        return back()->with('success', 'Permintaan perubahan telah disetujui.');
+        return back()->with('success', 'Permintaan perubahan telah disetujui (final).');
     }
 
     public function reject(Request $request, PermintaanPersetujuan $permintaanPersetujuan): RedirectResponse
     {
-        abort_unless($request->user()->isPrivileged(), 403);
-        abort_if((int) $permintaanPersetujuan->requested_by === (int) $request->user()->id, 403);
-        $this->ensurePending($permintaanPersetujuan);
+        $user = $request->user();
+        $requestRisk = $permintaanPersetujuan->subjectRisk();
+        $bolehKabid = $user->canValidateBidang($requestRisk?->bidang_id)
+            && in_array($permintaanPersetujuan->subject_type, ['rencana', 'progres'], true);
+
+        abort_unless($user->isPrivileged() || $bolehKabid, 403);
+        abort_if((int) $permintaanPersetujuan->requested_by === (int) $user->id, 403);
+
+        $expectedStatus = $user->isKepalaBidang() ? 'pending_kabid' : 'pending';
+        $this->ensureStatus($permintaanPersetujuan, $expectedStatus, 'Permintaan ini tidak dapat ditolak pada tahap saat ini.');
 
         $data = $request->validate([
             'review_note' => ['required', 'string', 'max:2000'],
@@ -217,29 +354,33 @@ class PermintaanPersetujuanController extends Controller
             'review_note.required' => 'Alasan penolakan wajib diisi.',
         ]);
 
-        $requestRisk = $permintaanPersetujuan->subjectRisk();
-
-        DB::transaction(function () use ($request, $permintaanPersetujuan, $data, $requestRisk): void {
+        DB::transaction(function () use ($user, $permintaanPersetujuan, $data, $requestRisk, $expectedStatus): void {
             $lockedRequest = PermintaanPersetujuan::query()
                 ->lockForUpdate()
                 ->findOrFail($permintaanPersetujuan->id);
-            $this->ensurePending($lockedRequest);
-            $lockedRequest->update([
+            $this->ensureStatus($lockedRequest, $expectedStatus, 'Permintaan ini sudah ditinjau sebelumnya.');
+
+            $updatePayload = [
                 'status' => 'rejected',
-                'reviewed_by' => $request->user()->id,
+                'reviewed_by' => $user->id,
                 'reviewed_at' => now(),
                 'review_note' => $data['review_note'],
-            ]);
+            ];
+            if ($user->isKepalaBidang()) {
+                $updatePayload['catatan_kabid'] = $data['review_note'];
+            }
+
+            $lockedRequest->update($updatePayload);
 
             RiwayatPerubahan::catat(
                 modelType: $lockedRequest->subject_type,
                 modelId: $lockedRequest->subject_id,
-                aksi: 'rejected',
+                aksi: $user->isKepalaBidang() ? 'kabid_rejected' : 'rejected',
                 risikoId: $requestRisk?->id,
-                ringkasan: "Penolakan permintaan ({$lockedRequest->action}): {$lockedRequest->subjectDescription()}",
+                ringkasan: ($user->isKepalaBidang() ? 'Penolakan Kepala Bidang' : 'Penolakan permintaan') . " ({$lockedRequest->action}): {$lockedRequest->subjectDescription()}",
                 dataSebelum: $lockedRequest->payload,
                 alasan: $data['review_note'],
-                dilakukanOleh: $request->user()->id
+                dilakukanOleh: $user->id
             );
         });
 
@@ -254,14 +395,20 @@ class PermintaanPersetujuanController extends Controller
             Storage::disk('public')->delete($permintaanPersetujuan->payload['file_bukti']);
         }
 
-        return back()->with('success', 'Permintaan perubahan ditolak beserta alasan penolakan.');
+        return back()->with('success', $user->isKepalaBidang()
+            ? 'Permintaan perubahan ditolak Kepala Bidang beserta alasan penolakan.'
+            : 'Permintaan perubahan ditolak beserta alasan penolakan.');
     }
 
     public function evidence(Request $request, PermintaanPersetujuan $permintaanPersetujuan)
     {
+        $user = $request->user();
+        $requestRisk = $permintaanPersetujuan->subjectRisk();
+
         abort_unless(
-            $request->user()->isPrivileged()
-                || (int) $permintaanPersetujuan->requested_by === (int) $request->user()->id,
+            $user->isPrivileged()
+                || (int) $permintaanPersetujuan->requested_by === (int) $user->id
+                || $user->canValidateBidang($requestRisk?->bidang_id),
             403
         );
         abort_unless($permintaanPersetujuan->action === 'update', 404);
@@ -271,11 +418,11 @@ class PermintaanPersetujuanController extends Controller
         return Storage::disk('local')->download($path);
     }
 
-    private function ensurePending(PermintaanPersetujuan $permintaan): void
+    private function ensureStatus(PermintaanPersetujuan $permintaan, string $expected, string $message): void
     {
-        if ($permintaan->status !== 'pending') {
+        if ($permintaan->status !== $expected) {
             throw ValidationException::withMessages([
-                'approval' => 'Permintaan ini sudah ditinjau sebelumnya.',
+                'approval' => $message,
             ]);
         }
     }

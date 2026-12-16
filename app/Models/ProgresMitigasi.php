@@ -22,6 +22,7 @@ class ProgresMitigasi extends Model
         'rekomendasi_level_kemungkinan', 'rekomendasi_level_dampak', 'rekomendasi_besaran',
         'bulan', 'tahun', 'file_bukti', 'bukti_path', 'bukti_paths',
         'status_verifikasi', 'diverifikasi_oleh', 'diverifikasi_pada', 'catatan_verifikasi',
+        'disetujui_kabid_oleh', 'disetujui_kabid_pada', 'catatan_kabid',
     ];
 
     public function getDeskripsiProgresAttribute(?string $value): string
@@ -33,6 +34,7 @@ class ProgresMitigasi extends Model
     {
         return [
             'diverifikasi_pada' => 'datetime',
+            'disetujui_kabid_pada' => 'datetime',
             'bukti_paths' => 'array',
         ];
     }
@@ -64,6 +66,11 @@ class ProgresMitigasi extends Model
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    public function disetujuiKabidOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_kabid_oleh');
     }
 
     /**

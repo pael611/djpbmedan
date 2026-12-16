@@ -26,12 +26,17 @@ class RencanaMitigasi extends Model
         'diverifikasi_oleh',
         'diverifikasi_pada',
         'catatan_verifikasi',
+        'disetujui_kabid_oleh',
+        'disetujui_kabid_pada',
+        'catatan_kabid',
     ];
 
     protected function casts(): array
     {
         return [
             'bukti_paths' => 'array',
+            'diverifikasi_pada' => 'datetime',
+            'disetujui_kabid_pada' => 'datetime',
         ];
     }
 
@@ -79,6 +84,11 @@ class RencanaMitigasi extends Model
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    public function disetujuiKabidOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_kabid_oleh');
     }
 
     public function progres(): HasMany
