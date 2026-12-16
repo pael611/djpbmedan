@@ -270,4 +270,91 @@ class Kmk105GovernanceComplianceTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
     }
+
+    public function test_adendum_diff_filters_technical_metadata_and_shows_only_changed_fields(): void
+    {
+        $bidang = Bidang::create(['kode' => 'PPA1', 'nama' => 'Bidang PPA I']);
+        $admin = User::create([
+            'name' => 'Admin Diff',
+            'username' => 'admin-diff',
+            'email' => 'admin-diff@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
+
+        $risiko = Risiko::create([
+            'bidang_id' => $bidang->id,
+            'sasaran' => 'Sasaran Diff',
+            'kejadian_risiko' => 'Risiko Uji Diff Adendum',
+            'jenis_risiko' => 'downside',
+            'kategori_risiko' => 'Operasional',
+            'level_kemungkinan' => 3,
+            'level_dampak' => 3,
+            'tahun' => 2026,
+            'triwulan' => 1,
+            'is_aktif' => true,
+        ]);
+
+        $riwayat = RiwayatPerubahan::catat(
+            modelType: 'RencanaMitigasi',
+            modelId: 5,
+            aksi: 'edited',
+            risikoId: $risiko->id,
+            ringkasan: 'Perubahan rencana mitigasi',
+            dataSebelum: [
+                'id' => 5,
+                'user_id' => 1,
+                'risiko_id' => $risiko->id,
+                'created_at' => '2026-12-15T04:03:06.000000Z',
+                'updated_at' => '2026-12-15T04:03:06.000000Z',
+                'nomor_rencana' => 1,
+                'deskripsi_rencana' => 'Mengadakan sosialisasi',
+                'diverifikasi_oleh' => 1,
+                'diverifikasi_pada' => '2026-12-15 04:03:06',
+                'status_verifikasi' => 'approved',
+            ],
+            dataSesudah: [
+                'id' => 5,
+                'user_id' => 1,
+                'risiko_id' => $risiko->id,
+                'created_at' => '2026-12-15T04:03:06.000000Z',
+                'updated_at' => '2026-12-15T09:52:11.000000Z',
+                'nomor_rencana' => 1,
+                'deskripsi_rencana' => 'Mengadakan sosialisasi (UBAH TEST ADENDUM)',
+                'diverifikasi_oleh' => 1,
+                'diverifikasi_pada' => '2026-12-15T09:52:11.416011Z',
+                'status_verifikasi' => 'approved',
+            ],
+            dilakukanOleh: $admin->id,
+        );
+
+        $this->actingAs($admin)
+            ->get(route('risiko.adendum.index', ['tahun' => 2026]))
+            ->assertOk()
+            ->assertSee('Rencana Mitigasi: Mengadakan sosialisasi')
+            ->assertSee('Rencana Mitigasi: Mengadakan sosialisasi (UBAH TEST ADENDUM)')
+            ->assertDontSee('User Id:')
+            ->assertDontSee('Created At:')
+            ->assertDontSee('Updated At:')
+            ->assertDontSee('Diverifikasi Oleh:');
+
+        $this->actingAs($admin)
+            ->post(route('risiko.adendum.store'), [
+                'tahun' => 2026,
+                'nomor_adendum' => 'ADD-02/UPR-SUMUT/2026',
+                'judul' => 'Adendum Uji Diff',
+                'tanggal_terbit' => '2026-12-15',
+                'riwayat_ids' => [$riwayat->id],
+            ])
+            ->assertRedirect(route('risiko.adendum.index', ['tahun' => 2026]));
+
+        $adendum = AdendumPiagam::where('nomor_adendum', 'ADD-02/UPR-SUMUT/2026')->firstOrFail();
+        $this->assertSame('Rencana Mitigasi: Mengadakan sosialisasi', $adendum->ringkasan_perubahan[0]['sebelum']);
+        $this->assertSame('Rencana Mitigasi: Mengadakan sosialisasi (UBAH TEST ADENDUM)', $adendum->ringkasan_perubahan[0]['sesudah']);
+
+        $this->actingAs($admin)
+            ->get(route('risiko.adendum.pdf', $adendum))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
 }

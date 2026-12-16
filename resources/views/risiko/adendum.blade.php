@@ -91,8 +91,8 @@
                                                 <div class="mt-0.5 text-[11px] text-slate-500">Alasan: {{ $rw['alasan'] }}</div>
                                             @endif
                                         </td>
-                                        <td class="max-w-[220px] px-3 py-2.5 text-slate-600">{{ $rw['sebelum'] }}</td>
-                                        <td class="max-w-[220px] px-3 py-2.5 text-slate-800">{{ $rw['sesudah'] }}</td>
+                                        <td class="max-w-[260px] whitespace-pre-line px-3 py-2.5 text-slate-600">{{ $rw['sebelum'] }}</td>
+                                        <td class="max-w-[260px] whitespace-pre-line px-3 py-2.5 text-slate-800">{{ $rw['sesudah'] }}</td>
                                         <td class="whitespace-nowrap px-3 py-2.5">
                                             <div class="text-slate-600">{{ $rw['terjadi_pada'] }}</div>
                                             <div class="text-[11px] text-slate-500">{{ $rw['pelaku'] }}</div>

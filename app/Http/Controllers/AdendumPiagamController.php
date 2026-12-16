@@ -14,6 +14,79 @@ use Illuminate\Support\Str;
 
 class AdendumPiagamController extends Controller
 {
+    /**
+     * Kolom teknis/metadata yang tidak relevan ditampilkan pada naskah Adendum Piagam.
+     *
+     * @var array<int, string>
+     */
+    private const IGNORED_SNAPSHOT_KEYS = [
+        'id',
+        'user_id',
+        'risiko_id',
+        'rencana_mitigasi_id',
+        'indikator_risiko_id',
+        'diterbitkan_oleh',
+        'dilakukan_oleh',
+        'diverifikasi_oleh',
+        'diverifikasi_pada',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+        'remember_token',
+        'password',
+        'bukti_dukung',
+        'bukti_dukung_list',
+        'urutan_judgement',
+    ];
+
+    /**
+     * Pemetaan nama kolom ke label formal bahasa Indonesia.
+     *
+     * @var array<string, string>
+     */
+    private const SNAPSHOT_LABEL_MAP = [
+        'bidang_id' => 'Bidang',
+        'is_aktif' => 'Status Berlaku',
+        'kode_risiko' => 'Kode Risiko',
+        'sasaran' => 'Sasaran',
+        'kejadian_risiko' => 'Kejadian Risiko',
+        'penyebab_risiko' => 'Penyebab Risiko',
+        'dampak_risiko' => 'Dampak Risiko',
+        'jenis_risiko' => 'Jenis Risiko',
+        'kategori_risiko' => 'Kategori Risiko',
+        'level_kemungkinan' => 'Level Kemungkinan (LK)',
+        'level_dampak' => 'Level Dampak (LD)',
+        'besaran_risiko' => 'Besaran Risiko',
+        'prioritas_risiko' => 'Prioritas Risiko',
+        'tahun' => 'Tahun',
+        'triwulan' => 'Triwulan',
+        'bulan' => 'Bulan',
+        'nomor_rencana' => 'Nomor Rencana',
+        'deskripsi_rencana' => 'Rencana Mitigasi',
+        'deskripsi_progres' => 'Progres Mitigasi',
+        'opsi_mitigasi' => 'Opsi Mitigasi',
+        'rencana_aksi' => 'Rencana Aksi',
+        'output' => 'Output',
+        'target' => 'Target',
+        'jadwal_pelaksanaan' => 'Jadwal Pelaksanaan',
+        'penanggung_jawab' => 'Penanggung Jawab',
+        'nama_indikator' => 'Nama IRU',
+        'satuan' => 'Satuan',
+        'polarisasi' => 'Polarisasi',
+        'batas_aman' => 'Batas Aman',
+        'batas_atas' => 'Batas Atas',
+        'batas_bawah' => 'Batas Bawah',
+        'periode_pemantauan' => 'Periode Pemantauan',
+        'nilai_aktual' => 'Nilai Aktual IRU',
+        'tanggal_pengukuran' => 'Tanggal Pengukuran',
+        'status_verifikasi' => 'Status Verifikasi',
+        'catatan_verifikasi' => 'Catatan Verifikasi',
+        'kejadian' => 'Uraian Kejadian LED',
+        'terjadi_pada' => 'Tanggal Kejadian',
+        'dampak_finansial' => 'Dampak Finansial',
+        'tindakan_perbaikan' => 'Tindakan Perbaikan',
+    ];
+
     public function index(Request $request)
     {
         abort_unless($request->user()->isPrivileged(), 403);
@@ -49,6 +122,7 @@ class AdendumPiagamController extends Controller
         $riwayatFormatted = $riwayatList->map(function (RiwayatPerubahan $rw) use ($penomoran, $bidangMap, $sudahDiadendumIds): array {
             $risiko = $rw->risiko;
             $nomorRisiko = $risiko ? ($penomoran['risiko'][$risiko->id] ?? ($risiko->kode_risiko ?: 'Nonaktif')) : '-';
+            $perubahan = $this->formatPerubahan($rw->data_sebelum, $rw->data_sesudah, $bidangMap);
 
             return [
                 'id' => $rw->id,
@@ -60,8 +134,8 @@ class AdendumPiagamController extends Controller
                 'aksi' => $rw->aksi,
                 'aksi_label' => $rw->label_aksi,
                 'ringkasan' => $rw->ringkasan ?: '-',
-                'sebelum' => $this->formatSnapshot($rw->data_sebelum, $bidangMap),
-                'sesudah' => $this->formatSnapshot($rw->data_sesudah, $bidangMap),
+                'sebelum' => $perubahan['sebelum'],
+                'sesudah' => $perubahan['sesudah'],
                 'alasan' => $rw->alasan ?: '-',
                 'pelaku' => $rw->pelaku?->name ?? 'Sistem',
                 'terjadi_pada' => $rw->terjadi_pada?->format('d/m/Y H:i') ?? '-',
@@ -117,6 +191,7 @@ class AdendumPiagamController extends Controller
         $ringkasanPerubahan = $riwayatRecords->map(function (RiwayatPerubahan $rw) use ($penomoran, $bidangMap): array {
             $risiko = $rw->risiko;
             $nomorRisiko = $risiko ? ($penomoran['risiko'][$risiko->id] ?? ($risiko->kode_risiko ?: 'Nonaktif')) : '-';
+            $perubahan = $this->formatPerubahan($rw->data_sebelum, $rw->data_sesudah, $bidangMap);
 
             return [
                 'riwayat_id' => $rw->id,
@@ -127,8 +202,8 @@ class AdendumPiagamController extends Controller
                 'model_type' => $rw->model_type,
                 'aksi' => $rw->label_aksi,
                 'ringkasan' => $rw->ringkasan ?: '-',
-                'sebelum' => $this->formatSnapshot($rw->data_sebelum, $bidangMap),
-                'sesudah' => $this->formatSnapshot($rw->data_sesudah, $bidangMap),
+                'sebelum' => $perubahan['sebelum'],
+                'sesudah' => $perubahan['sesudah'],
                 'alasan' => $rw->alasan ?: '-',
                 'pelaku' => $rw->pelaku?->name ?? 'Sistem',
                 'terjadi_pada' => $rw->terjadi_pada?->format('d/m/Y H:i') ?? '-',
@@ -157,82 +232,213 @@ class AdendumPiagamController extends Controller
         abort_unless($request->user()->isPrivileged(), 403);
 
         $adendum->load('penerbit');
-        $risikoAktif = Risiko::with(['bidang', 'indikatorIru'])
-            ->where('tahun', $adendum->tahun)
-            ->where('is_aktif', true)
-            ->orderByRaw('CASE WHEN kode_risiko IS NULL THEN 1 ELSE 0 END, kode_risiko ASC')
-            ->orderByRaw('CASE WHEN prioritas_risiko IS NULL THEN 1 ELSE 0 END, prioritas_risiko ASC')
-            ->orderByPriority()
-            ->get();
 
-        $penomoran = Risiko::petaPenomoranBaku($risikoAktif);
-        $komposisiKategori = Risiko::evaluasiKomposisiKategori($risikoAktif);
+        $bidangMap = Bidang::pluck('nama', 'id')->all();
+        $riwayatMap = ! empty($adendum->riwayat_ids)
+            ? RiwayatPerubahan::whereIn('id', $adendum->riwayat_ids)->get()->keyBy('id')
+            : collect();
+
+        $butirPerubahan = collect($adendum->ringkasan_perubahan ?? [])
+            ->map(function (array $item) use ($riwayatMap, $bidangMap): array {
+                $riwayatId = $item['riwayat_id'] ?? null;
+                if ($riwayatId !== null && $riwayatMap->has($riwayatId)) {
+                    $rw = $riwayatMap->get($riwayatId);
+                    $perubahan = $this->formatPerubahan($rw->data_sebelum, $rw->data_sesudah, $bidangMap);
+                    $item['sebelum'] = $perubahan['sebelum'];
+                    $item['sesudah'] = $perubahan['sesudah'];
+                }
+
+                return $item;
+            })
+            ->values()
+            ->all();
+
+        $logoDataUri = $this->resolveLogoDataUri();
 
         $pdf = Pdf::loadView('exports.adendum_piagam_pdf', [
             'adendum' => $adendum,
-            'risikoAktif' => $risikoAktif,
-            'penomoran' => $penomoran,
-            'komposisiKategori' => $komposisiKategori,
-        ])->setPaper('a4', 'landscape');
+            'butirPerubahan' => $butirPerubahan,
+            'logoDataUri' => $logoDataUri,
+        ])->setPaper('a4', 'portrait');
 
         $filename = Str::slug("adendum-piagam-{$adendum->nomor_adendum}").'.pdf';
 
         return $pdf->download($filename);
     }
 
+    private function resolveLogoDataUri(): ?string
+    {
+        $logoPath = public_path('image/Logo.png');
+        if (! is_file($logoPath)) {
+            return null;
+        }
+
+        $contents = @file_get_contents($logoPath);
+        if ($contents === false) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($contents);
+    }
+
     /**
-     * @param  array<string, mixed>|null  $snapshot
+     * Membandingkan snapshot sebelum dan sesudah perubahan agar hanya menampilkan
+     * atribut substantif yang benar-benar berubah (bebas kolom teknis DB).
+     *
+     * @param  array<string, mixed>|null  $sebelum
+     * @param  array<string, mixed>|null  $sesudah
+     * @param  array<int, string>  $bidangMap
+     * @return array{sebelum: string, sesudah: string}
+     */
+    private function formatPerubahan(?array $sebelum, ?array $sesudah, array $bidangMap): array
+    {
+        $cleanSebelum = $this->filterSubstantiveKeys($sebelum ?? []);
+        $cleanSesudah = $this->filterSubstantiveKeys($sesudah ?? []);
+
+        if ($cleanSebelum === [] && $cleanSesudah === []) {
+            return ['sebelum' => '-', 'sesudah' => '-'];
+        }
+
+        if ($cleanSebelum === []) {
+            return [
+                'sebelum' => '-',
+                'sesudah' => $this->formatFields($cleanSesudah, $bidangMap),
+            ];
+        }
+
+        if ($cleanSesudah === []) {
+            return [
+                'sebelum' => $this->formatFields($cleanSebelum, $bidangMap),
+                'sesudah' => 'Dihapus',
+            ];
+        }
+
+        $allKeys = array_values(array_unique(array_merge(array_keys($cleanSebelum), array_keys($cleanSesudah))));
+        $changedBefore = [];
+        $changedAfter = [];
+
+        foreach ($allKeys as $key) {
+            $valBefore = $this->formatFieldValue((string) $key, $cleanSebelum[$key] ?? null, $bidangMap);
+            $valAfter = $this->formatFieldValue((string) $key, $cleanSesudah[$key] ?? null, $bidangMap);
+
+            if ($valBefore !== $valAfter) {
+                if ($valBefore !== '') {
+                    $changedBefore[$key] = $cleanSebelum[$key] ?? null;
+                }
+                if ($valAfter !== '') {
+                    $changedAfter[$key] = $cleanSesudah[$key] ?? null;
+                }
+            }
+        }
+
+        if ($changedBefore === [] && $changedAfter === []) {
+            return [
+                'sebelum' => $this->formatFields($cleanSebelum, $bidangMap),
+                'sesudah' => $this->formatFields($cleanSesudah, $bidangMap),
+            ];
+        }
+
+        return [
+            'sebelum' => $this->formatFields($changedBefore, $bidangMap),
+            'sesudah' => $this->formatFields($changedAfter, $bidangMap),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    private function filterSubstantiveKeys(array $snapshot): array
+    {
+        return array_filter(
+            $snapshot,
+            static fn ($key): bool => ! in_array((string) $key, self::IGNORED_SNAPSHOT_KEYS, true),
+            ARRAY_FILTER_USE_KEY
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
      * @param  array<int, string>  $bidangMap
      */
-    private function formatSnapshot(?array $snapshot, array $bidangMap): string
+    private function formatFields(array $fields, array $bidangMap): string
     {
-        if (empty($snapshot)) {
+        if ($fields === []) {
             return '-';
         }
 
-        $labelMap = [
-            'bidang_id' => 'Bidang',
-            'is_aktif' => 'Status Berlaku',
-            'level_kemungkinan' => 'LK',
-            'level_dampak' => 'LD',
-            'besaran_risiko' => 'Besaran Risiko',
-            'kategori_risiko' => 'Kategori',
-            'status_verifikasi' => 'Status Verifikasi',
-            'deskripsi_rencana' => 'Rencana Mitigasi',
-            'deskripsi_progres' => 'Progres Mitigasi',
-            'nama_indikator' => 'Nama IRU',
-            'batas_aman' => 'Batas Aman',
-            'batas_atas' => 'Batas Atas',
-            'batas_bawah' => 'Batas Bawah',
-            'opsi_mitigasi' => 'Opsi Mitigasi',
-            'rencana_aksi' => 'Rencana Aksi',
-            'target' => 'Target',
-        ];
-
-        $parts = [];
-        foreach ($snapshot as $key => $value) {
-            if (is_array($value)) {
-                $value = implode(', ', array_map('strval', $value));
-            }
-            if ($key === 'bidang_id' && isset($bidangMap[(int) $value])) {
-                $value = $bidangMap[(int) $value];
-            } elseif ($key === 'is_aktif') {
-                $value = (bool) $value ? 'Berlaku' : 'Nonaktif';
-            } elseif (is_bool($value)) {
-                $value = $value ? 'Ya' : 'Tidak';
-            }
-
-            $clean = trim(strip_tags((string) $value));
+        $lines = [];
+        foreach ($fields as $key => $value) {
+            $clean = $this->formatFieldValue((string) $key, $value, $bidangMap);
             if ($clean === '') {
                 continue;
             }
-            if (mb_strlen($clean) > 120) {
-                $clean = mb_substr($clean, 0, 117).'...';
+            if (mb_strlen($clean) > 220) {
+                $clean = mb_substr($clean, 0, 217).'...';
             }
-            $label = $labelMap[$key] ?? ucwords(str_replace('_', ' ', (string) $key));
-            $parts[] = "{$label}: {$clean}";
+            $label = self::SNAPSHOT_LABEL_MAP[$key] ?? ucwords(str_replace('_', ' ', (string) $key));
+            $lines[] = "{$label}: {$clean}";
         }
 
-        return empty($parts) ? '-' : implode('; ', $parts);
+        return $lines === [] ? '-' : implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<int, string>  $bidangMap
+     */
+    private function formatFieldValue(string $key, mixed $value, array $bidangMap): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        if (is_array($value)) {
+            $value = implode(', ', array_map(
+                static fn ($v): string => is_scalar($v) ? (string) $v : '',
+                $value
+            ));
+        }
+
+        if ($key === 'bidang_id' && isset($bidangMap[(int) $value])) {
+            return $bidangMap[(int) $value];
+        }
+
+        if ($key === 'is_aktif') {
+            return (bool) $value ? 'Berlaku' : 'Nonaktif';
+        }
+
+        if ($key === 'status_verifikasi') {
+            return match (strtolower(trim((string) $value))) {
+                'approved' => 'Disetujui',
+                'rejected' => 'Ditolak',
+                'pending' => 'Menunggu Verifikasi',
+                default => ucfirst(trim((string) $value)),
+            };
+        }
+
+        if ($key === 'jenis_risiko') {
+            return match (strtolower(trim((string) $value))) {
+                'downside' => 'Downside (Negatif)',
+                'upside' => 'Upside (Positif)',
+                default => ucfirst(trim((string) $value)),
+            };
+        }
+
+        if ($key === 'polarisasi') {
+            return match (strtolower(trim((string) $value))) {
+                'minimize' => 'Minimize',
+                'maximize' => 'Maximize',
+                'stabilize' => 'Stabilize',
+                default => ucfirst(trim((string) $value)),
+            };
+        }
+
+        if (is_bool($value)) {
+            return $value ? 'Ya' : 'Tidak';
+        }
+
+        $clean = trim(preg_replace('/\s+/', ' ', strip_tags((string) $value)) ?? '');
+
+        return $clean;
     }
 }
