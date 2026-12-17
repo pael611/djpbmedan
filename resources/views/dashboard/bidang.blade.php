@@ -40,43 +40,6 @@
             $formRingkas = $formulirRingkasan ?? ['total' => $risiko->count(), 'disetujui' => 0, 'menunggu' => 0, 'ditolak' => 0, 'belum_isi' => 0];
             $formulirBelumSelesai = ($formRingkas['belum_isi'] ?? 0) + ($formRingkas['ditolak'] ?? 0);
         @endphp
-        {{-- Panduan Cepat Bidang (3 Langkah Sederhana) --}}
-        <section class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                <div class="flex items-center gap-2">
-                    <span class="h-4 w-1 rounded-full bg-[#FAB715]"></span>
-                    <h2 class="text-sm font-bold text-[#005FAC]">Alur Kerja Bidang (3 Langkah Mudah)</h2>
-                </div>
-                <span class="text-xs text-slate-500">Ikuti urutan ini setiap bulan agar pelaporan bidang tepat waktu</span>
-            </div>
-            <div class="grid gap-2.5 sm:grid-cols-3">
-                <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}"
-                    class="group flex items-start gap-2.5 rounded-xl border {{ $formulirBelumSelesai > 0 ? 'border-[#FAB715] bg-amber-50/40' : 'border-slate-200 bg-slate-50/70' }} p-3 text-xs transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">1</span>
-                    <div>
-                        <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Isi Formulir Mitigasi</div>
-                        <p class="mt-0.5 text-slate-600">Lengkapi rencana aksi, output, &amp; target mitigasi ({{ $formRingkas['disetujui'] }}/{{ $formRingkas['total'] }} disetujui Admin).</p>
-                    </div>
-                </a>
-                <a href="#kewajiban-bulan-ini"
-                    class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">2</span>
-                    <div>
-                        <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Isi Progres &amp; IRU Bulanan</div>
-                        <p class="mt-0.5 text-slate-600">Klik <strong>Isi Sekarang</strong> pada daftar kewajiban di bawah untuk melapor progres &amp; nilai aktual IRU.</p>
-                    </div>
-                </a>
-                <a href="#ringkasan-bidang"
-                    class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">3</span>
-                    <div>
-                        <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Pantau Status &amp; Ringkasan</div>
-                        <p class="mt-0.5 text-slate-600">Cek persetujuan Admin, matriks risiko bidang, dan progres Januari–Desember di bawah.</p>
-                    </div>
-                </a>
-            </div>
-        </section>
-
         {{-- Filter Periode --}}
         <div class="rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs">
             @include('partials.filter')
@@ -89,21 +52,14 @@
                     <h2 class="text-sm font-bold text-[#005FAC]">Kewajiban Bulan {{ $namaBulanKewajiban }} {{ $tahun }}</h2>
                     <p class="text-xs text-slate-500">Pastikan Formulir Mitigasi disetujui, lalu lengkapi laporan progres bulanan dan nilai aktual IRU.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}"
-                        class="rounded-lg border {{ $formulirBelumSelesai > 0 ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50/70 text-emerald-800' }} px-2.5 py-1 font-medium transition hover:opacity-85">
-                        Formulir Mitigasi: <strong>{{ $formRingkas['disetujui'] }}/{{ $formRingkas['total'] }}</strong>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                    <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}" class="font-medium text-[#005FAC] hover:underline">
+                        Formulir: <strong>{{ $formRingkas['disetujui'] }}/{{ $formRingkas['total'] }}</strong>
                     </a>
-                    <span class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700">
-                        Progres: <strong>{{ $kewajibanData['sudah_progres'] }}/{{ $kewajibanData['total'] }}</strong>
-                    </span>
-                    <span class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700">
-                        IRU: <strong>{{ $kewajibanData['sudah_iru'] }}/{{ $kewajibanData['total'] }}</strong>
-                    </span>
+                    <span>Progres: <strong class="text-slate-900">{{ $kewajibanData['sudah_progres'] }}/{{ $kewajibanData['total'] }}</strong></span>
+                    <span>IRU: <strong class="text-slate-900">{{ $kewajibanData['sudah_iru'] }}/{{ $kewajibanData['total'] }}</strong></span>
                     @if (!empty($periodeTerkunci))
-                        <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-                            Periode Dikunci Admin
-                        </span>
+                        <span class="font-semibold text-amber-700">· Periode Dikunci</span>
                     @endif
                 </div>
             </div>
@@ -117,7 +73,7 @@
                                 <span class="font-semibold text-slate-900">{{ $itemTolak['jenis'] }}</span>
                                 <span class="text-slate-500">· {{ \Illuminate\Support\Str::limit($itemTolak['kejadian'], 65) }}</span>
                                 @if (!empty($itemTolak['alasan']))
-                                    <div class="mt-0.5 text-red-700">Catatan Admin: {{ $itemTolak['alasan'] }}</div>
+                                    <div class="mt-0.5 text-red-700">Catatan Penolakan: {{ $itemTolak['alasan'] }}</div>
                                 @endif
                             </div>
                             <a href="{{ route('risiko.show', ['risiko' => $itemTolak['risiko_id'], 'tahun' => $tahun, 'bulan' => $bulanKewajiban ?? now()->month]) }}"

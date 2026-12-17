@@ -82,19 +82,19 @@
 
         .col-no {
             text-align: center;
-            width: 3.5%;
+            width: 3%;
         }
 
         .col-kejadian {
-            width: 15.5%;
+            width: 15%;
         }
 
         .col-opsi {
-            width: 11%;
+            width: 10%;
         }
 
         .col-aksi {
-            width: 22%;
+            width: 33%;
         }
 
         .col-output {
@@ -102,11 +102,13 @@
         }
 
         .col-target {
-            width: 5%;
+            padding: 3px 2px;
+            text-align: center;
+            width: 1%;
         }
 
         .col-kendala {
-            width: 11%;
+            width: 10%;
         }
 
         .col-sumber {
@@ -114,11 +116,12 @@
         }
 
         .col-jadwal {
-            width: 8%;
+            padding: 3px 3px;
+            width: 5%;
         }
 
         .col-pj {
-            width: 8%;
+            width: 7%;
         }
 
         .bullet-line {

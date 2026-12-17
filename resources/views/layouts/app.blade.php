@@ -85,9 +85,6 @@
                     <a href="{{ route('formulir-mitigasi.index') }}"
                         class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition {{ request()->routeIs('formulir-mitigasi.*') ? 'bg-white/15 font-semibold text-[#FAB715]' : 'text-white/90 hover:bg-white/10 hover:text-white' }}">
                         <span>Formulir Mitigasi</span>
-                        @if ((auth()->user()->isPrivileged() || auth()->user()->isKepalaBidang()) && ($jumlahAntreanFormulirMitigasi ?? 0) > 0)
-                            <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanFormulirMitigasi }}</span>
-                        @endif
                     </a>
                     @if (auth()->user()->isPrivileged() || auth()->user()->isKepalaBidang())
                         <a href="{{ route('persetujuan.index') }}"
@@ -184,9 +181,6 @@
                 <a href="{{ route('formulir-mitigasi.index') }}"
                     class="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition {{ request()->routeIs('formulir-mitigasi.*') ? 'bg-[#005FAC] font-semibold text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#005FAC]' }}">
                     <span>Formulir Mitigasi</span>
-                    @if ((auth()->user()->isPrivileged() || auth()->user()->isKepalaBidang()) && ($jumlahAntreanFormulirMitigasi ?? 0) > 0)
-                        <span class="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[11px] font-bold leading-none text-slate-900">{{ $jumlahAntreanFormulirMitigasi }}</span>
-                    @endif
                 </a>
                 @if (auth()->user()->isPrivileged() || auth()->user()->isKepalaBidang())
                     <a href="{{ route('persetujuan.index') }}"

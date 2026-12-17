@@ -37,10 +37,6 @@
                     $namaBulanKunci = $daftarBulan[$bulanKepatuhan ?? ($bulan ?? now()->month)] ?? '';
                 @endphp
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => $tahun, 'bulan' => $bulan ?? now()->month, 'bidang_id' => request('bidang_id')])) }}"
-                        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#005FAC]/30 bg-white px-3.5 text-sm font-semibold text-[#005FAC] shadow-xs transition hover:bg-[#005FAC]/5">
-                        Penilaian Bulanan
-                    </a>
                     <form method="POST" action="{{ route('periode.lock.toggle') }}" class="inline">
                         @csrf
                         <input type="hidden" name="tahun" value="{{ $tahun }}">
@@ -69,67 +65,6 @@
                 </div>
             @endif
         </div>
-
-        {{-- Panduan Cepat Admin (4 Langkah Utama) --}}
-        @if ($isAdmin)
-            @php
-                $totalMenungguGov = ($kepatuhanPerBidang ?? collect())->sum('menunggu');
-                $antreanFormulir = $jumlahAntreanFormulirMitigasi ?? 0;
-            @endphp
-            <section class="rounded-2xl border border-[#005FAC]/20 bg-white p-4 shadow-xs">
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                    <div class="flex items-center gap-2">
-                        <span class="h-4 w-1 rounded-full bg-[#FAB715]"></span>
-                        <h2 class="text-sm font-bold text-[#005FAC]">Alur Kerja Utama Admin (4 Langkah)</h2>
-                    </div>
-                    <span class="text-xs text-slate-500">Klik langkah di bawah untuk langsung menuju menu terkait</span>
-                </div>
-                <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                    <a href="{{ route('risiko.penetapan', ['tahun' => $tahun]) }}"
-                        class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">1</span>
-                        <div class="min-w-0 text-xs">
-                            <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Tetapkan &amp; Tugaskan Risiko</div>
-                            <p class="mt-0.5 text-slate-600">Tetapkan risiko berlaku awal tahun dan tugaskan ke tiap Bidang.</p>
-                        </div>
-                    </a>
-                    <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}"
-                        class="group flex items-start gap-2.5 rounded-xl border {{ $antreanFormulir > 0 ? 'border-[#FAB715] bg-amber-50/50' : 'border-slate-200 bg-slate-50/70' }} p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">2</span>
-                        <div class="min-w-0 text-xs">
-                            <div class="flex items-center gap-1.5 font-bold text-slate-900 group-hover:text-[#005FAC]">
-                                <span>Approval Formulir Mitigasi</span>
-                                @if ($antreanFormulir > 0)
-                                    <span class="rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[10px] font-bold text-slate-900">{{ $antreanFormulir }}</span>
-                                @endif
-                            </div>
-                            <p class="mt-0.5 text-slate-600">Superakses isi atau setujui Formulir Mitigasi dari tiap Bidang.</p>
-                        </div>
-                    </a>
-                    <a href="{{ route('persetujuan.index') }}"
-                        class="group flex items-start gap-2.5 rounded-xl border {{ $totalMenungguGov > 0 ? 'border-[#FAB715] bg-amber-50/50' : 'border-slate-200 bg-slate-50/70' }} p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">3</span>
-                        <div class="min-w-0 text-xs">
-                            <div class="flex items-center gap-1.5 font-bold text-slate-900 group-hover:text-[#005FAC]">
-                                <span>Setujui Progres &amp; IRU</span>
-                                @if ($totalMenungguGov > 0)
-                                    <span class="rounded-full bg-[#FAB715] px-1.5 py-0.5 text-[10px] font-bold text-slate-900">{{ $totalMenungguGov }}</span>
-                                @endif
-                            </div>
-                            <p class="mt-0.5 text-slate-600">Verifikasi laporan progres mitigasi, IRU, &amp; LED bulanan Bidang.</p>
-                        </div>
-                    </a>
-                    <a href="{{ route('risiko.evaluasi-bulanan', array_filter(['tahun' => $tahun, 'bulan' => $bulan ?? now()->month, 'bidang_id' => request('bidang_id')])) }}"
-                        class="group flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-[#005FAC]/40 hover:bg-[#005FAC]/5">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#005FAC] text-xs font-bold text-[#FAB715]">4</span>
-                        <div class="min-w-0 text-xs">
-                            <div class="font-bold text-slate-900 group-hover:text-[#005FAC]">Tetapkan Level Risiko &amp; Kunci</div>
-                            <p class="mt-0.5 text-slate-600">Tetapkan LK/LD bulan berjalan &amp; berikutnya, lalu kunci periode.</p>
-                        </div>
-                    </a>
-                </div>
-            </section>
-        @endif
 
         {{-- Bar Filter (Bulanan / Triwulanan / Tahunan) --}}
                 {{-- Kepatuhan Pelaporan Bulanan per Bidang --}}

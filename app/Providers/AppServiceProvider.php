@@ -51,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
                     }
                     if (Schema::hasTable('formulir_mitigasi')) {
                         $jumlahFormulirMitigasi = FormulirMitigasi::where('status_verifikasi', 'pending')->count();
+                        $jumlahAntrean += $jumlahFormulirMitigasi;
                     }
                 } elseif ($user->isKepalaBidang() && $user->bidang_id) {
                     $bidangId = (int) $user->bidang_id;
@@ -84,6 +85,7 @@ class AppServiceProvider extends ServiceProvider
                         $jumlahFormulirMitigasi = FormulirMitigasi::where('status_verifikasi', 'pending_kabid')
                             ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
                             ->count();
+                        $jumlahAntrean += $jumlahFormulirMitigasi;
                     }
                 }
             }
