@@ -16,7 +16,7 @@
                     <img src="{{ asset('image/Logo.png') }}" alt="Logo Kementerian Keuangan Republik Indonesia"
                         class="h-14 w-14 shrink-0 object-contain">
                     <div>
-                        <p class="text-xs font-semibold text-[#005FAC]">Kanwil DJPb Provinsi Sumatera Utara</p>
+                        <p class="text-xs font-semibold text-[#005FAC]">Algonova DJPb Provinsi Sumatera Utara</p>
                         <h1 class="mt-0.5 text-xl font-bold leading-tight text-slate-900">PARIBAN</h1>
                         <p class="text-xs text-slate-500">Pemantauan Risiko Berbasis Online</p>
                     </div>
