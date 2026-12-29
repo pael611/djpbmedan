@@ -316,11 +316,20 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $event = $risiko->kejadianLed()->firstOrFail();
-        $this->assertSame('approved', $event->status_verifikasi);
+        $this->assertSame('pending', $event->status_verifikasi);
+        $this->assertNull($event->diverifikasi_oleh);
 
-        // LED langsung tersimpan disetujui tanpa verifikasi Admin
+        $admin = $this->adminUser();
+        $this->actingAs($admin)
+            ->post(route('kejadian-led.verify', $event), [
+                'status_verifikasi' => 'approved',
+            ])
+            ->assertRedirect();
 
-        $this->get(route('risiko.show', [
+        $this->assertSame('approved', $event->fresh()->status_verifikasi);
+        $this->assertSame($admin->id, (int) $event->fresh()->diverifikasi_oleh);
+
+        $this->actingAs($user)->get(route('risiko.show', [
             'risiko' => $risiko,
             'triwulan' => 2,
             'tahun' => 2026,

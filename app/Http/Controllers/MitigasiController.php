@@ -12,6 +12,7 @@ use App\Services\MitigasiSyncService;
 use App\Support\PerubahanAuditFormatter;
 use App\Support\RichTextSanitizer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -536,97 +537,131 @@ class MitigasiController extends Controller
         $user = $request->user();
         $rencana->loadMissing('risiko');
         abort_unless($user->isPrivileged() || $user->canValidateBidang($rencana->risiko?->bidang_id), 403);
+        abort_if(
+            $rencana->user_id !== null && (int) $rencana->user_id === (int) $user->id,
+            403,
+            'Anda tidak dapat memvalidasi rencana mitigasi yang Anda ajukan sendiri.'
+        );
 
         $data = $this->validatedVerification($request);
-        $sebelum = $rencana->only(['deskripsi_rencana', 'status_verifikasi']);
 
         // Tahap 1: Validasi Kepala Bidang (pending_kabid -> pending atau rejected)
         if ($user->isKepalaBidang()) {
-            abort_unless(
-                $rencana->status_verifikasi === 'pending_kabid',
-                422,
-                'Hanya rencana mitigasi yang menunggu validasi Kepala Bidang yang dapat diproses.'
-            );
+            $pesan = DB::transaction(function () use ($rencana, $user, $data): string {
+                $locked = RencanaMitigasi::query()
+                    ->lockForUpdate()
+                    ->findOrFail($rencana->id);
 
-            if ($data['status_verifikasi'] === 'approved') {
-                $rencana->update([
-                    'status_verifikasi' => 'pending',
-                    'disetujui_kabid_oleh' => $user->id,
-                    'disetujui_kabid_pada' => now(),
-                    'catatan_kabid' => null,
-                    'catatan_verifikasi' => null,
+                abort_if(
+                    $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                    403,
+                    'Anda tidak dapat memvalidasi rencana mitigasi yang Anda ajukan sendiri.'
+                );
+                abort_unless(
+                    $locked->status_verifikasi === 'pending_kabid',
+                    422,
+                    'Hanya rencana mitigasi yang menunggu validasi Kepala Bidang yang dapat diproses.'
+                );
+
+                $sebelum = $locked->only(['deskripsi_rencana', 'status_verifikasi']);
+
+                if ($data['status_verifikasi'] === 'approved') {
+                    $locked->update([
+                        'status_verifikasi' => 'pending',
+                        'disetujui_kabid_oleh' => $user->id,
+                        'disetujui_kabid_pada' => now(),
+                        'catatan_kabid' => null,
+                        'catatan_verifikasi' => null,
+                    ]);
+
+                    RiwayatPerubahan::catat(
+                        modelType: 'rencana',
+                        modelId: $locked->id,
+                        aksi: 'kabid_approved',
+                        risikoId: $locked->risiko_id,
+                        ringkasan: "Validasi Kepala Bidang: Rencana Mitigasi #{$locked->id} diteruskan ke Admin",
+                        dataSebelum: $sebelum,
+                        dataSesudah: $locked->only(['deskripsi_rencana', 'status_verifikasi']),
+                        dilakukanOleh: $user->id
+                    );
+
+                    return 'Rencana mitigasi divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.';
+                }
+
+                $catatan = trim((string) ($data['catatan_verifikasi'] ?? ''));
+                $locked->update([
+                    'status_verifikasi' => 'rejected',
+                    'diverifikasi_oleh' => $user->id,
+                    'diverifikasi_pada' => now(),
+                    'catatan_verifikasi' => $catatan,
+                    'catatan_kabid' => $catatan,
                 ]);
 
                 RiwayatPerubahan::catat(
                     modelType: 'rencana',
-                    modelId: $rencana->id,
-                    aksi: 'kabid_approved',
-                    risikoId: $rencana->risiko_id,
-                    ringkasan: "Validasi Kepala Bidang: Rencana Mitigasi #{$rencana->id} diteruskan ke Admin",
+                    modelId: $locked->id,
+                    aksi: 'kabid_rejected',
+                    risikoId: $locked->risiko_id,
+                    ringkasan: "Penolakan Kepala Bidang: Rencana Mitigasi #{$locked->id}",
                     dataSebelum: $sebelum,
-                    dataSesudah: $rencana->only(['deskripsi_rencana', 'status_verifikasi']),
+                    alasan: $catatan,
                     dilakukanOleh: $user->id
                 );
 
-                return back()->with('success', 'Rencana mitigasi divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.');
-            }
+                return 'Rencana mitigasi ditolak Kepala Bidang beserta alasan penolakan.';
+            });
 
-            $catatan = trim((string) ($data['catatan_verifikasi'] ?? ''));
-            $rencana->update([
-                'status_verifikasi' => 'rejected',
-                'diverifikasi_oleh' => $user->id,
-                'diverifikasi_pada' => now(),
-                'catatan_verifikasi' => $catatan,
-                'catatan_kabid' => $catatan,
-            ]);
-
-            RiwayatPerubahan::catat(
-                modelType: 'rencana',
-                modelId: $rencana->id,
-                aksi: 'kabid_rejected',
-                risikoId: $rencana->risiko_id,
-                ringkasan: "Penolakan Kepala Bidang: Rencana Mitigasi #{$rencana->id}",
-                dataSebelum: $sebelum,
-                alasan: $catatan,
-                dilakukanOleh: $user->id
-            );
-
-            return back()->with('success', 'Rencana mitigasi ditolak Kepala Bidang beserta alasan penolakan.');
+            return back()->with('success', $pesan);
         }
 
         // Tahap 2: Final Approval Admin / SKKI (wajib sudah lolos validasi Kepala Bidang)
-        abort_unless(
-            $rencana->status_verifikasi === 'pending',
-            422,
-            'Rencana mitigasi harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
-        );
+        $pesan = DB::transaction(function () use ($rencana, $user, $data): string {
+            $locked = RencanaMitigasi::query()
+                ->with('risiko')
+                ->lockForUpdate()
+                ->findOrFail($rencana->id);
 
-        $this->applyVerification($rencana, $user, $data);
-
-        if ($data['status_verifikasi'] === 'rejected') {
-            RiwayatPerubahan::catat(
-                modelType: 'rencana',
-                modelId: $rencana->id,
-                aksi: 'rejected',
-                risikoId: $rencana->risiko_id,
-                ringkasan: "Penolakan Admin: Rencana Mitigasi #{$rencana->id}",
-                dataSebelum: $sebelum,
-                alasan: $data['catatan_verifikasi'] ?? null,
-                dilakukanOleh: $user->id
+            abort_if(
+                $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                403,
+                'Anda tidak dapat memvalidasi rencana mitigasi yang Anda ajukan sendiri.'
             );
-        }
-
-        if ($data['status_verifikasi'] === 'approved') {
-            app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
-                $rencana->risiko,
-                $user->id,
-                true
+            abort_unless(
+                $locked->status_verifikasi === 'pending',
+                422,
+                'Rencana mitigasi harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
             );
-        }
 
-        return back()->with('success', $data['status_verifikasi'] === 'approved'
-            ? 'Rencana mitigasi disetujui (final) dan resmi tercatat.'
-            : 'Rencana mitigasi ditolak beserta alasan penolakan.');
+            $sebelum = $locked->only(['deskripsi_rencana', 'status_verifikasi']);
+            $this->applyVerification($locked, $user, $data);
+
+            if ($data['status_verifikasi'] === 'rejected') {
+                RiwayatPerubahan::catat(
+                    modelType: 'rencana',
+                    modelId: $locked->id,
+                    aksi: 'rejected',
+                    risikoId: $locked->risiko_id,
+                    ringkasan: "Penolakan Admin: Rencana Mitigasi #{$locked->id}",
+                    dataSebelum: $sebelum,
+                    alasan: $data['catatan_verifikasi'] ?? null,
+                    dilakukanOleh: $user->id
+                );
+            }
+
+            if ($data['status_verifikasi'] === 'approved') {
+                app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
+                    $locked->risiko,
+                    $user->id,
+                    true
+                );
+            }
+
+            return $data['status_verifikasi'] === 'approved'
+                ? 'Rencana mitigasi disetujui (final) dan resmi tercatat.'
+                : 'Rencana mitigasi ditolak beserta alasan penolakan.';
+        });
+
+        return back()->with('success', $pesan);
     }
 
     public function verifyProgres(Request $request, ProgresMitigasi $progres)
@@ -634,89 +669,124 @@ class MitigasiController extends Controller
         $user = $request->user();
         $progres->loadMissing('rencana.risiko');
         abort_unless($user->isPrivileged() || $user->canValidateBidang($progres->rencana?->risiko?->bidang_id), 403);
+        abort_if(
+            $progres->user_id !== null && (int) $progres->user_id === (int) $user->id,
+            403,
+            'Anda tidak dapat memvalidasi progres mitigasi yang Anda ajukan sendiri.'
+        );
 
         $data = $this->validatedVerification($request);
-        $sebelum = $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']);
 
         // Tahap 1: Validasi Kepala Bidang (pending_kabid -> pending atau rejected)
         if ($user->isKepalaBidang()) {
-            abort_unless(
-                $progres->status_verifikasi === 'pending_kabid',
-                422,
-                'Hanya progres mitigasi yang menunggu validasi Kepala Bidang yang dapat diproses.'
-            );
+            $pesan = DB::transaction(function () use ($progres, $user, $data): string {
+                $locked = ProgresMitigasi::query()
+                    ->with('rencana')
+                    ->lockForUpdate()
+                    ->findOrFail($progres->id);
 
-            if ($data['status_verifikasi'] === 'approved') {
-                $progres->update([
-                    'status_verifikasi' => 'pending',
-                    'disetujui_kabid_oleh' => $user->id,
-                    'disetujui_kabid_pada' => now(),
-                    'catatan_kabid' => null,
-                    'catatan_verifikasi' => null,
+                abort_if(
+                    $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                    403,
+                    'Anda tidak dapat memvalidasi progres mitigasi yang Anda ajukan sendiri.'
+                );
+                abort_unless(
+                    $locked->status_verifikasi === 'pending_kabid',
+                    422,
+                    'Hanya progres mitigasi yang menunggu validasi Kepala Bidang yang dapat diproses.'
+                );
+
+                $sebelum = $locked->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']);
+
+                if ($data['status_verifikasi'] === 'approved') {
+                    $locked->update([
+                        'status_verifikasi' => 'pending',
+                        'disetujui_kabid_oleh' => $user->id,
+                        'disetujui_kabid_pada' => now(),
+                        'catatan_kabid' => null,
+                        'catatan_verifikasi' => null,
+                    ]);
+
+                    RiwayatPerubahan::catat(
+                        modelType: 'progres',
+                        modelId: $locked->id,
+                        aksi: 'kabid_approved',
+                        risikoId: $locked->rencana->risiko_id,
+                        ringkasan: "Validasi Kepala Bidang: Progres Mitigasi ({$locked->bulan}/{$locked->tahun}) diteruskan ke Admin",
+                        dataSebelum: $sebelum,
+                        dataSesudah: $locked->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']),
+                        dilakukanOleh: $user->id
+                    );
+
+                    return 'Progres mitigasi divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.';
+                }
+
+                $catatan = trim((string) ($data['catatan_verifikasi'] ?? ''));
+                $locked->update([
+                    'status_verifikasi' => 'rejected',
+                    'diverifikasi_oleh' => $user->id,
+                    'diverifikasi_pada' => now(),
+                    'catatan_verifikasi' => $catatan,
+                    'catatan_kabid' => $catatan,
                 ]);
 
                 RiwayatPerubahan::catat(
                     modelType: 'progres',
-                    modelId: $progres->id,
-                    aksi: 'kabid_approved',
-                    risikoId: $progres->rencana->risiko_id,
-                    ringkasan: "Validasi Kepala Bidang: Progres Mitigasi ({$progres->bulan}/{$progres->tahun}) diteruskan ke Admin",
+                    modelId: $locked->id,
+                    aksi: 'kabid_rejected',
+                    risikoId: $locked->rencana->risiko_id,
+                    ringkasan: "Penolakan Kepala Bidang: Progres Mitigasi ({$locked->bulan}/{$locked->tahun})",
                     dataSebelum: $sebelum,
-                    dataSesudah: $progres->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']),
+                    alasan: $catatan,
                     dilakukanOleh: $user->id
                 );
 
-                return back()->with('success', 'Progres mitigasi divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.');
-            }
+                return 'Progres mitigasi ditolak Kepala Bidang beserta alasan penolakan.';
+            });
 
-            $catatan = trim((string) ($data['catatan_verifikasi'] ?? ''));
-            $progres->update([
-                'status_verifikasi' => 'rejected',
-                'diverifikasi_oleh' => $user->id,
-                'diverifikasi_pada' => now(),
-                'catatan_verifikasi' => $catatan,
-                'catatan_kabid' => $catatan,
-            ]);
-
-            RiwayatPerubahan::catat(
-                modelType: 'progres',
-                modelId: $progres->id,
-                aksi: 'kabid_rejected',
-                risikoId: $progres->rencana->risiko_id,
-                ringkasan: "Penolakan Kepala Bidang: Progres Mitigasi ({$progres->bulan}/{$progres->tahun})",
-                dataSebelum: $sebelum,
-                alasan: $catatan,
-                dilakukanOleh: $user->id
-            );
-
-            return back()->with('success', 'Progres mitigasi ditolak Kepala Bidang beserta alasan penolakan.');
+            return back()->with('success', $pesan);
         }
 
         // Tahap 2: Final Approval Admin / SKKI (wajib sudah lolos validasi Kepala Bidang)
-        abort_unless(
-            $progres->status_verifikasi === 'pending',
-            422,
-            'Progres mitigasi harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
-        );
+        $pesan = DB::transaction(function () use ($progres, $user, $data): string {
+            $locked = ProgresMitigasi::query()
+                ->with('rencana')
+                ->lockForUpdate()
+                ->findOrFail($progres->id);
 
-        $this->applyVerification($progres, $user, $data);
-
-        if ($data['status_verifikasi'] === 'rejected') {
-            RiwayatPerubahan::catat(
-                modelType: 'progres',
-                modelId: $progres->id,
-                aksi: 'rejected',
-                risikoId: $progres->rencana->risiko_id,
-                ringkasan: "Penolakan Admin: Progres Mitigasi ({$progres->bulan}/{$progres->tahun})",
-                dataSebelum: $sebelum,
-                alasan: $data['catatan_verifikasi'] ?? null,
-                dilakukanOleh: $user->id
+            abort_if(
+                $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                403,
+                'Anda tidak dapat memvalidasi progres mitigasi yang Anda ajukan sendiri.'
             );
-        }
+            abort_unless(
+                $locked->status_verifikasi === 'pending',
+                422,
+                'Progres mitigasi harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
+            );
 
-        return back()->with('success', $data['status_verifikasi'] === 'approved'
-            ? 'Progres mitigasi disetujui (final) dan resmi tercatat.'
-            : 'Progres mitigasi ditolak beserta alasan penolakan.');
+            $sebelum = $locked->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']);
+            $this->applyVerification($locked, $user, $data);
+
+            if ($data['status_verifikasi'] === 'rejected') {
+                RiwayatPerubahan::catat(
+                    modelType: 'progres',
+                    modelId: $locked->id,
+                    aksi: 'rejected',
+                    risikoId: $locked->rencana->risiko_id,
+                    ringkasan: "Penolakan Admin: Progres Mitigasi ({$locked->bulan}/{$locked->tahun})",
+                    dataSebelum: $sebelum,
+                    alasan: $data['catatan_verifikasi'] ?? null,
+                    dilakukanOleh: $user->id
+                );
+            }
+
+            return $data['status_verifikasi'] === 'approved'
+                ? 'Progres mitigasi disetujui (final) dan resmi tercatat.'
+                : 'Progres mitigasi ditolak beserta alasan penolakan.';
+        });
+
+        return back()->with('success', $pesan);
     }
 
     public function evidenceRencana(Request $request, RencanaMitigasi $rencana)

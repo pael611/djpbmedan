@@ -414,4 +414,61 @@ class KepalaBidangGovernanceTest extends TestCase
             ->assertSee('Log Riwayat Perubahan & Penghapusan', false)
             ->assertSee('Rencana baru usulan PIC');
     }
+
+    public function test_verify_endpoints_block_self_approval(): void
+    {
+        $bidang = Bidang::factory()->create();
+        $risiko = Risiko::factory()->create(['bidang_id' => $bidang->id, 'is_aktif' => true]);
+        $kabid = User::factory()->create(['role' => 'KEPALA_BIDANG', 'bidang_id' => $bidang->id]);
+        $admin = User::factory()->create(['role' => 'ADMIN']);
+
+        $formulir = FormulirMitigasi::create([
+            'risiko_id' => $risiko->id,
+            'opsi_mitigasi' => 'Mengurangi KEMUNGKINAN Terjadinya Risiko',
+            'rencana_aksi' => 'Aksi milik sendiri',
+            'output' => 'Output',
+            'target' => '100%',
+            'diisi_oleh' => $kabid->id,
+            'status_verifikasi' => 'pending_kabid',
+        ]);
+        $this->actingAs($kabid)
+            ->post(route('formulir-mitigasi.verify', $formulir), ['status_verifikasi' => 'approved'])
+            ->assertForbidden();
+
+        $rencana = RencanaMitigasi::create([
+            'risiko_id' => $risiko->id,
+            'nomor_rencana' => 1,
+            'user_id' => $kabid->id,
+            'deskripsi_rencana' => 'Rencana milik sendiri',
+            'status_verifikasi' => 'pending_kabid',
+        ]);
+        $this->actingAs($kabid)
+            ->post(route('rencana.verify', $rencana), ['status_verifikasi' => 'approved'])
+            ->assertForbidden();
+
+        $progres = ProgresMitigasi::create([
+            'rencana_id' => $rencana->id,
+            'user_id' => $kabid->id,
+            'bulan' => 1,
+            'tahun' => 2026,
+            'deskripsi_progres' => 'Progres milik sendiri',
+            'status_verifikasi' => 'pending_kabid',
+        ]);
+        $this->actingAs($kabid)
+            ->post(route('progres.verify', $progres), ['status_verifikasi' => 'approved'])
+            ->assertForbidden();
+
+        $led = $risiko->kejadianLed()->create([
+            'user_id' => $admin->id,
+            'terjadi_pada' => now()->subDay(),
+            'uraian_kejadian' => 'Kejadian milik admin',
+            'dampak' => 'Dampak uji',
+            'kejadian_luar_biasa' => false,
+            'bukti_path' => 'bukti-kejadian/dummy.pdf',
+            'status_verifikasi' => 'pending',
+        ]);
+        $this->actingAs($admin)
+            ->post(route('kejadian-led.verify', $led), ['status_verifikasi' => 'approved'])
+            ->assertForbidden();
+    }
 }

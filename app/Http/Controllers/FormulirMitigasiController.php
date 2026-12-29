@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -163,6 +164,11 @@ class FormulirMitigasiController extends Controller
             403,
             'Hanya Kepala Bidang terkait, Admin, atau SKKI yang dapat memvalidasi formulir mitigasi ini.'
         );
+        abort_if(
+            $formulirMitigasi->diisi_oleh !== null && (int) $formulirMitigasi->diisi_oleh === (int) $user->id,
+            403,
+            'Anda tidak dapat memvalidasi formulir mitigasi yang Anda isi sendiri.'
+        );
 
         $data = $request->validate([
             'status_verifikasi' => ['required', Rule::in(['approved', 'rejected'])],
@@ -173,89 +179,116 @@ class FormulirMitigasiController extends Controller
 
         // Tahap 1: Validasi oleh Kepala Bidang (pending_kabid -> pending atau rejected)
         if ($user->isKepalaBidang()) {
-            abort_unless(
-                $formulirMitigasi->status_verifikasi === 'pending_kabid',
-                422,
-                'Hanya formulir mitigasi yang menunggu validasi Kepala Bidang yang dapat diproses.'
-            );
+            $pesan = DB::transaction(function () use ($formulirMitigasi, $user, $data): string {
+                $locked = FormulirMitigasi::query()
+                    ->lockForUpdate()
+                    ->findOrFail($formulirMitigasi->id);
 
-            if ($data['status_verifikasi'] === 'approved') {
-                $formulirMitigasi->update([
-                    'status_verifikasi' => 'pending',
-                    'disetujui_kabid_oleh' => $user->id,
-                    'disetujui_kabid_pada' => now(),
-                    'catatan_kabid' => null,
-                    'catatan_verifikasi' => null,
+                abort_if(
+                    $locked->diisi_oleh !== null && (int) $locked->diisi_oleh === (int) $user->id,
+                    403,
+                    'Anda tidak dapat memvalidasi formulir mitigasi yang Anda isi sendiri.'
+                );
+                abort_unless(
+                    $locked->status_verifikasi === 'pending_kabid',
+                    422,
+                    'Hanya formulir mitigasi yang menunggu validasi Kepala Bidang yang dapat diproses.'
+                );
+
+                if ($data['status_verifikasi'] === 'approved') {
+                    $locked->update([
+                        'status_verifikasi' => 'pending',
+                        'disetujui_kabid_oleh' => $user->id,
+                        'disetujui_kabid_pada' => now(),
+                        'catatan_kabid' => null,
+                        'catatan_verifikasi' => null,
+                    ]);
+
+                    RiwayatPerubahan::catat(
+                        modelType: 'formulir_mitigasi',
+                        modelId: $locked->id,
+                        aksi: 'kabid_approved',
+                        risikoId: $locked->risiko_id,
+                        ringkasan: 'Validasi Kepala Bidang: Formulir Mitigasi disetujui dan diteruskan ke Admin.',
+                        dilakukanOleh: $user->id
+                    );
+
+                    return 'Formulir mitigasi divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.';
+                }
+
+                $catatan = trim((string) $data['catatan_verifikasi']);
+                $locked->update([
+                    'status_verifikasi' => 'rejected',
+                    'catatan_verifikasi' => $catatan,
+                    'catatan_kabid' => $catatan,
+                    'diverifikasi_oleh' => $user->id,
+                    'diverifikasi_pada' => now(),
                 ]);
 
                 RiwayatPerubahan::catat(
                     modelType: 'formulir_mitigasi',
-                    modelId: $formulirMitigasi->id,
-                    aksi: 'kabid_approved',
-                    risikoId: $formulirMitigasi->risiko_id,
-                    ringkasan: 'Validasi Kepala Bidang: Formulir Mitigasi disetujui dan diteruskan ke Admin.',
+                    modelId: $locked->id,
+                    aksi: 'kabid_rejected',
+                    risikoId: $locked->risiko_id,
+                    ringkasan: "Penolakan Kepala Bidang (Formulir Mitigasi): {$catatan}",
+                    alasan: $catatan,
                     dilakukanOleh: $user->id
                 );
 
-                return back()->with('success', 'Formulir mitigasi divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.');
-            }
+                return 'Formulir mitigasi ditolak Kepala Bidang dan dikembalikan ke PIC bidang dengan catatan perbaikan.';
+            });
 
-            $catatan = trim((string) $data['catatan_verifikasi']);
-            $formulirMitigasi->update([
-                'status_verifikasi' => 'rejected',
-                'catatan_verifikasi' => $catatan,
-                'catatan_kabid' => $catatan,
+            return back()->with('success', $pesan);
+        }
+
+        // Tahap 2: Final Approval oleh Admin / SKKI (termasuk superaccess approval formulir mitigasi)
+        $pesan = DB::transaction(function () use ($formulirMitigasi, $user, $data): string {
+            $locked = FormulirMitigasi::query()
+                ->lockForUpdate()
+                ->findOrFail($formulirMitigasi->id);
+
+            abort_if(
+                $locked->diisi_oleh !== null && (int) $locked->diisi_oleh === (int) $user->id,
+                403,
+                'Anda tidak dapat memvalidasi formulir mitigasi yang Anda isi sendiri.'
+            );
+
+            $isSuperaccess = $locked->status_verifikasi === 'pending_kabid' && $data['status_verifikasi'] === 'approved';
+
+            $locked->update([
+                'status_verifikasi' => $data['status_verifikasi'],
+                'catatan_verifikasi' => $data['status_verifikasi'] === 'rejected'
+                    ? trim((string) $data['catatan_verifikasi'])
+                    : null,
                 'diverifikasi_oleh' => $user->id,
                 'diverifikasi_pada' => now(),
             ]);
 
+            $jumlahRencanaBaru = 0;
+            if ($data['status_verifikasi'] === 'approved') {
+                $jumlahRencanaBaru = app(MitigasiSyncService::class)->syncFromFormulirToRencana($locked->fresh(), $user->id);
+            }
+
+            $labelRingkasan = $isSuperaccess
+                ? 'Superaccess Final Approval Admin (Formulir Mitigasi): approved'
+                : "Final Approval Admin (Formulir Mitigasi): {$data['status_verifikasi']}" . ($data['status_verifikasi'] === 'rejected' ? " ({$locked->catatan_verifikasi})" : '');
+
             RiwayatPerubahan::catat(
                 modelType: 'formulir_mitigasi',
-                modelId: $formulirMitigasi->id,
-                aksi: 'kabid_rejected',
-                risikoId: $formulirMitigasi->risiko_id,
-                ringkasan: "Penolakan Kepala Bidang (Formulir Mitigasi): {$catatan}",
-                alasan: $catatan,
+                modelId: $locked->id,
+                aksi: $data['status_verifikasi'],
+                risikoId: $locked->risiko_id,
+                ringkasan: $labelRingkasan,
+                alasan: $data['status_verifikasi'] === 'rejected' ? $locked->catatan_verifikasi : null,
                 dilakukanOleh: $user->id
             );
 
-            return back()->with('success', 'Formulir mitigasi ditolak Kepala Bidang dan dikembalikan ke PIC bidang dengan catatan perbaikan.');
-        }
+            return $data['status_verifikasi'] === 'approved'
+                ? ('Formulir mitigasi risiko disetujui (final)' . ($jumlahRencanaBaru > 0 ? " dan {$jumlahRencanaBaru} rencana aksi otomatis ditambahkan ke Rencana Mitigasi." : ' dan tersinkron dengan Rencana Mitigasi.'))
+                : 'Formulir mitigasi risiko ditolak dan dikembalikan ke bidang dengan catatan perbaikan.';
+        });
 
-        // Tahap 2: Final Approval oleh Admin / SKKI (termasuk superaccess approval formulir mitigasi)
-        $isSuperaccess = $formulirMitigasi->status_verifikasi === 'pending_kabid' && $data['status_verifikasi'] === 'approved';
-
-        $formulirMitigasi->update([
-            'status_verifikasi' => $data['status_verifikasi'],
-            'catatan_verifikasi' => $data['status_verifikasi'] === 'rejected'
-                ? trim((string) $data['catatan_verifikasi'])
-                : null,
-            'diverifikasi_oleh' => $user->id,
-            'diverifikasi_pada' => now(),
-        ]);
-
-        $jumlahRencanaBaru = 0;
-        if ($data['status_verifikasi'] === 'approved') {
-            $jumlahRencanaBaru = app(MitigasiSyncService::class)->syncFromFormulirToRencana($formulirMitigasi->fresh(), $user->id);
-        }
-
-        $labelRingkasan = $isSuperaccess
-            ? 'Superaccess Final Approval Admin (Formulir Mitigasi): approved'
-            : "Final Approval Admin (Formulir Mitigasi): {$data['status_verifikasi']}" . ($data['status_verifikasi'] === 'rejected' ? " ({$formulirMitigasi->catatan_verifikasi})" : '');
-
-        RiwayatPerubahan::catat(
-            modelType: 'formulir_mitigasi',
-            modelId: $formulirMitigasi->id,
-            aksi: $data['status_verifikasi'],
-            risikoId: $formulirMitigasi->risiko_id,
-            ringkasan: $labelRingkasan,
-            alasan: $data['status_verifikasi'] === 'rejected' ? $formulirMitigasi->catatan_verifikasi : null,
-            dilakukanOleh: $user->id
-        );
-
-        return back()->with('success', $data['status_verifikasi'] === 'approved'
-            ? ('Formulir mitigasi risiko disetujui (final)' . ($jumlahRencanaBaru > 0 ? " dan {$jumlahRencanaBaru} rencana aksi otomatis ditambahkan ke Rencana Mitigasi." : ' dan tersinkron dengan Rencana Mitigasi.'))
-            : 'Formulir mitigasi risiko ditolak dan dikembalikan ke bidang dengan catatan perbaikan.');
+        return back()->with('success', $pesan);
     }
 
     public function exportPdf(Request $request): Response

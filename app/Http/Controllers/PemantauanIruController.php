@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -100,8 +101,13 @@ class PemantauanIruController extends Controller
     /** Validasi (Setuju / Tolak) laporan nilai aktual IRU dari bidang. */
     public function verify(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
     {
-        abort_unless($request->user()->isPrivileged(), 403);
-        abort_unless($pemantauanIru->status_verifikasi === 'pending', 422);
+        $user = $request->user();
+        abort_unless($user->isPrivileged(), 403);
+        abort_if(
+            $pemantauanIru->user_id !== null && (int) $pemantauanIru->user_id === (int) $user->id,
+            403,
+            'Anda tidak dapat memvalidasi laporan IRU yang Anda ajukan sendiri.'
+        );
 
         $data = $request->validate([
             'status_verifikasi' => ['required', Rule::in(['approved', 'rejected'])],
@@ -110,30 +116,50 @@ class PemantauanIruController extends Controller
             'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak laporan IRU.',
         ]);
 
-        $sebelum = $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']);
-        $pemantauanIru->update([
-            'status_verifikasi' => $data['status_verifikasi'],
-            'diverifikasi_oleh' => $request->user()->id,
-            'diverifikasi_pada' => now(),
-            'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
-        ]);
+        $pesan = DB::transaction(function () use ($pemantauanIru, $user, $data): string {
+            $locked = PemantauanIru::query()
+                ->with('indikatorRisiko')
+                ->lockForUpdate()
+                ->findOrFail($pemantauanIru->id);
 
-        if ($data['status_verifikasi'] === 'rejected') {
-            RiwayatPerubahan::catat(
-                modelType: 'pemantauan_iru',
-                modelId: $pemantauanIru->id,
-                aksi: 'rejected',
-                risikoId: $pemantauanIru->indikatorRisiko->risiko_id,
-                ringkasan: "Penolakan Laporan Aktual IRU ({$pemantauanIru->indikatorRisiko->nama_indikator})",
-                dataSebelum: $sebelum,
-                alasan: $data['catatan_verifikasi'] ?? null,
-                dilakukanOleh: $request->user()->id
+            abort_if(
+                $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                403,
+                'Anda tidak dapat memvalidasi laporan IRU yang Anda ajukan sendiri.'
             );
-        }
+            abort_unless(
+                $locked->status_verifikasi === 'pending',
+                422,
+                'Hanya laporan IRU yang menunggu verifikasi yang dapat diproses.'
+            );
 
-        return back()->with('success', $data['status_verifikasi'] === 'approved'
-            ? 'Laporan nilai aktual IRU disetujui.'
-            : 'Laporan nilai aktual IRU ditolak beserta alasan penolakan.');
+            $sebelum = $locked->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']);
+            $locked->update([
+                'status_verifikasi' => $data['status_verifikasi'],
+                'diverifikasi_oleh' => $user->id,
+                'diverifikasi_pada' => now(),
+                'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
+            ]);
+
+            if ($data['status_verifikasi'] === 'rejected') {
+                RiwayatPerubahan::catat(
+                    modelType: 'pemantauan_iru',
+                    modelId: $locked->id,
+                    aksi: 'rejected',
+                    risikoId: $locked->indikatorRisiko->risiko_id,
+                    ringkasan: "Penolakan Laporan Aktual IRU ({$locked->indikatorRisiko->nama_indikator})",
+                    dataSebelum: $sebelum,
+                    alasan: $data['catatan_verifikasi'] ?? null,
+                    dilakukanOleh: $user->id
+                );
+            }
+
+            return $data['status_verifikasi'] === 'approved'
+                ? 'Laporan nilai aktual IRU disetujui.'
+                : 'Laporan nilai aktual IRU ditolak beserta alasan penolakan.';
+        });
+
+        return back()->with('success', $pesan);
     }
 
     /** PIC memperbaiki dan mengajukan ulang laporan nilai aktual IRU yang ditolak. */
