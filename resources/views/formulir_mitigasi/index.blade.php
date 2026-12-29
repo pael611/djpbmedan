@@ -72,19 +72,23 @@
             </noscript>
         </form>
 
-        {{-- Ringkasan 4 Angka Cepat --}}
-        <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs sm:grid-cols-4 sm:divide-y-0">
+        {{-- Ringkasan Status Persetujuan (Dipisah jelas antara Kabid & Admin) --}}
+        <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs sm:grid-cols-5 sm:divide-y-0">
             <div class="px-4 py-3">
-                <p class="text-xs font-medium text-slate-500">Total Kejadian Risiko</p>
+                <p class="text-xs font-medium text-slate-500">Total Risiko</p>
                 <p class="mt-0.5 text-xl font-bold text-slate-900">{{ $ringkasan['total'] }}</p>
             </div>
             <div class="px-4 py-3">
-                <p class="text-xs font-medium text-emerald-700">Disetujui</p>
-                <p class="mt-0.5 text-xl font-bold text-emerald-700">{{ $ringkasan['approved'] }}</p>
+                <p class="text-xs font-medium text-sky-700">Menunggu Kabid</p>
+                <p class="mt-0.5 text-xl font-bold text-sky-800">{{ $ringkasan['pending_kabid'] }}</p>
             </div>
             <div class="px-4 py-3">
-                <p class="text-xs font-medium text-amber-700">Menunggu Validasi (Kabid / Admin)</p>
-                <p class="mt-0.5 text-xl font-bold text-amber-700">{{ $ringkasan['pending_kabid'] + $ringkasan['pending'] }}</p>
+                <p class="text-xs font-medium text-amber-700">Menunggu Admin</p>
+                <p class="mt-0.5 text-xl font-bold text-amber-700">{{ $ringkasan['pending'] }}</p>
+            </div>
+            <div class="px-4 py-3">
+                <p class="text-xs font-medium text-emerald-700">Disetujui Final</p>
+                <p class="mt-0.5 text-xl font-bold text-emerald-700">{{ $ringkasan['approved'] }}</p>
             </div>
             <div class="px-4 py-3">
                 <p class="text-xs font-medium text-slate-500">Belum Diisi / Ditolak</p>
@@ -186,9 +190,42 @@
                         </div>
                     </div>
 
-                    @if ($fm && $fm->disetujuiKabidOleh && in_array($fm->status_verifikasi, ['pending', 'approved'], true))
-                        <div class="border-b border-emerald-200 bg-emerald-50/50 px-5 py-2 text-xs text-emerald-900">
-                            <span class="font-semibold">Divalidasi Kepala Bidang:</span> {{ $fm->disetujuiKabidOleh->name }} ({{ $fm->disetujui_kabid_pada?->format('d/m/Y H:i') }})
+                    {{-- Indikator 3 Tahap Persetujuan (Sederhana & Mudah Dibaca Orang Awam) --}}
+                    @if ($fm)
+                        @php
+                            $stepKabidSelesai = in_array($fm->status_verifikasi, ['pending', 'approved'], true);
+                            $stepAdminSelesai = $fm->status_verifikasi === 'approved';
+                            $stepDitolak = $fm->status_verifikasi === 'rejected';
+                        @endphp
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-100 bg-white px-5 py-2.5 text-xs">
+                            <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                                <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold">1</span>
+                                Diisi {{ $fm->pengisi?->name ?? 'PIC' }}
+                            </span>
+                            <span class="text-slate-300">→</span>
+                            <span class="inline-flex items-center gap-1.5 font-medium {{ $stepKabidSelesai ? 'text-emerald-700' : ($stepDitolak && ! $fm->disetujui_kabid_oleh ? 'text-red-700' : 'text-sky-700') }}">
+                                <span class="inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold {{ $stepKabidSelesai ? 'bg-emerald-100' : ($stepDitolak && ! $fm->disetujui_kabid_oleh ? 'bg-red-100' : 'bg-sky-100') }}">2</span>
+                                @if ($stepKabidSelesai)
+                                    Kabid: Disetujui{{ $fm->disetujuiKabidOleh ? ' (' . $fm->disetujuiKabidOleh->name . ')' : '' }}
+                                @elseif ($stepDitolak && ! $fm->disetujui_kabid_oleh)
+                                    Kabid: Ditolak
+                                @else
+                                    Kabid: Menunggu Validasi
+                                @endif
+                            </span>
+                            <span class="text-slate-300">→</span>
+                            <span class="inline-flex items-center gap-1.5 font-medium {{ $stepAdminSelesai ? 'text-emerald-700' : ($stepDitolak && $fm->disetujui_kabid_oleh ? 'text-red-700' : ($fm->status_verifikasi === 'pending' ? 'text-amber-700' : 'text-slate-400')) }}">
+                                <span class="inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold {{ $stepAdminSelesai ? 'bg-emerald-100' : ($stepDitolak && $fm->disetujui_kabid_oleh ? 'bg-red-100' : ($fm->status_verifikasi === 'pending' ? 'bg-amber-100' : 'bg-slate-100')) }}">3</span>
+                                @if ($stepAdminSelesai)
+                                    Admin: Disetujui Final{{ $fm->verifikator ? ' (' . $fm->verifikator->name . ')' : '' }}
+                                @elseif ($stepDitolak && $fm->disetujui_kabid_oleh)
+                                    Admin: Ditolak
+                                @elseif ($fm->status_verifikasi === 'pending')
+                                    Admin: Menunggu Final Approval
+                                @else
+                                    Admin: Belum Tahapnya
+                                @endif
+                            </span>
                         </div>
                     @endif
 
@@ -274,6 +311,11 @@
 
                     {{-- Form Pengisian / Perbaikan (Ramah Orang Awam) --}}
                     <div id="{{ $formPanelId }}" class="{{ $bukaOtomatis ? '' : 'hidden' }} border-t border-slate-200 bg-[#F8FAFC] px-5 py-4">
+                        @if ($fm && $fm->status_verifikasi === 'approved' && ! $isPrivileged)
+                            <div class="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs text-sky-900">
+                                Formulir ini sudah <strong>Disetujui Final</strong>. Perubahan yang Anda kirim akan diteruskan sebagai <strong>usulan edit ke {{ $canValidateThisBidang ? 'Admin/SKKI' : 'Kepala Bidang' }}</strong> tanpa mengunci pelaporan progres bulanan yang sedang berjalan.
+                            </div>
+                        @endif
                         <form method="POST" action="{{ route('formulir-mitigasi.upsert', $r) }}" class="space-y-4">
                             @csrf
                             <div class="grid gap-4 md:grid-cols-2">

@@ -12,7 +12,9 @@
         $bulanSingkat = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         $namaBulanKewajiban = $daftarBulan[$bulanKewajiban ?? now()->month] ?? '';
         $kewajibanData = $kewajiban ?? ['total' => 0, 'sudah_progres' => 0, 'sudah_iru' => 0];
-        $progresDitolak = ($daftarDitolak ?? collect())->filter(fn ($d) => str_starts_with((string) ($d['jenis'] ?? ''), 'Progres'));
+        $semuaDitolak = $daftarDitolak ?? collect();
+        $approvalRingkas = $ringkasanApproval ?? ['pending_kabid' => 0, 'pending' => 0, 'rejected' => 0, 'approved' => 0];
+        $statusApprovalList = $daftarStatusApproval ?? collect();
     @endphp
 
     <div class="space-y-5">
@@ -64,19 +66,19 @@
                 </div>
             </div>
 
-            @if ($progresDitolak->isNotEmpty())
+            @if ($semuaDitolak->isNotEmpty())
                 <div class="mt-3 space-y-1.5 rounded-xl border border-red-200 bg-red-50/50 p-3">
-                    <div class="text-xs font-bold text-red-800">Progres Mitigasi Ditolak: Segera Perbaiki</div>
-                    @foreach ($progresDitolak as $itemTolak)
+                    <div class="text-xs font-bold text-red-800">Perlu Perbaikan ({{ $semuaDitolak->count() }} Pengajuan Ditolak)</div>
+                    @foreach ($semuaDitolak as $itemTolak)
                         <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-100 bg-white px-3 py-2 text-xs">
                             <div class="min-w-0">
                                 <span class="font-semibold text-slate-900">{{ $itemTolak['jenis'] }}</span>
                                 <span class="text-slate-500">· {{ \Illuminate\Support\Str::limit($itemTolak['kejadian'], 65) }}</span>
                                 @if (!empty($itemTolak['alasan']))
-                                    <div class="mt-0.5 text-red-700">Catatan Penolakan: {{ $itemTolak['alasan'] }}</div>
+                                    <div class="mt-0.5 text-red-700">Catatan: {{ $itemTolak['alasan'] }}</div>
                                 @endif
                             </div>
-                            <a href="{{ route('risiko.show', ['risiko' => $itemTolak['risiko_id'], 'tahun' => $tahun, 'bulan' => $bulanKewajiban ?? now()->month]) }}"
+                            <a href="{{ $itemTolak['url'] ?? route('risiko.show', ['risiko' => $itemTolak['risiko_id'], 'tahun' => $tahun, 'bulan' => $bulanKewajiban ?? now()->month]) }}"
                                class="inline-flex h-7 shrink-0 items-center rounded-lg bg-[#005FAC] px-3 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
                                 Perbaiki Sekarang
                             </a>
@@ -102,8 +104,74 @@
                         </div>
                     @endforeach
                 </div>
-            @elseif (($kewajibanData['total'] ?? 0) > 0 && $progresDitolak->isEmpty() && ($daftarBelumLengkap ?? collect())->isEmpty())
+            @elseif (($kewajibanData['total'] ?? 0) > 0 && $semuaDitolak->isEmpty() && ($daftarBelumLengkap ?? collect())->isEmpty())
                 <p class="mt-2.5 text-xs font-medium text-emerald-700">Seluruh kewajiban progres mitigasi dan IRU bulan {{ $namaBulanKewajiban }} sudah lengkap.</p>
+            @endif
+        </section>
+
+        {{-- Pantauan Status Persetujuan Bidang (Ringkas & Ramah Pengguna Awam) --}}
+        <section id="status-persetujuan-bidang" class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-[#005FAC]">Pantauan Status Persetujuan (Kabid &amp; Admin)</h2>
+                    <p class="text-xs text-slate-500">Alur persetujuan: <strong class="text-slate-700">1. Kirim PIC</strong> → <strong class="text-sky-700">2. Validasi Kabid</strong> → <strong class="text-amber-700">3. Final Admin</strong> → <strong class="text-emerald-700">4. Disetujui</strong>.</p>
+                </div>
+                <a href="{{ route('formulir-mitigasi.index', ['tahun' => $tahun]) }}"
+                    class="inline-flex h-8 items-center rounded-lg border border-[#005FAC]/30 bg-white px-3 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
+                    Buka Formulir Mitigasi
+                </a>
+            </div>
+
+            <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div class="rounded-xl border border-sky-200/80 bg-sky-50/50 px-3.5 py-2.5">
+                    <p class="text-[11px] font-medium text-sky-800">Menunggu Kabid</p>
+                    <p class="mt-0.5 text-xl font-bold text-sky-900">{{ $approvalRingkas['pending_kabid'] }}</p>
+                </div>
+                <div class="rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5">
+                    <p class="text-[11px] font-medium text-amber-800">Menunggu Admin</p>
+                    <p class="mt-0.5 text-xl font-bold text-amber-900">{{ $approvalRingkas['pending'] }}</p>
+                </div>
+                <div class="rounded-xl border border-red-200/80 bg-red-50/50 px-3.5 py-2.5">
+                    <p class="text-[11px] font-medium text-red-800">Perlu Perbaikan</p>
+                    <p class="mt-0.5 text-xl font-bold text-red-700">{{ $approvalRingkas['rejected'] }}</p>
+                </div>
+                <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5">
+                    <p class="text-[11px] font-medium text-emerald-800">Disetujui Final</p>
+                    <p class="mt-0.5 text-xl font-bold text-emerald-700">{{ $approvalRingkas['approved'] }}</p>
+                </div>
+            </div>
+
+            @if ($statusApprovalList->isNotEmpty())
+                <div class="mt-3 space-y-1.5">
+                    @foreach ($statusApprovalList->take(6) as $st)
+                        @php
+                            $stBadge = match ($st['status']) {
+                                'pending_kabid' => ['label' => 'Menunggu Kabid', 'class' => 'bg-sky-100 text-sky-800'],
+                                'pending' => ['label' => 'Lolos Kabid · Menunggu Admin', 'class' => 'bg-amber-100 text-amber-800'],
+                                'rejected' => ['label' => 'Ditolak · Perlu Perbaikan', 'class' => 'bg-red-100 text-red-800'],
+                                default => ['label' => 'Diproses', 'class' => 'bg-slate-100 text-slate-700'],
+                            };
+                        @endphp
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $stBadge['class'] }}">{{ $stBadge['label'] }}</span>
+                                    <span class="font-semibold text-slate-900">{{ $st['jenis'] }}</span>
+                                    <span class="text-slate-500">· {{ \Illuminate\Support\Str::limit($st['kejadian'], 65) }}</span>
+                                </div>
+                                @if ($st['status'] === 'rejected' && ! empty($st['alasan']))
+                                    <p class="mt-1 text-red-700">Alasan: {{ $st['alasan'] }}</p>
+                                @endif
+                            </div>
+                            <a href="{{ $st['url'] }}"
+                                class="inline-flex h-7 shrink-0 items-center rounded-lg border border-[#005FAC]/30 bg-white px-2.5 text-xs font-semibold text-[#005FAC] transition hover:bg-[#005FAC]/5">
+                                {{ $st['status'] === 'rejected' ? 'Perbaiki' : 'Lihat' }}
+                            </a>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <p class="mt-2.5 text-xs text-slate-500">Tidak ada pengajuan atau usulan perubahan yang sedang menunggu persetujuan.</p>
             @endif
         </section>
 
@@ -200,11 +268,15 @@
                                         @php
                                             $progresBulan = $semuaProgres->where('bulan', $m);
                                             $adaApproved = $progresBulan->contains('status_verifikasi', 'approved');
-                                            $adaPending = $progresBulan->contains(fn ($pr) => in_array($pr->status_verifikasi, ['pending_kabid', 'pending'], true));
+                                            $adaPendingKabid = $progresBulan->contains('status_verifikasi', 'pending_kabid');
+                                            $adaPendingAdmin = $progresBulan->contains('status_verifikasi', 'pending');
+                                            $adaPending = $adaPendingKabid || $adaPendingAdmin;
                                             $adaRejected = $progresBulan->contains('status_verifikasi', 'rejected');
                                             $evalBulanM = $evalTahunTabel->firstWhere('bulan', $m);
                                             $klasM = $evalBulanM ? \App\Models\Risiko::klasifikasi((int) $evalBulanM->besaran_risiko) : null;
-                                            $statusProgresTeks = $adaApproved ? 'Disetujui' : ($adaPending ? 'Menunggu validasi' : ($adaRejected ? 'Ditolak' : 'Belum diisi'));
+                                            $statusProgresTeks = $adaApproved
+                                                ? 'Disetujui (Final)'
+                                                : ($adaPendingAdmin ? 'Lolos Kabid · Menunggu Admin' : ($adaPendingKabid ? 'Menunggu Validasi Kabid' : ($adaRejected ? 'Ditolak' : 'Belum diisi')));
                                             $tooltipM = $bulanSingkat[$m] . ' ' . $tahunTabel . ' · Progres: ' . $statusProgresTeks . ($evalBulanM ? ' · Besaran: ' . $evalBulanM->besaran_risiko . ' (LK ' . $evalBulanM->level_kemungkinan . ' × LD ' . $evalBulanM->level_dampak . ')' : '');
                                         @endphp
                                         <td class="px-1 py-2.5 text-center" title="{{ $tooltipM }}">

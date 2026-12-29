@@ -6,6 +6,7 @@ use App\Models\Bidang;
 use App\Models\IndikatorRisiko;
 use App\Models\NilaiAwalRisiko;
 use App\Models\PeriodeTerkunci;
+use App\Models\PermintaanPersetujuan;
 use App\Models\Risiko;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -386,10 +387,12 @@ class DashboardController extends Controller
 
         $semuaRisikoBidang = Risiko::with([
             'bidang',
-            'formulirMitigasi',
+            'formulirMitigasi.disetujuiKabidOleh',
+            'formulirMitigasi.verifikator',
             'evaluasiBulanan' => fn ($q) => $q->orderByDesc('tahun')->orderByDesc('bulan'),
             'indikatorIru.pemantauanIru' => fn ($q) => $q->orderByDesc('tanggal_pengukuran'),
             'rencana.progres' => fn ($q) => $q->orderBy('tahun')->orderBy('bulan'),
+            'kejadianLed' => fn ($q) => $q->orderByDesc('terjadi_pada'),
             'rekomendasiRisiko' => fn ($query) => $query->orderByDesc('tahun')->orderByDesc('triwulan'),
         ])
             ->where('bidang_id', $user->bidang_id)
@@ -413,18 +416,34 @@ class DashboardController extends Controller
         $risikoAktifTahun = $semuaRisikoBidang->where('tahun', $tahun)->values();
         $daftarBelumLengkap = collect();
         $daftarDitolak = collect();
+        $daftarStatusApproval = collect();
+        $ringkasanApproval = [
+            'pending_kabid' => 0,
+            'pending' => 0,
+            'rejected' => 0,
+            'approved' => 0,
+        ];
         $sudahProgres = 0;
         $sudahIru = 0;
+
+        $catatStatus = function (string $status, array $item) use (&$ringkasanApproval, $daftarStatusApproval): void {
+            if (array_key_exists($status, $ringkasanApproval)) {
+                $ringkasanApproval[$status]++;
+            }
+            if (in_array($status, ['pending_kabid', 'pending', 'rejected'], true)) {
+                $daftarStatusApproval->push(array_merge($item, ['status' => $status]));
+            }
+        };
 
         foreach ($risikoAktifTahun as $r) {
             $adaProgres = $r->rencana->flatMap->progres
                 ->where('tahun', $tahun)
                 ->where('bulan', $bulanKewajiban)
-                ->whereIn('status_verifikasi', ['approved', 'pending'])
+                ->whereIn('status_verifikasi', ['approved', 'pending', 'pending_kabid'])
                 ->isNotEmpty();
             $adaIru = $r->indikatorIru->flatMap->pemantauanIru
                 ->filter(fn ($p) => $p->tanggal_pengukuran && (int) $p->tanggal_pengukuran->year === $tahun && (int) $p->tanggal_pengukuran->month === $bulanKewajiban)
-                ->whereIn('status_verifikasi', ['approved', 'pending'])
+                ->whereIn('status_verifikasi', ['approved', 'pending', 'pending_kabid'])
                 ->isNotEmpty();
 
             if ($adaProgres) {
@@ -441,31 +460,151 @@ class DashboardController extends Controller
                 ]);
             }
 
-            foreach ($r->rencana->where('status_verifikasi', 'rejected') as $ren) {
-                $daftarDitolak->push([
+            if ($fm = $r->formulirMitigasi) {
+                $catatStatus((string) $fm->status_verifikasi, [
+                    'risiko_id' => $r->id,
+                    'kejadian' => $r->kejadian_risiko,
+                    'jenis' => 'Formulir Mitigasi',
+                    'alasan' => $fm->catatan_verifikasi ?: $fm->catatan_kabid,
+                    'url' => route('formulir-mitigasi.index', ['tahun' => $tahun]),
+                    'updated_at' => $fm->updated_at,
+                ]);
+                if ($fm->status_verifikasi === 'rejected') {
+                    $daftarDitolak->push([
+                        'risiko_id' => $r->id,
+                        'kejadian' => $r->kejadian_risiko,
+                        'jenis' => 'Formulir Mitigasi',
+                        'alasan' => $fm->catatan_verifikasi ?: $fm->catatan_kabid,
+                        'url' => route('formulir-mitigasi.index', ['tahun' => $tahun]),
+                    ]);
+                }
+            }
+
+            foreach ($r->rencana as $ren) {
+                $urlRisiko = route('risiko.show', ['risiko' => $r->id, 'tahun' => $tahun, 'bulan' => $bulanKewajiban]);
+                $catatStatus((string) $ren->status_verifikasi, [
                     'risiko_id' => $r->id,
                     'kejadian' => $r->kejadian_risiko,
                     'jenis' => 'Rencana Mitigasi',
-                    'alasan' => $ren->catatan_verifikasi,
+                    'alasan' => $ren->catatan_verifikasi ?: $ren->catatan_kabid,
+                    'url' => $urlRisiko,
+                    'updated_at' => $ren->updated_at,
                 ]);
+                if ($ren->status_verifikasi === 'rejected') {
+                    $daftarDitolak->push([
+                        'risiko_id' => $r->id,
+                        'kejadian' => $r->kejadian_risiko,
+                        'jenis' => 'Rencana Mitigasi',
+                        'alasan' => $ren->catatan_verifikasi ?: $ren->catatan_kabid,
+                        'url' => $urlRisiko,
+                    ]);
+                }
             }
-            foreach ($r->rencana->flatMap->progres->where('status_verifikasi', 'rejected') as $prog) {
-                $daftarDitolak->push([
+
+            foreach ($r->rencana->flatMap->progres as $prog) {
+                $urlRisiko = route('risiko.show', ['risiko' => $r->id, 'tahun' => $tahun, 'bulan' => $prog->bulan]);
+                $labelProg = 'Progres ' . (self::DAFTAR_BULAN[$prog->bulan] ?? $prog->bulan) . ' ' . $prog->tahun;
+                $catatStatus((string) $prog->status_verifikasi, [
                     'risiko_id' => $r->id,
                     'kejadian' => $r->kejadian_risiko,
-                    'jenis' => 'Progres ' . (self::DAFTAR_BULAN[$prog->bulan] ?? $prog->bulan) . ' ' . $prog->tahun,
-                    'alasan' => $prog->catatan_verifikasi,
+                    'jenis' => $labelProg,
+                    'alasan' => $prog->catatan_verifikasi ?: $prog->catatan_kabid,
+                    'url' => $urlRisiko,
+                    'updated_at' => $prog->updated_at,
                 ]);
+                if ($prog->status_verifikasi === 'rejected') {
+                    $daftarDitolak->push([
+                        'risiko_id' => $r->id,
+                        'kejadian' => $r->kejadian_risiko,
+                        'jenis' => $labelProg,
+                        'alasan' => $prog->catatan_verifikasi ?: $prog->catatan_kabid,
+                        'url' => $urlRisiko,
+                    ]);
+                }
             }
-            foreach ($r->indikatorIru->flatMap->pemantauanIru->where('status_verifikasi', 'rejected') as $ukur) {
-                $daftarDitolak->push([
+
+            foreach ($r->indikatorIru->flatMap->pemantauanIru as $ukur) {
+                $urlRisiko = route('risiko.show', ['risiko' => $r->id, 'tahun' => $tahun, 'bulan' => $bulanKewajiban]);
+                $labelIru = 'IRU (' . ($ukur->tanggal_pengukuran?->format('d/m/Y') ?? '-') . ')';
+                $catatStatus((string) $ukur->status_verifikasi, [
                     'risiko_id' => $r->id,
                     'kejadian' => $r->kejadian_risiko,
-                    'jenis' => 'IRU (' . ($ukur->tanggal_pengukuran?->format('d/m/Y') ?? '-') . ')',
-                    'alasan' => $ukur->catatan_verifikasi,
+                    'jenis' => $labelIru,
+                    'alasan' => $ukur->catatan_verifikasi ?: $ukur->catatan_kabid,
+                    'url' => $urlRisiko,
+                    'updated_at' => $ukur->updated_at,
                 ]);
+                if ($ukur->status_verifikasi === 'rejected') {
+                    $daftarDitolak->push([
+                        'risiko_id' => $r->id,
+                        'kejadian' => $r->kejadian_risiko,
+                        'jenis' => $labelIru,
+                        'alasan' => $ukur->catatan_verifikasi ?: $ukur->catatan_kabid,
+                        'url' => $urlRisiko,
+                    ]);
+                }
+            }
+
+            foreach ($r->kejadianLed as $led) {
+                $urlRisiko = route('risiko.show', ['risiko' => $r->id, 'tahun' => $tahun, 'bulan' => $bulanKewajiban]);
+                $labelLed = 'LED (' . ($led->terjadi_pada?->format('d/m/Y') ?? '-') . ')';
+                $catatStatus((string) $led->status_verifikasi, [
+                    'risiko_id' => $r->id,
+                    'kejadian' => $r->kejadian_risiko,
+                    'jenis' => $labelLed,
+                    'alasan' => $led->catatan_verifikasi ?: $led->catatan_kabid,
+                    'url' => $urlRisiko,
+                    'updated_at' => $led->updated_at,
+                ]);
+                if ($led->status_verifikasi === 'rejected') {
+                    $daftarDitolak->push([
+                        'risiko_id' => $r->id,
+                        'kejadian' => $r->kejadian_risiko,
+                        'jenis' => $labelLed,
+                        'alasan' => $led->catatan_verifikasi ?: $led->catatan_kabid,
+                        'url' => $urlRisiko,
+                    ]);
+                }
             }
         }
+
+        // Sertakan usulan edit/hapus terbaru dari bidang ini agar PIC tahu status approval (Kabid/Admin/Ditolak)
+        $permintaanBidang = PermintaanPersetujuan::query()
+            ->with(['disetujuiKabidOleh', 'reviewer'])
+            ->whereHas('requester', fn ($q) => $q->where('bidang_id', $user->bidang_id))
+            ->whereIn('status', ['pending_kabid', 'pending', 'rejected'])
+            ->latest('updated_at')
+            ->limit(15)
+            ->get();
+
+        foreach ($permintaanBidang as $perm) {
+            $risikoPerm = $perm->subjectRisk();
+            $labelAksi = $perm->action === 'delete' ? 'Usulan Hapus' : 'Usulan Edit';
+            $labelSubjek = match ($perm->subject_type) {
+                'formulir_mitigasi' => 'Formulir Mitigasi',
+                'rencana' => 'Rencana Mitigasi',
+                'progres' => 'Progres Mitigasi',
+                'pengukuran' => 'IRU',
+                'kejadian' => 'LED',
+                default => ucfirst(str_replace('_', ' ', (string) $perm->subject_type)),
+            };
+            $urlPerm = $perm->subject_type === 'formulir_mitigasi'
+                ? route('formulir-mitigasi.index', ['tahun' => $tahun])
+                : ($risikoPerm ? route('risiko.show', ['risiko' => $risikoPerm->id, 'tahun' => $tahun, 'bulan' => $bulanKewajiban]) : route('formulir-mitigasi.index', ['tahun' => $tahun]));
+
+            $catatStatus((string) $perm->status, [
+                'risiko_id' => $risikoPerm?->id,
+                'kejadian' => $risikoPerm?->kejadian_risiko ?? $perm->subjectDescription(),
+                'jenis' => "{$labelAksi} {$labelSubjek}",
+                'alasan' => $perm->review_note ?: $perm->catatan_kabid,
+                'url' => $urlPerm,
+                'updated_at' => $perm->updated_at,
+            ]);
+        }
+
+        $daftarStatusApproval = $daftarStatusApproval
+            ->sortByDesc(fn (array $item) => ($item['status'] === 'rejected' ? 2 : 1) * 10000000000 + ($item['updated_at']?->timestamp ?? 0))
+            ->values();
 
         return view('dashboard.bidang', [
             'risiko' => $risiko,
@@ -486,10 +625,14 @@ class DashboardController extends Controller
             'formulirRingkasan' => [
                 'total' => $risikoAktifTahun->count(),
                 'disetujui' => $risikoAktifTahun->filter(fn (Risiko $r): bool => $r->formulirMitigasiDisetujui())->count(),
+                'menunggu_kabid' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'pending_kabid')->count(),
+                'menunggu_admin' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'pending')->count(),
                 'menunggu' => $risikoAktifTahun->filter(fn (Risiko $r): bool => in_array($r->formulirMitigasi?->status_verifikasi ?? null, ['pending_kabid', 'pending'], true))->count(),
                 'ditolak' => $risikoAktifTahun->filter(fn (Risiko $r): bool => ($r->formulirMitigasi?->status_verifikasi ?? null) === 'rejected')->count(),
                 'belum_isi' => $risikoAktifTahun->filter(fn (Risiko $r): bool => $r->formulirMitigasi === null)->count(),
             ],
+            'ringkasanApproval' => $ringkasanApproval,
+            'daftarStatusApproval' => $daftarStatusApproval,
             'daftarBelumLengkap' => $daftarBelumLengkap,
             'daftarDitolak' => $daftarDitolak,
             'daftarBulan' => self::DAFTAR_BULAN,
