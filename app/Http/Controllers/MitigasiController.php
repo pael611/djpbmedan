@@ -90,7 +90,17 @@ class MitigasiController extends Controller
         unset($data['bukti_mitigasi']);
         $data = array_merge($data, $this->verificationAttributes($request->user()));
 
-        $risiko->rencana()->create($data);
+        $rencanaBaru = $risiko->rencana()->create($data);
+
+        RiwayatPerubahan::catat(
+            modelType: 'rencana',
+            modelId: $rencanaBaru->id,
+            aksi: 'created',
+            risikoId: $risiko->id,
+            ringkasan: "Pengajuan Rencana Mitigasi #{$rencanaBaru->id}",
+            dataSesudah: $rencanaBaru->only(['nomor_rencana', 'deskripsi_rencana', 'status_verifikasi']),
+            dilakukanOleh: $request->user()->id
+        );
 
         if ($request->user()->isPrivileged()) {
             app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
@@ -113,6 +123,7 @@ class MitigasiController extends Controller
     {
         abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
         $this->ensureFormulirMitigasiDisetujui($request, $rencana->risiko);
+        $this->ensurePeriodeTerbuka($request, (int) $rencana->risiko->tahun, (int) $request->input('bulan', now()->month));
 
         $data = $this->validatedPlan($request);
         $data['deskripsi_rencana'] = $this->sanitizeRichText($data['deskripsi_rencana']);
@@ -222,6 +233,7 @@ class MitigasiController extends Controller
     public function destroyRencana(Request $request, RencanaMitigasi $rencana)
     {
         abort_unless($rencana->risiko->bolehDiaksesOleh($request->user()), 403);
+        $this->ensurePeriodeTerbuka($request, (int) $rencana->risiko->tahun, (int) $request->input('bulan', now()->month));
 
         if (! $request->user()->isPrivileged()) {
             $this->requestChange($request, $rencana, 'rencana', 'delete');
@@ -276,7 +288,17 @@ class MitigasiController extends Controller
         unset($data['bukti_mitigasi']);
         $data = array_merge($data, $this->verificationAttributes($request->user()));
 
-        $rencana->progres()->create($data);
+        $progresBaru = $rencana->progres()->create($data);
+
+        RiwayatPerubahan::catat(
+            modelType: 'progres',
+            modelId: $progresBaru->id,
+            aksi: 'created',
+            risikoId: $rencana->risiko_id,
+            ringkasan: "Pelaporan Progres Mitigasi ({$progresBaru->bulan}/{$progresBaru->tahun})",
+            dataSesudah: $progresBaru->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']),
+            dilakukanOleh: $request->user()->id
+        );
 
         return back()->with('success', match (true) {
             $request->user()->isPrivileged() => 'Progres mitigasi ditambahkan dan disetujui.',
@@ -536,7 +558,8 @@ class MitigasiController extends Controller
     {
         $user = $request->user();
         $rencana->loadMissing('risiko');
-        abort_unless($user->isPrivileged() || $user->canValidateBidang($rencana->risiko?->bidang_id), 403);
+        $bolehKabid = $user->canValidateBidang($rencana->risiko?->bidang_id);
+        abort_unless($user->canApproveRiskSubstantive() || $bolehKabid, 403);
         abort_if(
             $rencana->user_id !== null && (int) $rencana->user_id === (int) $user->id,
             403,
@@ -545,8 +568,8 @@ class MitigasiController extends Controller
 
         $data = $this->validatedVerification($request);
 
-        // Tahap 1: Validasi Kepala Bidang (pending_kabid -> pending atau rejected)
-        if ($user->isKepalaBidang()) {
+        // Tahap 1: Validasi Kepala Bidang / Plt aktif (pending_kabid -> pending atau rejected)
+        if ($bolehKabid && ! $user->canApproveRiskSubstantive()) {
             $pesan = DB::transaction(function () use ($rencana, $user, $data): string {
                 $locked = RencanaMitigasi::query()
                     ->lockForUpdate()
@@ -649,6 +672,17 @@ class MitigasiController extends Controller
             }
 
             if ($data['status_verifikasi'] === 'approved') {
+                RiwayatPerubahan::catat(
+                    modelType: 'rencana',
+                    modelId: $locked->id,
+                    aksi: 'approved',
+                    risikoId: $locked->risiko_id,
+                    ringkasan: "Persetujuan Final Admin: Rencana Mitigasi #{$locked->id}",
+                    dataSebelum: $sebelum,
+                    dataSesudah: $locked->only(['deskripsi_rencana', 'status_verifikasi']),
+                    dilakukanOleh: $user->id
+                );
+
                 app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
                     $locked->risiko,
                     $user->id,
@@ -668,7 +702,8 @@ class MitigasiController extends Controller
     {
         $user = $request->user();
         $progres->loadMissing('rencana.risiko');
-        abort_unless($user->isPrivileged() || $user->canValidateBidang($progres->rencana?->risiko?->bidang_id), 403);
+        $bolehKabid = $user->canValidateBidang($progres->rencana?->risiko?->bidang_id);
+        abort_unless($user->canApproveRiskSubstantive() || $bolehKabid, 403);
         abort_if(
             $progres->user_id !== null && (int) $progres->user_id === (int) $user->id,
             403,
@@ -677,8 +712,8 @@ class MitigasiController extends Controller
 
         $data = $this->validatedVerification($request);
 
-        // Tahap 1: Validasi Kepala Bidang (pending_kabid -> pending atau rejected)
-        if ($user->isKepalaBidang()) {
+        // Tahap 1: Validasi Kepala Bidang / Plt aktif (pending_kabid -> pending atau rejected)
+        if ($bolehKabid && ! $user->canApproveRiskSubstantive()) {
             $pesan = DB::transaction(function () use ($progres, $user, $data): string {
                 $locked = ProgresMitigasi::query()
                     ->with('rencana')
@@ -777,6 +812,17 @@ class MitigasiController extends Controller
                     ringkasan: "Penolakan Admin: Progres Mitigasi ({$locked->bulan}/{$locked->tahun})",
                     dataSebelum: $sebelum,
                     alasan: $data['catatan_verifikasi'] ?? null,
+                    dilakukanOleh: $user->id
+                );
+            } elseif ($data['status_verifikasi'] === 'approved') {
+                RiwayatPerubahan::catat(
+                    modelType: 'progres',
+                    modelId: $locked->id,
+                    aksi: 'approved',
+                    risikoId: $locked->rencana->risiko_id,
+                    ringkasan: "Persetujuan Final Admin: Progres Mitigasi ({$locked->bulan}/{$locked->tahun})",
+                    dataSebelum: $sebelum,
+                    dataSesudah: $locked->only(['bulan', 'tahun', 'deskripsi_progres', 'status_verifikasi']),
                     dilakukanOleh: $user->id
                 );
             }

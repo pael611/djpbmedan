@@ -13,6 +13,7 @@ class PermintaanPersetujuan extends Model
         'pengukuran' => PemantauanIru::class,
         'kejadian' => KejadianLed::class,
         'rekomendasi' => RekomendasiRisiko::class,
+        'formulir_mitigasi' => FormulirMitigasi::class,
         'rencana' => RencanaMitigasi::class,
         'progres' => ProgresMitigasi::class,
     ];
@@ -73,6 +74,7 @@ class PermintaanPersetujuan extends Model
             $subject instanceof PemantauanIru => $subject->indikatorRisiko->risiko,
             $subject instanceof KejadianLed => $subject->risiko,
             $subject instanceof RekomendasiRisiko => $subject->risiko,
+            $subject instanceof FormulirMitigasi => $subject->risiko,
             $subject instanceof RencanaMitigasi => $subject->risiko,
             $subject instanceof ProgresMitigasi => $subject->rencana->risiko,
             default => null,
@@ -89,6 +91,7 @@ class PermintaanPersetujuan extends Model
             $subject instanceof PemantauanIru => 'Nilai aktual IRU — '.$subject->tanggal_pengukuran->format('d/m/Y'),
             $subject instanceof KejadianLed => 'Kejadian LED — '.$subject->uraian_kejadian,
             $subject instanceof RekomendasiRisiko => 'Rekomendasi risiko — '.$subject->deskripsi_rekomendasi,
+            $subject instanceof FormulirMitigasi => 'Formulir mitigasi #'.$subject->id,
             $subject instanceof RencanaMitigasi => 'Rencana mitigasi #'.$subject->id,
             $subject instanceof ProgresMitigasi => 'Progres mitigasi #'.$subject->id,
             default => 'Data sudah tidak tersedia',

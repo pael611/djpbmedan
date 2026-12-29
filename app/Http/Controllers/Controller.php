@@ -15,7 +15,7 @@ abstract class Controller
      *
      * @var array<int, string>
      */
-    private const KABID_STAGE_SUBJECTS = ['rencana', 'progres'];
+    protected const KABID_STAGE_SUBJECTS = ['formulir_mitigasi', 'rencana', 'progres', 'pengukuran', 'kejadian'];
 
     protected function requestChange(
         Request $request,
@@ -43,7 +43,7 @@ abstract class Controller
         ];
 
         if ($requiresKabidStage) {
-            if ($user->isKepalaBidang()) {
+            if ($user->isValidatorForAnyBidang()) {
                 $attributes['status'] = 'pending';
                 $attributes['disetujui_kabid_oleh'] = $user->id;
                 $attributes['disetujui_kabid_pada'] = now();

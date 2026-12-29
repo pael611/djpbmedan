@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
@@ -44,6 +45,26 @@ class User extends Authenticatable
         return $this->isAdministrator() || $this->isSupervisor();
     }
 
+    /** Hak teknis pengelolaan sistem (delegasi Plt, impor profil, kunci periode). */
+    public function canManageSystem(): bool
+    {
+        if (config('governance.strict_admin_skki_separation', false)) {
+            return $this->isAdministrator();
+        }
+
+        return $this->isPrivileged();
+    }
+
+    /** Hak pengesahan substansi manajemen risiko (final approval). */
+    public function canApproveRiskSubstantive(): bool
+    {
+        if (config('governance.strict_admin_skki_separation', false)) {
+            return $this->isSupervisor();
+        }
+
+        return $this->isPrivileged();
+    }
+
     /** Kepala Bidang bertindak sebagai validator tahap 1 (middleman) pada bidang masing-masing. */
     public function isKepalaBidang(): bool
     {
@@ -56,13 +77,47 @@ class User extends Authenticatable
         return ! $this->isPrivileged() && ! $this->isKepalaBidang() && $this->bidang_id !== null;
     }
 
-    /** Memastikan Kepala Bidang hanya dapat memvalidasi pengajuan dari bidangnya sendiri. */
+    /**
+     * Daftar bidang_id yang boleh divalidasi oleh user ini sebagai Kabid definitif maupun Plt aktif.
+     *
+     * @return array<int, int>
+     */
+    public function validatableBidangIds(): array
+    {
+        $ids = [];
+
+        if ($this->isKepalaBidang() && $this->bidang_id !== null) {
+            $ids[] = (int) $this->bidang_id;
+        }
+
+        if (Schema::hasTable('delegasi_kabid')) {
+            $delegatedIds = DelegasiKabid::query()
+                ->activeOn()
+                ->where('delegate_user_id', $this->id)
+                ->pluck('bidang_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $ids = array_values(array_unique(array_merge($ids, $delegatedIds)));
+        }
+
+        return $ids;
+    }
+
+    /** Bernilai true jika user adalah Kepala Bidang definitif atau Plt aktif di minimal satu bidang. */
+    public function isValidatorForAnyBidang(): bool
+    {
+        return $this->validatableBidangIds() !== [];
+    }
+
+    /** Memastikan Kepala Bidang / Plt aktif hanya dapat memvalidasi pengajuan dari bidang wewenangnya. */
     public function canValidateBidang(?int $bidangId): bool
     {
-        return $this->isKepalaBidang()
-            && $this->bidang_id !== null
-            && $bidangId !== null
-            && (int) $this->bidang_id === (int) $bidangId;
+        if ($bidangId === null) {
+            return false;
+        }
+
+        return in_array((int) $bidangId, $this->validatableBidangIds(), true);
     }
 
     public function roleLabel(): string

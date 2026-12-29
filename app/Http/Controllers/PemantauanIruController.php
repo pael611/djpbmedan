@@ -37,20 +37,39 @@ class PemantauanIruController extends Controller
             $data['bukti_paths'] = $storedBukti;
         }
 
-        if ($request->user()->isPrivileged()) {
+        $user = $request->user();
+        $isKabid = $user->canValidateBidang($risiko->bidang_id);
+
+        if ($user->isPrivileged()) {
             $data['status_verifikasi'] = 'approved';
-            $data['diverifikasi_oleh'] = $request->user()->id;
+            $data['diverifikasi_oleh'] = $user->id;
             $data['diverifikasi_pada'] = now();
-        } else {
+        } elseif ($isKabid) {
             $data['status_verifikasi'] = 'pending';
+            $data['disetujui_kabid_oleh'] = $user->id;
+            $data['disetujui_kabid_pada'] = now();
+        } else {
+            $data['status_verifikasi'] = 'pending_kabid';
         }
 
         unset($data['bulan'], $data['triwulan'], $data['tahun'], $data['bukti_iru']);
-        $indikatorRisiko->pemantauanIru()->create($data);
+        $createdIru = $indikatorRisiko->pemantauanIru()->create($data);
 
-        return back()->with('success', $request->user()->isPrivileged()
-            ? 'Nilai aktual IRU berhasil dicatat dan disetujui.'
-            : 'Nilai aktual IRU berhasil dikirim dan menunggu persetujuan Admin.');
+        RiwayatPerubahan::catat(
+            modelType: 'pemantauan_iru',
+            modelId: $createdIru->id,
+            aksi: 'created',
+            risikoId: $risiko->id,
+            ringkasan: "Pelaporan Nilai Aktual IRU ({$indikatorRisiko->nama_indikator})",
+            dataSesudah: $createdIru->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']),
+            dilakukanOleh: $user->id
+        );
+
+        return back()->with('success', match (true) {
+            $user->isPrivileged() => 'Nilai aktual IRU berhasil dicatat dan disetujui.',
+            $isKabid => 'Nilai aktual IRU berhasil dikirim dan diteruskan ke Admin untuk final approval.',
+            default => 'Nilai aktual IRU berhasil dikirim dan menunggu validasi Kepala Bidang.',
+        });
     }
 
     public function update(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
@@ -72,7 +91,7 @@ class PemantauanIruController extends Controller
 
         if ($request->user()->isPrivileged()) {
             $sebelum = $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'catatan', 'catatan_evaluasi', 'status_verifikasi']);
-            $buktiPathLama = $pemantauanIru->bukti_path;
+            $buktiLama = $pemantauanIru->semuaBuktiPaths();
             $pemantauanIru->update($data);
 
             RiwayatPerubahan::catat(
@@ -86,8 +105,10 @@ class PemantauanIruController extends Controller
                 dilakukanOleh: $request->user()->id
             );
 
-            if (isset($data['bukti_path']) && $buktiPathLama && $buktiPathLama !== $data['bukti_path']) {
-                Storage::disk('local')->delete($buktiPathLama);
+            if (isset($data['bukti_paths'])) {
+                foreach (array_diff($buktiLama, $data['bukti_paths']) as $oldPath) {
+                    Storage::disk('local')->delete($oldPath);
+                }
             }
 
             return back()->with('success', 'Nilai aktual IRU diperbarui.');
@@ -98,11 +119,14 @@ class PemantauanIruController extends Controller
         return back()->with('success', 'Perubahan nilai aktual IRU diajukan untuk persetujuan Admin atau SKKI.');
     }
 
-    /** Validasi (Setuju / Tolak) laporan nilai aktual IRU dari bidang. */
+    /** Validasi berjenjang (Kepala Bidang/Plt -> Admin/SKKI) laporan nilai aktual IRU dari bidang. */
     public function verify(Request $request, PemantauanIru $pemantauanIru): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->isPrivileged(), 403);
+        $pemantauanIru->loadMissing('indikatorRisiko.risiko');
+        $bolehKabid = $user->canValidateBidang($pemantauanIru->indikatorRisiko?->risiko?->bidang_id);
+
+        abort_unless($user->canApproveRiskSubstantive() || $bolehKabid, 403);
         abort_if(
             $pemantauanIru->user_id !== null && (int) $pemantauanIru->user_id === (int) $user->id,
             403,
@@ -116,6 +140,77 @@ class PemantauanIruController extends Controller
             'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak laporan IRU.',
         ]);
 
+        // Tahap 1: Validasi Kepala Bidang / Plt aktif (pending_kabid -> pending atau rejected)
+        if ($bolehKabid && ! $user->canApproveRiskSubstantive()) {
+            $pesan = DB::transaction(function () use ($pemantauanIru, $user, $data): string {
+                $locked = PemantauanIru::query()
+                    ->with('indikatorRisiko')
+                    ->lockForUpdate()
+                    ->findOrFail($pemantauanIru->id);
+
+                abort_if(
+                    $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                    403,
+                    'Anda tidak dapat memvalidasi laporan IRU yang Anda ajukan sendiri.'
+                );
+                abort_unless(
+                    $locked->status_verifikasi === 'pending_kabid',
+                    422,
+                    'Hanya laporan IRU yang menunggu validasi Kepala Bidang yang dapat diproses.'
+                );
+
+                $sebelum = $locked->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']);
+
+                if ($data['status_verifikasi'] === 'approved') {
+                    $locked->update([
+                        'status_verifikasi' => 'pending',
+                        'disetujui_kabid_oleh' => $user->id,
+                        'disetujui_kabid_pada' => now(),
+                        'catatan_kabid' => null,
+                        'catatan_verifikasi' => null,
+                    ]);
+
+                    RiwayatPerubahan::catat(
+                        modelType: 'pemantauan_iru',
+                        modelId: $locked->id,
+                        aksi: 'kabid_approved',
+                        risikoId: $locked->indikatorRisiko->risiko_id,
+                        ringkasan: "Validasi Kepala Bidang: Laporan Aktual IRU ({$locked->indikatorRisiko->nama_indikator}) diteruskan ke Admin",
+                        dataSebelum: $sebelum,
+                        dataSesudah: $locked->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']),
+                        dilakukanOleh: $user->id
+                    );
+
+                    return 'Laporan nilai aktual IRU divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.';
+                }
+
+                $catatan = trim((string) ($data['catatan_verifikasi'] ?? ''));
+                $locked->update([
+                    'status_verifikasi' => 'rejected',
+                    'diverifikasi_oleh' => $user->id,
+                    'diverifikasi_pada' => now(),
+                    'catatan_verifikasi' => $catatan,
+                    'catatan_kabid' => $catatan,
+                ]);
+
+                RiwayatPerubahan::catat(
+                    modelType: 'pemantauan_iru',
+                    modelId: $locked->id,
+                    aksi: 'kabid_rejected',
+                    risikoId: $locked->indikatorRisiko->risiko_id,
+                    ringkasan: "Penolakan Kepala Bidang: Laporan Aktual IRU ({$locked->indikatorRisiko->nama_indikator})",
+                    dataSebelum: $sebelum,
+                    alasan: $catatan,
+                    dilakukanOleh: $user->id
+                );
+
+                return 'Laporan nilai aktual IRU ditolak Kepala Bidang beserta alasan penolakan.';
+            });
+
+            return back()->with('success', $pesan);
+        }
+
+        // Tahap 2: Final Approval Admin / SKKI (wajib sudah lolos validasi Kepala Bidang)
         $pesan = DB::transaction(function () use ($pemantauanIru, $user, $data): string {
             $locked = PemantauanIru::query()
                 ->with('indikatorRisiko')
@@ -130,7 +225,7 @@ class PemantauanIruController extends Controller
             abort_unless(
                 $locked->status_verifikasi === 'pending',
                 422,
-                'Hanya laporan IRU yang menunggu verifikasi yang dapat diproses.'
+                'Laporan IRU harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
             );
 
             $sebelum = $locked->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']);
@@ -152,10 +247,21 @@ class PemantauanIruController extends Controller
                     alasan: $data['catatan_verifikasi'] ?? null,
                     dilakukanOleh: $user->id
                 );
+            } elseif ($data['status_verifikasi'] === 'approved') {
+                RiwayatPerubahan::catat(
+                    modelType: 'pemantauan_iru',
+                    modelId: $locked->id,
+                    aksi: 'approved',
+                    risikoId: $locked->indikatorRisiko->risiko_id,
+                    ringkasan: "Persetujuan Final Admin: Laporan Aktual IRU ({$locked->indikatorRisiko->nama_indikator})",
+                    dataSebelum: $sebelum,
+                    dataSesudah: $locked->only(['tanggal_pengukuran', 'nilai_aktual', 'status_verifikasi']),
+                    dilakukanOleh: $user->id
+                );
             }
 
             return $data['status_verifikasi'] === 'approved'
-                ? 'Laporan nilai aktual IRU disetujui.'
+                ? 'Laporan nilai aktual IRU disetujui (final).'
                 : 'Laporan nilai aktual IRU ditolak beserta alasan penolakan.';
         });
 
@@ -175,7 +281,7 @@ class PemantauanIruController extends Controller
 
         $sebelum = $pemantauanIru->only(['tanggal_pengukuran', 'nilai_aktual', 'catatan', 'catatan_evaluasi', 'status_verifikasi', 'catatan_verifikasi']);
         $alasanSebelumnya = $pemantauanIru->catatan_verifikasi;
-        $buktiPathLama = $pemantauanIru->bukti_path;
+        $buktiLama = $pemantauanIru->semuaBuktiPaths();
 
         if ($request->hasFile('bukti_iru')) {
             $storedBukti = $this->storeEvidenceList($request->file('bukti_iru'));
@@ -183,7 +289,9 @@ class PemantauanIruController extends Controller
             $data['bukti_paths'] = $storedBukti;
         }
 
-        $data['status_verifikasi'] = 'pending';
+        $data['status_verifikasi'] = $request->user()->canValidateBidang($indikatorRisiko->risiko->bidang_id)
+            ? 'pending'
+            : 'pending_kabid';
         $data['diverifikasi_oleh'] = null;
         $data['diverifikasi_pada'] = null;
         $data['catatan_verifikasi'] = null;
@@ -201,8 +309,10 @@ class PemantauanIruController extends Controller
             dilakukanOleh: $request->user()->id
         );
 
-        if (isset($data['bukti_path']) && $buktiPathLama && $buktiPathLama !== $data['bukti_path']) {
-            Storage::disk('local')->delete($buktiPathLama);
+        if (isset($data['bukti_paths'])) {
+            foreach (array_diff($buktiLama, $data['bukti_paths']) as $oldPath) {
+                Storage::disk('local')->delete($oldPath);
+            }
         }
 
         return back()->with('success', 'Perbaikan laporan aktual IRU berhasil diajukan ulang untuk validasi.');

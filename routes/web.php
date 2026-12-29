@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdendumPiagamController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DelegasiKabidController;
 use App\Http\Controllers\EvaluasiBulananController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FormulirMitigasiController;
@@ -32,8 +33,18 @@ Route::middleware('auth')->group(function () {
         ->name('persetujuan.approve');
     Route::post('/persetujuan-perubahan/{permintaanPersetujuan}/reject', [PermintaanPersetujuanController::class, 'reject'])
         ->name('persetujuan.reject');
+    Route::post('/persetujuan-perubahan/batch-verify', [PermintaanPersetujuanController::class, 'batchVerify'])
+        ->name('persetujuan.batch-verify');
     Route::get('/persetujuan-perubahan/{permintaanPersetujuan}/bukti', [PermintaanPersetujuanController::class, 'evidence'])
         ->name('persetujuan.evidence');
+
+    // Delegasi Plt Kepala Bidang (pengelola sistem)
+    Route::get('/delegasi-kabid', [DelegasiKabidController::class, 'index'])
+        ->middleware('role.dashboard')->name('delegasi-kabid.index');
+    Route::post('/delegasi-kabid', [DelegasiKabidController::class, 'store'])
+        ->middleware('role.dashboard')->name('delegasi-kabid.store');
+    Route::post('/delegasi-kabid/{delegasiKabid}/nonaktifkan', [DelegasiKabidController::class, 'deactivate'])
+        ->middleware('role.dashboard')->name('delegasi-kabid.deactivate');
 
     // Dashboard Master: hanya ADMIN & SKKI (alias middleware: role.dashboard)
     Route::get('/dashboard', [DashboardController::class, 'index'])

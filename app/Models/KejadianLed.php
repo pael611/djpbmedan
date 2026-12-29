@@ -29,6 +29,9 @@ class KejadianLed extends Model
         'diverifikasi_oleh',
         'diverifikasi_pada',
         'catatan_verifikasi',
+        'disetujui_kabid_oleh',
+        'disetujui_kabid_pada',
+        'catatan_kabid',
     ];
 
     protected function casts(): array
@@ -38,6 +41,7 @@ class KejadianLed extends Model
             'dilaporkan_pada' => 'datetime',
             'kejadian_luar_biasa' => 'boolean',
             'diverifikasi_pada' => 'datetime',
+            'disetujui_kabid_pada' => 'datetime',
         ];
     }
 
@@ -54,6 +58,11 @@ class KejadianLed extends Model
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    public function disetujuiKabidOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_kabid_oleh');
     }
 
     public function terlambatDilaporkan(): bool

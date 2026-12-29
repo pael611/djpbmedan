@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PermintaanPersetujuanController extends Controller
@@ -23,58 +24,87 @@ class PermintaanPersetujuanController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->isPrivileged() || $user->isKepalaBidang(), 403);
+        $validatableBidangIds = $user->validatableBidangIds();
+        abort_unless($user->canApproveRiskSubstantive() || $validatableBidangIds !== [], 403);
 
-        if ($user->isKepalaBidang()) {
-            $bidangId = (int) $user->bidang_id;
-
+        if (! $user->canApproveRiskSubstantive()) {
             $pendingFormulir = FormulirMitigasi::query()
                 ->where('status_verifikasi', 'pending_kabid')
-                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
                 ->with(['risiko.bidang', 'pengisi'])
                 ->oldest()
                 ->paginate(20, ['*'], 'formulir_page');
 
             $pendingPlans = RencanaMitigasi::query()
                 ->where('status_verifikasi', 'pending_kabid')
-                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
                 ->with(['risiko.bidang', 'user'])
                 ->oldest()
                 ->paginate(20, ['*'], 'rencana_page');
 
             $pendingProgress = ProgresMitigasi::query()
                 ->where('status_verifikasi', 'pending_kabid')
-                ->whereHas('rencana.risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->whereHas('rencana.risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
                 ->with(['rencana.risiko.bidang', 'user'])
                 ->oldest()
                 ->paginate(20, ['*'], 'progres_page');
 
+            $pendingEvidence = KejadianLed::query()
+                ->where('status_verifikasi', 'pending_kabid')
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
+                ->with(['risiko.bidang', 'user'])
+                ->oldest('terjadi_pada')
+                ->paginate(20, ['*'], 'bukti_page');
+
+            $pendingIru = PemantauanIru::query()
+                ->where('status_verifikasi', 'pending_kabid')
+                ->whereHas('indikatorRisiko.risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
+                ->with(['indikatorRisiko.risiko.bidang', 'user'])
+                ->oldest('tanggal_pengukuran')
+                ->paginate(20, ['*'], 'iru_page');
+
+            $formulirIds = FormulirMitigasi::query()
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
+                ->pluck('id')
+                ->all();
             $rencanaIds = RencanaMitigasi::query()
-                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
                 ->pluck('id')
                 ->all();
             $progresIds = ProgresMitigasi::query()
-                ->whereHas('rencana.risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->whereHas('rencana.risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
+                ->pluck('id')
+                ->all();
+            $iruIds = PemantauanIru::query()
+                ->whereHas('indikatorRisiko.risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
+                ->pluck('id')
+                ->all();
+            $ledIds = KejadianLed::query()
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
                 ->pluck('id')
                 ->all();
 
             $permintaan = PermintaanPersetujuan::query()
                 ->with(['requester', 'reviewer', 'disetujuiKabidOleh'])
                 ->where('status', 'pending_kabid')
-                ->where(function ($q) use ($rencanaIds, $progresIds): void {
-                    $q->where(function ($rq) use ($rencanaIds): void {
+                ->where(function ($q) use ($formulirIds, $rencanaIds, $progresIds, $iruIds, $ledIds): void {
+                    $q->where(function ($fq) use ($formulirIds): void {
+                        $fq->where('subject_type', 'formulir_mitigasi')->whereIn('subject_id', $formulirIds ?: [-1]);
+                    })->orWhere(function ($rq) use ($rencanaIds): void {
                         $rq->where('subject_type', 'rencana')->whereIn('subject_id', $rencanaIds ?: [-1]);
                     })->orWhere(function ($pq) use ($progresIds): void {
                         $pq->where('subject_type', 'progres')->whereIn('subject_id', $progresIds ?: [-1]);
+                    })->orWhere(function ($iq) use ($iruIds): void {
+                        $iq->where('subject_type', 'pengukuran')->whereIn('subject_id', $iruIds ?: [-1]);
+                    })->orWhere(function ($lq) use ($ledIds): void {
+                        $lq->where('subject_type', 'kejadian')->whereIn('subject_id', $ledIds ?: [-1]);
                     });
                 })
                 ->latest()
                 ->paginate(30);
 
-            $pendingEvidence = new LengthAwarePaginator([], 0, 20, 1, ['pageName' => 'bukti_page']);
-            $pendingIru = new LengthAwarePaginator([], 0, 20, 1, ['pageName' => 'iru_page']);
             $riwayatTerbaru = RiwayatPerubahan::query()
-                ->whereHas('risiko', fn ($q) => $q->where('bidang_id', $bidangId))
+                ->whereHas('risiko', fn ($q) => $q->whereIn('bidang_id', $validatableBidangIds))
                 ->with(['pelaku', 'risiko.bidang'])
                 ->latest('terjadi_pada')
                 ->limit(25)
@@ -164,13 +194,13 @@ class PermintaanPersetujuanController extends Controller
         $requestRisk = $permintaanPersetujuan->subjectRisk();
 
         $bolehKabid = $user->canValidateBidang($requestRisk?->bidang_id)
-            && in_array($permintaanPersetujuan->subject_type, ['rencana', 'progres'], true);
+            && in_array($permintaanPersetujuan->subject_type, self::KABID_STAGE_SUBJECTS, true);
 
-        abort_unless($user->isPrivileged() || $bolehKabid, 403);
+        abort_unless($user->canApproveRiskSubstantive() || $bolehKabid, 403);
         abort_if((int) $permintaanPersetujuan->requested_by === (int) $user->id, 403);
 
-        // Tahap 1: Validasi Kepala Bidang (pending_kabid -> pending)
-        if ($user->isKepalaBidang()) {
+        // Tahap 1: Validasi Kepala Bidang / Plt aktif (pending_kabid -> pending)
+        if ($bolehKabid && ! $user->canApproveRiskSubstantive()) {
             $this->ensureStatus($permintaanPersetujuan, 'pending_kabid', 'Hanya permintaan yang menunggu validasi Kepala Bidang yang dapat diproses.');
 
             DB::transaction(function () use ($user, $permintaanPersetujuan, $requestRisk, $subject): void {
@@ -229,29 +259,27 @@ class PermintaanPersetujuanController extends Controller
 
         $localFilesLama = [];
         $publicFilesLama = [];
-        $localFileSubjectLama = null;
+        $localFilesSubjectLama = [];
         $publicFileSubjectLama = null;
-        if (($subject instanceof KejadianLed || $subject instanceof PemantauanIru) && $subject->bukti_path) {
-            $localFileSubjectLama = $subject->bukti_path;
-            $localFilesLama[] = $subject->bukti_path;
+        if ($subject instanceof KejadianLed && $subject->bukti_path) {
+            $localFilesSubjectLama = [$subject->bukti_path];
+            $localFilesLama = [$subject->bukti_path];
+        } elseif ($subject instanceof PemantauanIru) {
+            $localFilesSubjectLama = $subject->semuaBuktiPaths();
+            $localFilesLama = $localFilesSubjectLama;
         } elseif ($subject instanceof RencanaMitigasi) {
-            if ($subject->bukti_path) {
-                $localFileSubjectLama = $subject->bukti_path;
-                $localFilesLama[] = $subject->bukti_path;
-            }
+            $localFilesSubjectLama = $subject->semuaBuktiPaths();
+            $localFilesLama = $localFilesSubjectLama;
             foreach ($subject->progres as $progres) {
-                if ($progres->bukti_path) {
-                    $localFilesLama[] = $progres->bukti_path;
-                }
+                $localFilesLama = array_merge($localFilesLama, $progres->semuaBuktiPaths());
                 if ($progres->file_bukti) {
                     $publicFilesLama[] = $progres->file_bukti;
                 }
             }
+            $localFilesLama = array_values(array_unique($localFilesLama));
         } elseif ($subject instanceof ProgresMitigasi) {
-            if ($subject->bukti_path) {
-                $localFileSubjectLama = $subject->bukti_path;
-                $localFilesLama[] = $subject->bukti_path;
-            }
+            $localFilesSubjectLama = $subject->semuaBuktiPaths();
+            $localFilesLama = $localFilesSubjectLama;
             if ($subject->file_bukti) {
                 $publicFileSubjectLama = $subject->file_bukti;
                 $publicFilesLama[] = $subject->file_bukti;
@@ -299,12 +327,16 @@ class PermintaanPersetujuanController extends Controller
                     $payload['diverifikasi_oleh'] = null;
                     $payload['diverifikasi_pada'] = null;
                     $payload['catatan_verifikasi'] = null;
-                } elseif ($lockedSubject instanceof RencanaMitigasi || $lockedSubject instanceof ProgresMitigasi || $lockedSubject instanceof PemantauanIru) {
+                    if ($lockedRequest->disetujui_kabid_oleh) {
+                        $payload['disetujui_kabid_oleh'] = $lockedRequest->disetujui_kabid_oleh;
+                        $payload['disetujui_kabid_pada'] = $lockedRequest->disetujui_kabid_pada;
+                    }
+                } elseif ($lockedSubject instanceof FormulirMitigasi || $lockedSubject instanceof RencanaMitigasi || $lockedSubject instanceof ProgresMitigasi || $lockedSubject instanceof PemantauanIru) {
                     $payload['status_verifikasi'] = 'approved';
                     $payload['diverifikasi_oleh'] = $request->user()->id;
                     $payload['diverifikasi_pada'] = now();
                     $payload['catatan_verifikasi'] = null;
-                    if (($lockedSubject instanceof RencanaMitigasi || $lockedSubject instanceof ProgresMitigasi) && $lockedRequest->disetujui_kabid_oleh) {
+                    if ($lockedRequest->disetujui_kabid_oleh) {
                         $payload['disetujui_kabid_oleh'] = $lockedRequest->disetujui_kabid_oleh;
                         $payload['disetujui_kabid_pada'] = $lockedRequest->disetujui_kabid_pada;
                     }
@@ -341,25 +373,27 @@ class PermintaanPersetujuanController extends Controller
         if ($permintaanPersetujuan->action === 'delete') {
             Storage::disk('local')->delete($localFilesLama);
             Storage::disk('public')->delete($publicFilesLama);
-        } elseif ($permintaanPersetujuan->action === 'update') {
-            if (($subject instanceof KejadianLed || $subject instanceof PemantauanIru) && $localFileSubjectLama
-                && $subject->fresh()?->bukti_path !== $localFileSubjectLama) {
-                Storage::disk('local')->delete($localFileSubjectLama);
-            } elseif ($subject instanceof RencanaMitigasi && $localFileSubjectLama
-                && $subject->fresh()?->bukti_path !== $localFileSubjectLama) {
-                Storage::disk('local')->delete($localFileSubjectLama);
-            } elseif ($subject instanceof ProgresMitigasi) {
-                $fresh = $subject->fresh();
-                if ($localFileSubjectLama && $fresh?->bukti_path !== $localFileSubjectLama) {
-                    Storage::disk('local')->delete($localFileSubjectLama);
-                }
-                if ($publicFileSubjectLama && $fresh?->file_bukti !== $publicFileSubjectLama) {
-                    Storage::disk('public')->delete($publicFileSubjectLama);
-                }
+        } elseif ($permintaanPersetujuan->action === 'update' && $localFilesSubjectLama !== []) {
+            $fresh = $subject->fresh();
+            $localFilesBaru = match (true) {
+                $fresh instanceof PemantauanIru || $fresh instanceof RencanaMitigasi || $fresh instanceof ProgresMitigasi => $fresh->semuaBuktiPaths(),
+                $fresh instanceof KejadianLed && $fresh->bukti_path => [$fresh->bukti_path],
+                default => [],
+            };
+            foreach (array_diff($localFilesSubjectLama, $localFilesBaru) as $oldPath) {
+                Storage::disk('local')->delete($oldPath);
+            }
+            if ($fresh instanceof ProgresMitigasi && $publicFileSubjectLama && $fresh->file_bukti !== $publicFileSubjectLama) {
+                Storage::disk('public')->delete($publicFileSubjectLama);
             }
         }
 
-        if ($subject instanceof RencanaMitigasi && $requestRisk) {
+        if ($subject instanceof FormulirMitigasi) {
+            app(MitigasiSyncService::class)->syncFromFormulirToRencana(
+                $subject->fresh(),
+                $request->user()->id
+            );
+        } elseif ($subject instanceof RencanaMitigasi && $requestRisk) {
             app(MitigasiSyncService::class)->syncFromRencanaToFormulir(
                 $requestRisk,
                 $request->user()->id,
@@ -375,12 +409,13 @@ class PermintaanPersetujuanController extends Controller
         $user = $request->user();
         $requestRisk = $permintaanPersetujuan->subjectRisk();
         $bolehKabid = $user->canValidateBidang($requestRisk?->bidang_id)
-            && in_array($permintaanPersetujuan->subject_type, ['rencana', 'progres'], true);
+            && in_array($permintaanPersetujuan->subject_type, self::KABID_STAGE_SUBJECTS, true);
+        $isKabidStage = $bolehKabid && ! $user->canApproveRiskSubstantive();
 
-        abort_unless($user->isPrivileged() || $bolehKabid, 403);
+        abort_unless($user->canApproveRiskSubstantive() || $bolehKabid, 403);
         abort_if((int) $permintaanPersetujuan->requested_by === (int) $user->id, 403);
 
-        $expectedStatus = $user->isKepalaBidang() ? 'pending_kabid' : 'pending';
+        $expectedStatus = $isKabidStage ? 'pending_kabid' : 'pending';
         $this->ensureStatus($permintaanPersetujuan, $expectedStatus, 'Permintaan ini tidak dapat ditolak pada tahap saat ini.');
 
         $data = $request->validate([
@@ -389,7 +424,7 @@ class PermintaanPersetujuanController extends Controller
             'review_note.required' => 'Alasan penolakan wajib diisi.',
         ]);
 
-        DB::transaction(function () use ($user, $permintaanPersetujuan, $data, $requestRisk, $expectedStatus): void {
+        DB::transaction(function () use ($user, $permintaanPersetujuan, $data, $requestRisk, $expectedStatus, $isKabidStage): void {
             $lockedRequest = PermintaanPersetujuan::query()
                 ->lockForUpdate()
                 ->findOrFail($permintaanPersetujuan->id);
@@ -401,7 +436,7 @@ class PermintaanPersetujuanController extends Controller
                 'reviewed_at' => now(),
                 'review_note' => $data['review_note'],
             ];
-            if ($user->isKepalaBidang()) {
+            if ($isKabidStage) {
                 $updatePayload['catatan_kabid'] = $data['review_note'];
             }
 
@@ -418,9 +453,9 @@ class PermintaanPersetujuanController extends Controller
             RiwayatPerubahan::catat(
                 modelType: $lockedRequest->subject_type,
                 modelId: $lockedRequest->subject_id,
-                aksi: $user->isKepalaBidang() ? 'kabid_rejected' : 'rejected',
+                aksi: $isKabidStage ? 'kabid_rejected' : 'rejected',
                 risikoId: $requestRisk?->id,
-                ringkasan: ($user->isKepalaBidang() ? 'Penolakan Kepala Bidang' : 'Penolakan permintaan') . " ({$lockedRequest->action}): {$lockedRequest->subjectDescription()}",
+                ringkasan: ($isKabidStage ? 'Penolakan Kepala Bidang' : 'Penolakan permintaan') . " ({$lockedRequest->action}): {$lockedRequest->subjectDescription()}",
                 dataSebelum: $logSebelum,
                 dataSesudah: $logUsulan,
                 alasan: $data['review_note'],
@@ -429,9 +464,14 @@ class PermintaanPersetujuanController extends Controller
         });
 
         $subject = $permintaanPersetujuan->subject();
-        if (isset($permintaanPersetujuan->payload['bukti_path'])
-            && $permintaanPersetujuan->payload['bukti_path'] !== $subject?->bukti_path) {
-            Storage::disk('local')->delete($permintaanPersetujuan->payload['bukti_path']);
+        $subjectPaths = match (true) {
+            $subject instanceof PemantauanIru || $subject instanceof RencanaMitigasi || $subject instanceof ProgresMitigasi => $subject->semuaBuktiPaths(),
+            $subject instanceof KejadianLed && $subject->bukti_path => [$subject->bukti_path],
+            default => [],
+        };
+        $payloadPaths = $this->extractPayloadBuktiPaths($permintaanPersetujuan->payload ?? []);
+        foreach (array_diff($payloadPaths, $subjectPaths) as $unusedPath) {
+            Storage::disk('local')->delete($unusedPath);
         }
         if ($subject instanceof ProgresMitigasi
             && isset($permintaanPersetujuan->payload['file_bukti'])
@@ -439,7 +479,7 @@ class PermintaanPersetujuanController extends Controller
             Storage::disk('public')->delete($permintaanPersetujuan->payload['file_bukti']);
         }
 
-        return back()->with('success', $user->isKepalaBidang()
+        return back()->with('success', $isKabidStage
             ? 'Permintaan perubahan ditolak Kepala Bidang beserta alasan penolakan.'
             : 'Permintaan perubahan ditolak beserta alasan penolakan.');
     }
@@ -456,10 +496,151 @@ class PermintaanPersetujuanController extends Controller
             403
         );
         abort_unless($permintaanPersetujuan->action === 'update', 404);
-        $path = $permintaanPersetujuan->payload['bukti_path'] ?? null;
-        abort_unless(is_string($path), 404);
+        $paths = $this->extractPayloadBuktiPaths($permintaanPersetujuan->payload ?? []);
+        $index = max(0, (int) $request->query('index', 0));
+        $path = $paths[$index] ?? null;
+        abort_unless(is_string($path) && Storage::disk('local')->exists($path), 404);
 
         return response()->download(Storage::disk('local')->path($path));
+    }
+
+    /** Verifikasi massal (batch approve/reject) oleh Kepala Bidang/Plt atau Admin/SKKI. */
+    public function batchVerify(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $isAdminStage = $user->canApproveRiskSubstantive();
+        abort_unless($isAdminStage || $user->isValidatorForAnyBidang(), 403);
+
+        $data = $request->validate([
+            'subject_type' => ['required', Rule::in(['formulir_mitigasi', 'rencana', 'progres', 'pengukuran', 'kejadian'])],
+            'ids' => ['required', 'array', 'min:1', 'max:50'],
+            'ids.*' => ['integer'],
+            'status_verifikasi' => ['required', Rule::in(['approved', 'rejected'])],
+            'catatan_verifikasi' => ['required_if:status_verifikasi,rejected', 'nullable', 'string', 'max:2000'],
+        ], [
+            'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak pengajuan secara massal.',
+        ]);
+
+        $modelMap = [
+            'formulir_mitigasi' => FormulirMitigasi::class,
+            'rencana' => RencanaMitigasi::class,
+            'progres' => ProgresMitigasi::class,
+            'pengukuran' => PemantauanIru::class,
+            'kejadian' => KejadianLed::class,
+        ];
+        $modelClass = $modelMap[$data['subject_type']];
+        $expectedStatus = $isAdminStage ? 'pending' : 'pending_kabid';
+        $berhasil = 0;
+        $dilewati = 0;
+
+        DB::transaction(function () use ($modelClass, $data, $user, $isAdminStage, $expectedStatus, &$berhasil, &$dilewati): void {
+            $records = $modelClass::query()
+                ->whereIn('id', array_unique($data['ids']))
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($records as $record) {
+                $risiko = match (true) {
+                    $record instanceof ProgresMitigasi => $record->rencana?->risiko,
+                    $record instanceof PemantauanIru => $record->indikatorRisiko?->risiko,
+                    default => $record->risiko,
+                };
+
+                if (! $isAdminStage && ! $user->canValidateBidang($risiko?->bidang_id)) {
+                    $dilewati++;
+                    continue;
+                }
+
+                $ownerId = $record instanceof FormulirMitigasi ? $record->diisi_oleh : $record->user_id;
+                if ($ownerId !== null && (int) $ownerId === (int) $user->id) {
+                    $dilewati++;
+                    continue;
+                }
+
+                if ($record->status_verifikasi !== $expectedStatus) {
+                    $dilewati++;
+                    continue;
+                }
+
+                if ($record instanceof KejadianLed && ! $record->bukti_path) {
+                    $dilewati++;
+                    continue;
+                }
+
+                $catatan = $data['status_verifikasi'] === 'rejected'
+                    ? trim((string) ($data['catatan_verifikasi'] ?? ''))
+                    : null;
+
+                if (! $isAdminStage && $data['status_verifikasi'] === 'approved') {
+                    $record->update([
+                        'status_verifikasi' => 'pending',
+                        'disetujui_kabid_oleh' => $user->id,
+                        'disetujui_kabid_pada' => now(),
+                        'catatan_kabid' => null,
+                        'catatan_verifikasi' => null,
+                    ]);
+                    $aksi = 'kabid_approved';
+                } elseif (! $isAdminStage) {
+                    $record->update([
+                        'status_verifikasi' => 'rejected',
+                        'diverifikasi_oleh' => $user->id,
+                        'diverifikasi_pada' => now(),
+                        'catatan_verifikasi' => $catatan,
+                        'catatan_kabid' => $catatan,
+                    ]);
+                    $aksi = 'kabid_rejected';
+                } else {
+                    $record->update([
+                        'status_verifikasi' => $data['status_verifikasi'],
+                        'diverifikasi_oleh' => $user->id,
+                        'diverifikasi_pada' => now(),
+                        'catatan_verifikasi' => $catatan,
+                    ]);
+                    $aksi = $data['status_verifikasi'];
+                }
+
+                if ($isAdminStage && $data['status_verifikasi'] === 'approved') {
+                    if ($record instanceof FormulirMitigasi) {
+                        app(MitigasiSyncService::class)->syncFromFormulirToRencana($record->fresh(), $user->id);
+                    } elseif ($record instanceof RencanaMitigasi && $risiko) {
+                        app(MitigasiSyncService::class)->syncFromRencanaToFormulir($risiko, $user->id, true);
+                    }
+                }
+
+                RiwayatPerubahan::catat(
+                    modelType: $data['subject_type'],
+                    modelId: $record->id,
+                    aksi: $aksi,
+                    risikoId: $risiko?->id,
+                    ringkasan: "Verifikasi Massal ({$aksi}): {$data['subject_type']} #{$record->id}",
+                    alasan: $catatan,
+                    dilakukanOleh: $user->id
+                );
+
+                $berhasil++;
+            }
+        });
+
+        return back()->with('success', "Verifikasi massal selesai: {$berhasil} data diproses, {$dilewati} dilewati.");
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<int, string>
+     */
+    private function extractPayloadBuktiPaths(array $payload): array
+    {
+        $paths = is_array($payload['bukti_paths'] ?? null)
+            ? array_values(array_filter($payload['bukti_paths'], fn ($p) => is_string($p) && $p !== ''))
+            : [];
+
+        if ($paths !== []) {
+            return $paths;
+        }
+
+        return is_string($payload['bukti_path'] ?? null) && $payload['bukti_path'] !== ''
+            ? [$payload['bukti_path']]
+            : [];
     }
 
     /**

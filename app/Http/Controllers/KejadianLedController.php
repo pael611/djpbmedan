@@ -19,12 +19,23 @@ class KejadianLedController extends Controller
         $data = $this->validatedData($request, ! $request->user()->isPrivileged());
         $data['user_id'] = $request->user()->id;
 
-        if ($request->user()->isPrivileged()) {
+        $user = $request->user();
+        $isKabid = $user->canValidateBidang($risiko->bidang_id);
+
+        if ($user->isPrivileged()) {
             $data['status_verifikasi'] = 'approved';
-            $data['diverifikasi_oleh'] = $request->user()->id;
+            $data['diverifikasi_oleh'] = $user->id;
             $data['diverifikasi_pada'] = now();
-        } else {
+        } elseif ($isKabid) {
             $data['status_verifikasi'] = 'pending';
+            $data['disetujui_kabid_oleh'] = $user->id;
+            $data['disetujui_kabid_pada'] = now();
+            $data['diverifikasi_oleh'] = null;
+            $data['diverifikasi_pada'] = null;
+        } else {
+            $data['status_verifikasi'] = 'pending_kabid';
+            $data['disetujui_kabid_oleh'] = null;
+            $data['disetujui_kabid_pada'] = null;
             $data['diverifikasi_oleh'] = null;
             $data['diverifikasi_pada'] = null;
         }
@@ -33,11 +44,23 @@ class KejadianLedController extends Controller
         }
 
         unset($data['bukti_kejadian']);
-        $risiko->kejadianLed()->create($data);
+        $createdLed = $risiko->kejadianLed()->create($data);
 
-        return back()->with('success', $request->user()->isPrivileged()
-            ? 'Kejadian LED berhasil dicatat dan disetujui.'
-            : 'Kejadian LED berhasil dicatat dan menunggu verifikasi Admin.');
+        RiwayatPerubahan::catat(
+            modelType: 'kejadian_led',
+            modelId: $createdLed->id,
+            aksi: 'created',
+            risikoId: $risiko->id,
+            ringkasan: "Pencatatan Kejadian LED #{$createdLed->id}",
+            dataSesudah: $createdLed->only(['terjadi_pada', 'uraian_kejadian', 'status_verifikasi']),
+            dilakukanOleh: $user->id
+        );
+
+        return back()->with('success', match (true) {
+            $user->isPrivileged() => 'Kejadian LED berhasil dicatat dan disetujui.',
+            $isKabid => 'Kejadian LED berhasil dicatat dan diteruskan ke Admin untuk final approval.',
+            default => 'Kejadian LED berhasil dicatat dan menunggu validasi Kepala Bidang.',
+        });
     }
 
     public function update(Request $request, KejadianLed $kejadianLed): RedirectResponse
@@ -118,7 +141,10 @@ class KejadianLedController extends Controller
     public function verify(Request $request, KejadianLed $kejadianLed): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->isPrivileged(), 403);
+        $kejadianLed->loadMissing('risiko');
+        $bolehKabid = $user->canValidateBidang($kejadianLed->risiko?->bidang_id);
+
+        abort_unless($user->canApproveRiskSubstantive() || $bolehKabid, 403);
         abort_if(
             $kejadianLed->user_id !== null && (int) $kejadianLed->user_id === (int) $user->id,
             403,
@@ -132,6 +158,77 @@ class KejadianLedController extends Controller
             'catatan_verifikasi.required_if' => 'Alasan penolakan wajib diisi saat menolak bukti kejadian.',
         ]);
 
+        // Tahap 1: Validasi Kepala Bidang / Plt aktif (pending_kabid -> pending atau rejected)
+        if ($bolehKabid && ! $user->canApproveRiskSubstantive()) {
+            $pesan = DB::transaction(function () use ($kejadianLed, $user, $data): string {
+                $locked = KejadianLed::query()
+                    ->lockForUpdate()
+                    ->findOrFail($kejadianLed->id);
+
+                abort_if(
+                    $locked->user_id !== null && (int) $locked->user_id === (int) $user->id,
+                    403,
+                    'Anda tidak dapat memvalidasi kejadian LED yang Anda ajukan sendiri.'
+                );
+                abort_unless($locked->bukti_path, 422, 'Bukti kejadian LED wajib tersedia sebelum diverifikasi.');
+                abort_unless(
+                    $locked->status_verifikasi === 'pending_kabid',
+                    422,
+                    'Hanya kejadian LED yang menunggu validasi Kepala Bidang yang dapat diproses.'
+                );
+
+                $sebelum = $locked->only(['terjadi_pada', 'uraian_kejadian', 'status_verifikasi']);
+
+                if ($data['status_verifikasi'] === 'approved') {
+                    $locked->update([
+                        'status_verifikasi' => 'pending',
+                        'disetujui_kabid_oleh' => $user->id,
+                        'disetujui_kabid_pada' => now(),
+                        'catatan_kabid' => null,
+                        'catatan_verifikasi' => null,
+                    ]);
+
+                    RiwayatPerubahan::catat(
+                        modelType: 'kejadian_led',
+                        modelId: $locked->id,
+                        aksi: 'kabid_approved',
+                        risikoId: $locked->risiko_id,
+                        ringkasan: "Validasi Kepala Bidang: Kejadian LED #{$locked->id} diteruskan ke Admin",
+                        dataSebelum: $sebelum,
+                        dataSesudah: $locked->only(['terjadi_pada', 'uraian_kejadian', 'status_verifikasi']),
+                        dilakukanOleh: $user->id
+                    );
+
+                    return 'Kejadian LED divalidasi Kepala Bidang dan diteruskan ke Admin untuk final approval.';
+                }
+
+                $catatan = trim((string) ($data['catatan_verifikasi'] ?? ''));
+                $locked->update([
+                    'status_verifikasi' => 'rejected',
+                    'catatan_verifikasi' => $catatan,
+                    'catatan_kabid' => $catatan,
+                    'diverifikasi_oleh' => $user->id,
+                    'diverifikasi_pada' => now(),
+                ]);
+
+                RiwayatPerubahan::catat(
+                    modelType: 'kejadian_led',
+                    modelId: $locked->id,
+                    aksi: 'kabid_rejected',
+                    risikoId: $locked->risiko_id,
+                    ringkasan: "Penolakan Kepala Bidang: Kejadian LED #{$locked->id}",
+                    dataSebelum: $sebelum,
+                    alasan: $catatan,
+                    dilakukanOleh: $user->id
+                );
+
+                return 'Kejadian LED ditolak Kepala Bidang beserta alasan penolakan.';
+            });
+
+            return back()->with('success', $pesan);
+        }
+
+        // Tahap 2: Final Approval Admin / SKKI (wajib sudah lolos validasi Kepala Bidang)
         $pesan = DB::transaction(function () use ($kejadianLed, $user, $data): string {
             $locked = KejadianLed::query()
                 ->lockForUpdate()
@@ -146,7 +243,7 @@ class KejadianLedController extends Controller
             abort_unless(
                 $locked->status_verifikasi === 'pending',
                 422,
-                'Hanya kejadian LED yang menunggu verifikasi yang dapat diproses.'
+                'Kejadian LED harus divalidasi Kepala Bidang terlebih dahulu sebelum final approval Admin.'
             );
 
             $sebelum = $locked->only(['terjadi_pada', 'uraian_kejadian', 'status_verifikasi']);
@@ -168,10 +265,21 @@ class KejadianLedController extends Controller
                     alasan: $data['catatan_verifikasi'] ?? null,
                     dilakukanOleh: $user->id
                 );
+            } elseif ($data['status_verifikasi'] === 'approved') {
+                RiwayatPerubahan::catat(
+                    modelType: 'kejadian_led',
+                    modelId: $locked->id,
+                    aksi: 'approved',
+                    risikoId: $locked->risiko_id,
+                    ringkasan: "Persetujuan Final Admin: Kejadian LED #{$locked->id}",
+                    dataSebelum: $sebelum,
+                    dataSesudah: $locked->only(['terjadi_pada', 'uraian_kejadian', 'status_verifikasi']),
+                    dilakukanOleh: $user->id
+                );
             }
 
             return $data['status_verifikasi'] === 'approved'
-                ? 'Bukti kejadian disetujui.'
+                ? 'Bukti kejadian disetujui (final).'
                 : 'Bukti kejadian ditolak beserta alasan penolakan.';
         });
 

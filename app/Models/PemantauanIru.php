@@ -33,6 +33,9 @@ class PemantauanIru extends Model
         'diverifikasi_oleh',
         'diverifikasi_pada',
         'catatan_verifikasi',
+        'disetujui_kabid_oleh',
+        'disetujui_kabid_pada',
+        'catatan_kabid',
     ];
 
     protected function casts(): array
@@ -41,6 +44,7 @@ class PemantauanIru extends Model
             'tanggal_pengukuran' => 'date',
             'nilai_aktual' => 'decimal:4',
             'diverifikasi_pada' => 'datetime',
+            'disetujui_kabid_pada' => 'datetime',
             'bukti_paths' => 'array',
         ];
     }
@@ -58,6 +62,11 @@ class PemantauanIru extends Model
     public function diverifikasiOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    public function disetujuiKabidOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_kabid_oleh');
     }
 
     /**

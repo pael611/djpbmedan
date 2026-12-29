@@ -195,7 +195,15 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $measurement = $indikator->pemantauanIru()->firstOrFail();
-        $this->assertSame('pending', $measurement->status_verifikasi);
+        $this->assertSame('pending_kabid', $measurement->status_verifikasi);
+        $kabid = User::factory()->create([
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $risiko->bidang_id,
+        ]);
+        $this->actingAs($kabid)->post(route('pemantauan-iru.verify', $measurement), [
+            'status_verifikasi' => 'approved',
+        ])->assertRedirect();
+        $this->assertSame('pending', $measurement->fresh()->status_verifikasi);
         $admin = User::create([
             'name' => 'Admin IRU',
             'username' => 'admin-waspada-verify',
@@ -316,8 +324,20 @@ class IruLedMonitoringTest extends TestCase
             ->assertRedirect();
 
         $event = $risiko->kejadianLed()->firstOrFail();
-        $this->assertSame('pending', $event->status_verifikasi);
+        $this->assertSame('pending_kabid', $event->status_verifikasi);
+        $this->assertNull($event->disetujui_kabid_oleh);
         $this->assertNull($event->diverifikasi_oleh);
+
+        $kabid = User::factory()->create([
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $risiko->bidang_id,
+        ]);
+        $this->actingAs($kabid)
+            ->post(route('kejadian-led.verify', $event), [
+                'status_verifikasi' => 'approved',
+            ])
+            ->assertRedirect();
+        $this->assertSame('pending', $event->fresh()->status_verifikasi);
 
         $admin = $this->adminUser();
         $this->actingAs($admin)
@@ -544,7 +564,17 @@ class IruLedMonitoringTest extends TestCase
             'password' => 'password',
             'role' => 'SKKI',
         ]);
+        $kabid = User::factory()->create([
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $risiko->bidang_id,
+        ]);
         $request = PermintaanPersetujuan::query()->firstOrFail();
+        $this->assertSame('pending_kabid', $request->status);
+
+        $this->actingAs($kabid)
+            ->post(route('persetujuan.approve', $request))
+            ->assertRedirect();
+        $this->assertSame('pending', $request->fresh()->status);
 
         $this->actingAs($admin)
             ->post(route('persetujuan.approve', $request))
@@ -564,7 +594,12 @@ class IruLedMonitoringTest extends TestCase
             ->delete(route('pemantauan-iru.destroy', $measurement))
             ->assertRedirect();
         $this->assertDatabaseHas('pemantauan_iru', ['id' => $measurement->id]);
-        $deleteRequest = PermintaanPersetujuan::query()->where('status', 'pending')->firstOrFail();
+        $deleteRequest = PermintaanPersetujuan::query()->where('status', 'pending_kabid')->firstOrFail();
+        $this->actingAs($kabid)
+            ->post(route('persetujuan.approve', $deleteRequest))
+            ->assertRedirect();
+        $this->assertSame('pending', $deleteRequest->fresh()->status);
+
         $this->actingAs($admin)
             ->post(route('persetujuan.approve', $deleteRequest))
             ->assertRedirect();
