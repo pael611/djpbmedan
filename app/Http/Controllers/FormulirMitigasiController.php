@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bidang;
 use App\Models\FormulirMitigasi;
+use App\Models\PermintaanPersetujuan;
 use App\Models\Risiko;
 use App\Models\RiwayatPerubahan;
 use App\Services\MitigasiSyncService;
@@ -62,6 +63,24 @@ class FormulirMitigasiController extends Controller
             };
         })->values();
 
+        $formulirIds = $daftarRisiko
+            ->map(fn (Risiko $r) => $r->formulirMitigasi?->id)
+            ->filter()
+            ->values()
+            ->all();
+
+        $permintaanFormulirMap = $formulirIds === []
+            ? []
+            : PermintaanPersetujuan::query()
+                ->with(['requester', 'disetujuiKabidOleh', 'reviewer'])
+                ->where('subject_type', 'formulir_mitigasi')
+                ->whereIn('subject_id', $formulirIds)
+                ->latest('id')
+                ->get()
+                ->groupBy('subject_id')
+                ->map(fn ($group) => $group->first())
+                ->all();
+
         return view('formulir_mitigasi.index', [
             'tahun' => $tahun,
             'bidangId' => $bidangId,
@@ -70,6 +89,7 @@ class FormulirMitigasiController extends Controller
             'daftarRisiko' => $daftarRisiko,
             'ringkasan' => $ringkasan,
             'opsiMitigasiList' => FormulirMitigasi::OPSI_MITIGASI,
+            'permintaanFormulirMap' => $permintaanFormulirMap,
         ]);
     }
 

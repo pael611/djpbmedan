@@ -639,7 +639,7 @@
             <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FAB715] bg-amber-50/70 p-4 text-xs text-amber-950">
                 <div>
                     <div class="font-bold text-[#005FAC]">Pengisian Rencana Mitigasi Dikunci</div>
-                    <p class="mt-0.5">Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Bidang wajib melengkapi Formulir Mitigasi dan menunggu persetujuan Admin sebelum menambah atau mengubah rencana mitigasi.</p>
+                    <p class="mt-0.5">Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Bidang wajib melengkapi Formulir Mitigasi dan menunggu validasi Kepala Bidang dan persetujuan akhir Admin sebelum menambah atau mengubah rencana mitigasi.</p>
                 </div>
                 <a href="{{ route('formulir-mitigasi.index', ['tahun' => $risiko->tahun]) }}"
                    class="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
@@ -794,7 +794,7 @@
                                                class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
                                     </label>
                                     <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white hover:bg-[#004b8a]">
-                                        {{ auth()->user()->isPrivileged() ? 'Simpan' : 'Ajukan Ubah' }}
+                                        {{ auth()->user()->isPrivileged() ? 'Simpan' : (auth()->user()->isValidatorForAnyBidang() ? 'Kirim ke Admin' : 'Kirim ke Kabid') }}
                                     </button>
                                 </div>
                             </form>
@@ -929,7 +929,7 @@
                                                 </label>
                                                 <div class="md:col-span-2">
                                                     <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white hover:bg-[#004b8a]">
-                                                        {{ auth()->user()->isPrivileged() ? 'Simpan' : 'Ajukan Ubah' }}
+                                                        {{ auth()->user()->isPrivileged() ? 'Simpan' : (auth()->user()->isValidatorForAnyBidang() ? 'Kirim ke Admin' : 'Kirim ke Kabid') }}
                                                     </button>
                                                 </div>
                                             </form>
@@ -952,7 +952,7 @@
             <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FAB715] bg-amber-50/70 p-4 text-xs text-amber-950">
                 <div>
                     <div class="font-bold text-[#005FAC]">Pengisian Progres Mitigasi Dikunci</div>
-                    <p class="mt-0.5">Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Bidang wajib melengkapi Formulir Mitigasi dan menunggu persetujuan Admin sebelum melaporkan progres bulanan.</p>
+                    <p class="mt-0.5">Formulir Mitigasi Risiko untuk kejadian ini berstatus <strong>{{ $statusFormulirLabel }}</strong>. Bidang wajib melengkapi Formulir Mitigasi dan menunggu validasi Kepala Bidang dan persetujuan akhir Admin sebelum melaporkan progres bulanan.</p>
                 </div>
                 <a href="{{ route('formulir-mitigasi.index', ['tahun' => $risiko->tahun]) }}"
                    class="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#005FAC] px-4 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
@@ -1203,7 +1203,7 @@
                                     </select>
                                 </label>
                                 <label class="block text-xs font-medium text-slate-600 md:col-span-4">Uraian rekomendasi<textarea name="deskripsi_rekomendasi" rows="2" required class="{{ $fieldClass }}">{{ $rekomendasi->deskripsi_rekomendasi }}</textarea></label>
-                                <div class="md:col-span-4"><button class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#004b8a]">{{ auth()->user()->isPrivileged() ? 'Simpan Perubahan' : 'Ajukan Perubahan' }}</button></div>
+                                <div class="md:col-span-4"><button class="rounded-lg bg-[#005FAC] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#004b8a]">{{ auth()->user()->isPrivileged() ? 'Simpan Perubahan' : (auth()->user()->isValidatorForAnyBidang() ? 'Kirim ke Admin' : 'Kirim ke Kabid') }}</button></div>
                             </form>
                         </details>
                     </article>

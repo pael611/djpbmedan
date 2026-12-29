@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\FormulirMitigasi;
 use App\Models\IndikatorRisiko;
 use App\Models\KejadianLed;
 use App\Models\PemantauanIru;
@@ -76,6 +77,10 @@ class PerubahanAuditFormatter
         'rencana_aksi' => 'Rencana Aksi',
         'output' => 'Output',
         'target' => 'Target',
+        'kendala' => 'Kendala',
+        'sumber_daya' => 'Sumber Daya',
+        'jadwal_implementasi' => 'Jadwal Implementasi',
+        'penanggung_jawab' => 'Penanggung Jawab',
     ];
 
     /**
@@ -107,12 +112,14 @@ class PerubahanAuditFormatter
             $subject instanceof PemantauanIru => $subject->indikatorRisiko?->risiko,
             $subject instanceof KejadianLed => $subject->risiko,
             $subject instanceof RekomendasiRisiko => $subject->risiko,
+            $subject instanceof FormulirMitigasi => $subject->risiko,
             $subject instanceof RencanaMitigasi => $subject->risiko,
             $subject instanceof ProgresMitigasi => $subject->rencana?->risiko,
             default => null,
         };
 
         $labelSubjek = match (true) {
+            $subject instanceof FormulirMitigasi => 'Formulir Mitigasi',
             $subject instanceof RencanaMitigasi => 'Rencana Mitigasi' . ($subject->nomor_rencana ? " #{$subject->nomor_rencana}" : ''),
             $subject instanceof ProgresMitigasi => 'Progres Mitigasi (' . self::formatBulan((int) $subject->bulan) . " {$subject->tahun})",
             $subject instanceof PemantauanIru => 'Laporan Aktual IRU' . ($subject->tanggal_pengukuran ? ' (' . $subject->tanggal_pengukuran->format('d/m/Y') . ')' : ''),
@@ -138,6 +145,16 @@ class PerubahanAuditFormatter
     public static function extractSubstantiveSnapshot(Model $subject): array
     {
         return match (true) {
+            $subject instanceof FormulirMitigasi => array_filter([
+                'opsi_mitigasi' => $subject->opsi_mitigasi,
+                'rencana_aksi' => self::cleanText($subject->rencana_aksi),
+                'output' => $subject->output,
+                'target' => $subject->target,
+                'kendala' => $subject->kendala,
+                'sumber_daya' => $subject->sumber_daya,
+                'jadwal_implementasi' => $subject->jadwal_implementasi,
+                'penanggung_jawab' => $subject->penanggung_jawab,
+            ], static fn ($v): bool => $v !== null && $v !== ''),
             $subject instanceof RencanaMitigasi => array_filter([
                 'nomor_rencana' => $subject->nomor_rencana,
                 'deskripsi_rencana' => self::cleanText($subject->deskripsi_rencana),

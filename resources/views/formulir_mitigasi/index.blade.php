@@ -2,8 +2,8 @@
 @section('title', 'Formulir Mitigasi Risiko')
 @section('content')
     @php
-        $isPrivileged = auth()->user()->isPrivileged();
-        $isKabid = auth()->user()->isKepalaBidang();
+        $isPrivileged = auth()->user()->canApproveRiskSubstantive();
+        $isAnyValidator = auth()->user()->isValidatorForAnyBidang();
         $statusBadge = [
             'approved' => ['label' => 'Disetujui (Final)', 'class' => 'border-emerald-200 bg-emerald-50 text-emerald-800'],
             'pending_kabid' => ['label' => 'Menunggu Validasi Kepala Bidang', 'class' => 'border-sky-200 bg-sky-50 text-sky-800'],
@@ -108,6 +108,13 @@
                     $nilaiPj = $fm?->penanggung_jawab ?: ($r->bidang?->nama ?? '');
                     $formPanelId = 'form-mitigasi-' . $r->id;
                     $bukaOtomatis = $fm === null && ! $isPrivileged;
+                    $canValidateThisBidang = auth()->user()->canValidateBidang($r->bidang_id) && ! $isPrivileged;
+                    $permintaanFm = $fm ? ($permintaanFormulirMap[$fm->id] ?? null) : null;
+                    $submitLabel = match (true) {
+                        $isPrivileged => 'Simpan & Setujui',
+                        $canValidateThisBidang => 'Kirim ke Admin',
+                        default => 'Kirim ke Kabid',
+                    };
                 @endphp
 
                 <article class="overflow-hidden rounded-2xl border {{ $statusKey === 'rejected' ? 'border-red-300' : 'border-slate-200/90' }} bg-white shadow-xs">
@@ -133,7 +140,7 @@
                                 {{ $fm ? ($statusKey === 'rejected' ? 'Perbaiki Formulir' : 'Ubah Formulir') : 'Isi Formulir' }}
                             </button>
 
-                            @if ($isKabid && $fm && $fm->status_verifikasi === 'pending_kabid')
+                            @if ($canValidateThisBidang && $fm && $fm->status_verifikasi === 'pending_kabid' && (int) $fm->diisi_oleh !== (int) auth()->id())
                                 <form method="POST" action="{{ route('formulir-mitigasi.verify', $fm) }}" class="inline">
                                     @csrf
                                     <button type="submit" name="status_verifikasi" value="approved"
@@ -149,14 +156,23 @@
                                 </button>
                             @endif
 
-                            @if ($isPrivileged && $fm && $fm->status_verifikasi !== 'approved')
-                                <form method="POST" action="{{ route('formulir-mitigasi.verify', $fm) }}" class="inline">
-                                    @csrf
-                                    <button type="submit" name="status_verifikasi" value="approved"
+                            @if ($isPrivileged && $fm && $fm->status_verifikasi !== 'approved' && (int) $fm->diisi_oleh !== (int) auth()->id())
+                                @if ($fm->status_verifikasi === 'pending_kabid')
+                                    <button type="button" data-fm-superaccess-trigger
+                                        data-superaccess-action="{{ route('formulir-mitigasi.verify', $fm) }}"
+                                        data-superaccess-title="Setujui Langsung / Superaccess ({{ $r->kode_risiko ?: ('#' . $loop->iteration) }})"
                                         class="inline-flex h-9 items-center rounded-lg bg-emerald-700 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-800">
-                                        {{ $fm->status_verifikasi === 'pending_kabid' ? 'Setujui (Superaccess)' : 'Setujui (Final)' }}
+                                        Setujui (Superaccess)
                                     </button>
-                                </form>
+                                @else
+                                    <form method="POST" action="{{ route('formulir-mitigasi.verify', $fm) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" name="status_verifikasi" value="approved"
+                                            class="inline-flex h-9 items-center rounded-lg bg-emerald-700 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-800">
+                                            Setujui (Final)
+                                        </button>
+                                    </form>
+                                @endif
                             @endif
 
                             @if ($isPrivileged && $fm && $fm->status_verifikasi !== 'rejected')
@@ -176,10 +192,48 @@
                         </div>
                     @endif
 
-                    {{-- Peringatan Penolakan --}}
+                    {{-- Peringatan Penolakan Formulir Utama --}}
                     @if ($fm && $fm->status_verifikasi === 'rejected' && $fm->catatan_verifikasi)
                         <div class="border-b border-red-200 bg-red-50/70 px-5 py-3 text-sm text-red-900">
                             <span class="font-bold">Alasan Penolakan:</span> {{ $fm->catatan_verifikasi }}
+                        </div>
+                    @endif
+
+                    {{-- Progres Usulan Perubahan Formulir Mitigasi (Terlihat oleh PIC, Kabid, dan Admin) --}}
+                    @if ($permintaanFm)
+                        @php
+                            $pfmClass = match ($permintaanFm->status) {
+                                'pending_kabid' => 'border-sky-200 bg-sky-50/70 text-sky-900',
+                                'pending' => 'border-amber-200 bg-amber-50/70 text-amber-900',
+                                'approved' => 'border-emerald-200 bg-emerald-50/60 text-emerald-900',
+                                'rejected' => 'border-red-200 bg-red-50/70 text-red-900',
+                                default => 'border-slate-200 bg-slate-50 text-slate-700',
+                            };
+                            $pfmLabel = match ($permintaanFm->status) {
+                                'pending_kabid' => 'Menunggu Validasi Kepala Bidang',
+                                'pending' => 'Disetujui Kepala Bidang — Menunggu Final Approval Admin/SKKI',
+                                'approved' => 'Usulan Perubahan Disetujui (Final)',
+                                'rejected' => 'Usulan Perubahan Ditolak',
+                                default => strtoupper((string) $permintaanFm->status),
+                            };
+                            $pfmNote = $permintaanFm->review_note ?: $permintaanFm->catatan_kabid;
+                        @endphp
+                        <div class="border-b px-5 py-2.5 text-xs {{ $pfmClass }}">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                    <strong class="font-semibold">Status Edit Terakhir:</strong> {{ $pfmLabel }}
+                                    @if ($permintaanFm->disetujuiKabidOleh && in_array($permintaanFm->status, ['pending', 'approved'], true))
+                                        · Validasi Kabid: {{ $permintaanFm->disetujuiKabidOleh->name }} ({{ $permintaanFm->disetujui_kabid_pada?->format('d/m/Y H:i') }})
+                                    @endif
+                                    @if ($permintaanFm->reviewer && in_array($permintaanFm->status, ['approved', 'rejected'], true))
+                                        · Ditinjau: {{ $permintaanFm->reviewer->name }} ({{ $permintaanFm->reviewed_at?->format('d/m/Y H:i') }})
+                                    @endif
+                                </span>
+                                <span class="text-[11px] opacity-80">Diajukan {{ $permintaanFm->created_at?->format('d/m/Y H:i') }}</span>
+                            </div>
+                            @if ($permintaanFm->status === 'rejected' && $pfmNote)
+                                <p class="mt-1 font-medium">Alasan Penolakan: {{ $pfmNote }}</p>
+                            @endif
                         </div>
                     @endif
 
@@ -294,7 +348,7 @@
                                 </button>
                                 <button type="submit"
                                     class="h-9 rounded-lg bg-[#005FAC] px-5 text-xs font-semibold text-white transition hover:bg-[#004b8a]">
-                                    {{ $isPrivileged ? 'Simpan & Setujui' : 'Simpan & Kirim ke Admin' }}
+                                    {{ $submitLabel }}
                                 </button>
                             </div>
                         </form>
@@ -308,8 +362,8 @@
         </div>
     </div>
 
-    {{-- Modal Penolakan Admin (Wajib Alasan) --}}
-    @if ($isPrivileged)
+    {{-- Modal Penolakan (Kabid / Plt / Admin — Wajib Alasan) --}}
+    @if ($isPrivileged || $isAnyValidator)
         <div id="fm-reject-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
                 <h3 id="fm-reject-title" class="text-base font-bold text-slate-900">Tolak Formulir Mitigasi</h3>
@@ -337,6 +391,36 @@
         </div>
     @endif
 
+    {{-- Modal Superaccess Approval Admin (Wajib Alasan Tertulis) --}}
+    @if ($isPrivileged)
+        <div id="fm-superaccess-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+            <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+                <h3 id="fm-superaccess-title" class="text-base font-bold text-slate-900">Setujui Langsung (Superaccess)</h3>
+                <p class="mt-1 text-xs text-slate-500">Karena melompati tahap validasi Kepala Bidang, alasan tertulis wajib dicatat pada jejak audit.</p>
+                <form id="fm-superaccess-form" method="POST" action="" class="mt-3 space-y-3">
+                    @csrf
+                    <input type="hidden" name="status_verifikasi" value="approved">
+                    <div>
+                        <label for="fm-superaccess-note" class="mb-1 block text-xs font-semibold text-slate-700">Alasan Superaccess (wajib diisi)</label>
+                        <textarea id="fm-superaccess-note" name="catatan_verifikasi" rows="3" required
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#005FAC] focus:outline-none"
+                            placeholder="Contoh: Kepala Bidang sedang dinas luar / cuti mendesak..."></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" id="fm-superaccess-cancel"
+                            class="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                            Batal
+                        </button>
+                        <button type="submit"
+                            class="h-9 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800">
+                            Setujui &amp; Catat Alasan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
     <script>
         (function () {
             document.querySelectorAll('[data-toggle-target]').forEach((btn) => {
@@ -348,28 +432,49 @@
                 });
             });
 
-            const modal = document.getElementById('fm-reject-modal');
-            const form = document.getElementById('fm-reject-form');
-            const title = document.getElementById('fm-reject-title');
-            const textarea = document.getElementById('fm-reject-note');
-            const cancelBtn = document.getElementById('fm-reject-cancel');
-            if (!modal || !form) return;
-
-            document.querySelectorAll('[data-fm-reject-trigger]').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    form.action = btn.dataset.rejectAction || '';
-                    title.textContent = btn.dataset.rejectTitle || 'Tolak Formulir Mitigasi';
-                    textarea.value = '';
-                    modal.classList.remove('hidden');
-                    modal.classList.add('flex');
-                    textarea.focus();
+            const rejectModal = document.getElementById('fm-reject-modal');
+            const rejectForm = document.getElementById('fm-reject-form');
+            const rejectTitle = document.getElementById('fm-reject-title');
+            const rejectTextarea = document.getElementById('fm-reject-note');
+            const rejectCancel = document.getElementById('fm-reject-cancel');
+            if (rejectModal && rejectForm) {
+                document.querySelectorAll('[data-fm-reject-trigger]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        rejectForm.action = btn.dataset.rejectAction || '';
+                        rejectTitle.textContent = btn.dataset.rejectTitle || 'Tolak Formulir Mitigasi';
+                        rejectTextarea.value = '';
+                        rejectModal.classList.remove('hidden');
+                        rejectModal.classList.add('flex');
+                        rejectTextarea.focus();
+                    });
                 });
-            });
+                rejectCancel?.addEventListener('click', () => {
+                    rejectModal.classList.add('hidden');
+                    rejectModal.classList.remove('flex');
+                });
+            }
 
-            cancelBtn?.addEventListener('click', () => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            });
+            const saModal = document.getElementById('fm-superaccess-modal');
+            const saForm = document.getElementById('fm-superaccess-form');
+            const saTitle = document.getElementById('fm-superaccess-title');
+            const saTextarea = document.getElementById('fm-superaccess-note');
+            const saCancel = document.getElementById('fm-superaccess-cancel');
+            if (saModal && saForm) {
+                document.querySelectorAll('[data-fm-superaccess-trigger]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        saForm.action = btn.dataset.superaccessAction || '';
+                        saTitle.textContent = btn.dataset.superaccessTitle || 'Setujui Langsung (Superaccess)';
+                        saTextarea.value = '';
+                        saModal.classList.remove('hidden');
+                        saModal.classList.add('flex');
+                        saTextarea.focus();
+                    });
+                });
+                saCancel?.addEventListener('click', () => {
+                    saModal.classList.add('hidden');
+                    saModal.classList.remove('flex');
+                });
+            }
         })();
     </script>
 @endsection

@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title', auth()->user()->isKepalaBidang() ? 'Validasi Kepala Bidang' : 'Persetujuan & Final Approval')
+@section('title', (auth()->user()->isValidatorForAnyBidang() && ! auth()->user()->canApproveRiskSubstantive()) ? 'Validasi Kepala Bidang' : 'Persetujuan & Final Approval')
 @section('content')
     @php
-        $isKabid = auth()->user()->isKepalaBidang();
+        $isKabid = auth()->user()->isValidatorForAnyBidang() && ! auth()->user()->canApproveRiskSubstantive();
         $btnLabelSetuju = $isKabid ? 'Validasi & Teruskan ke Admin' : 'Setuju (Final)';
         $richTextClass = 'rich-text-content break-words text-sm leading-relaxed text-slate-800 [&_p]:mb-1 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:pl-1 [&_a]:break-all [&_a]:text-[#005FAC] [&_a]:underline [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic';
         $btnBuktiClass = 'inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50';
@@ -16,7 +16,8 @@
         $totalAntreanAktif = $pendingFormulir->total()
             + $pendingPlans->total()
             + $pendingProgress->total()
-            + (! $isKabid ? $pendingIru->total() : 0)
+            + $pendingIru->total()
+            + $pendingEvidence->total()
             + $pendingPermintaanCount;
     @endphp
 
@@ -55,12 +56,14 @@
                 class="filter-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
                 Progres ({{ $pendingProgress->total() }})
             </button>
-            @if (! $isKabid)
-                <button type="button" data-filter-tab="antrean-iru"
-                    class="filter-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
-                    IRU ({{ $pendingIru->total() }})
-                </button>
-            @endif
+            <button type="button" data-filter-tab="antrean-iru"
+                class="filter-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
+                IRU ({{ $pendingIru->total() }})
+            </button>
+            <button type="button" data-filter-tab="antrean-led"
+                class="filter-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
+                LED ({{ $pendingEvidence->total() }})
+            </button>
             <button type="button" data-filter-tab="antrean-permintaan"
                 class="filter-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
                 Ubah &amp; Hapus ({{ $pendingPermintaanCount }})
@@ -204,51 +207,98 @@
             <div class="mt-3">{{ $pendingProgress->links() }}</div>
         </section>
 
-        {{-- 4. Antrean Laporan Aktual IRU (Khusus Admin / SKKI) --}}
-        @if (! $isKabid)
-            <section id="antrean-iru" data-filter-section="antrean-iru"
-                class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs {{ $pendingIru->isEmpty() ? 'hidden-when-all hidden' : '' }}">
-                <h2 class="border-b border-slate-100 pb-2.5 text-base font-bold text-[#005FAC]">Laporan Aktual IRU</h2>
-                <div class="mt-3.5 space-y-3">
-                    @forelse ($pendingIru as $pengukuran)
-                        @php
-                            $statusIru = $pengukuran->indikatorRisiko->statusUntuk((float) $pengukuran->nilai_aktual);
-                        @endphp
-                        <article class="rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm">
-                            <div class="flex flex-wrap items-baseline justify-between gap-2">
-                                <strong class="text-slate-900">{{ $pengukuran->indikatorRisiko->risiko->bidang?->nama ?? 'Tanpa Bidang' }} · {{ $pengukuran->indikatorRisiko->nama_indikator }}</strong>
-                                <span class="text-xs text-slate-500">{{ $pengukuran->tanggal_pengukuran->format('d/m/Y') }} · {{ $pengukuran->user?->name ?? 'PIC Bidang' }}</span>
-                            </div>
-                            <p class="mt-2 text-slate-800">
-                                Nilai Aktual: <strong>{{ $pengukuran->nilai_aktual }} {{ $pengukuran->indikatorRisiko->satuan }}</strong> ({{ $statusIru }})
+        {{-- 4. Antrean Laporan Aktual IRU (Kepala Bidang / Plt & Admin / SKKI) --}}
+        <section id="antrean-iru" data-filter-section="antrean-iru"
+            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs {{ $pendingIru->isEmpty() ? 'hidden-when-all hidden' : '' }}">
+            <h2 class="border-b border-slate-100 pb-2.5 text-base font-bold text-[#005FAC]">Laporan Aktual IRU</h2>
+            <div class="mt-3.5 space-y-3">
+                @forelse ($pendingIru as $pengukuran)
+                    @php
+                        $statusIru = $pengukuran->indikatorRisiko->statusUntuk((float) $pengukuran->nilai_aktual);
+                    @endphp
+                    <article class="rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <strong class="text-slate-900">{{ $pengukuran->indikatorRisiko->risiko->bidang?->nama ?? 'Tanpa Bidang' }} · {{ $pengukuran->indikatorRisiko->nama_indikator }}</strong>
+                            <span class="text-xs text-slate-500">{{ $pengukuran->tanggal_pengukuran->format('d/m/Y') }} · {{ $pengukuran->user?->name ?? 'PIC Bidang' }}</span>
+                        </div>
+                        @if (! $isKabid && $pengukuran->disetujuiKabidOleh)
+                            <p class="mt-1 text-xs text-emerald-700">
+                                Divalidasi Kepala Bidang: {{ $pengukuran->disetujuiKabidOleh->name }} ({{ $pengukuran->disetujui_kabid_pada?->format('d/m/Y H:i') }})
                             </p>
-                            @if ($pengukuran->catatan)
-                                <p class="mt-1 text-xs text-slate-600">Catatan: {{ $pengukuran->catatan }}</p>
+                        @endif
+                        <p class="mt-2 text-slate-800">
+                            Nilai Aktual: <strong>{{ $pengukuran->nilai_aktual }} {{ $pengukuran->indikatorRisiko->satuan }}</strong> ({{ $statusIru }})
+                        </p>
+                        @if ($pengukuran->catatan)
+                            <p class="mt-1 text-xs text-slate-600">Catatan: {{ $pengukuran->catatan }}</p>
+                        @endif
+                        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
+                            @if ($pengukuran->bukti_path)
+                                <a class="{{ $btnBuktiClass }}" href="{{ route('pemantauan-iru.evidence', $pengukuran) }}">Lihat Bukti</a>
                             @endif
-                            <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
-                                @if ($pengukuran->bukti_path)
-                                    <a class="{{ $btnBuktiClass }}" href="{{ route('pemantauan-iru.evidence', $pengukuran) }}">Lihat Bukti</a>
-                                @endif
-                                <form method="POST" action="{{ route('pemantauan-iru.verify', $pengukuran) }}">
-                                    @csrf
-                                    <button name="status_verifikasi" value="approved" class="{{ $btnSetujuClass }}">Setuju</button>
-                                </form>
-                                <button type="button" data-reject-trigger
-                                    data-reject-action="{{ route('pemantauan-iru.verify', $pengukuran) }}"
-                                    data-reject-field="catatan_verifikasi"
-                                    data-reject-title="Tolak Laporan Aktual IRU"
-                                    class="{{ $btnTolakClass }}">
-                                    Tolak
-                                </button>
-                            </div>
-                        </article>
-                    @empty
-                        <p class="text-sm text-slate-500">Tidak ada laporan aktual IRU yang menunggu validasi.</p>
-                    @endforelse
-                </div>
-                <div class="mt-3">{{ $pendingIru->links() }}</div>
-            </section>
-        @endif
+                            <form method="POST" action="{{ route('pemantauan-iru.verify', $pengukuran) }}">
+                                @csrf
+                                <button name="status_verifikasi" value="approved" class="{{ $btnSetujuClass }}">{{ $btnLabelSetuju }}</button>
+                            </form>
+                            <button type="button" data-reject-trigger
+                                data-reject-action="{{ route('pemantauan-iru.verify', $pengukuran) }}"
+                                data-reject-field="catatan_verifikasi"
+                                data-reject-title="Tolak Laporan Aktual IRU"
+                                class="{{ $btnTolakClass }}">
+                                Tolak
+                            </button>
+                        </div>
+                    </article>
+                @empty
+                    <p class="text-sm text-slate-500">Tidak ada laporan aktual IRU yang menunggu validasi.</p>
+                @endforelse
+            </div>
+            <div class="mt-3">{{ $pendingIru->links() }}</div>
+        </section>
+
+        {{-- 4b. Antrean Kejadian LED (Kepala Bidang / Plt & Admin / SKKI) --}}
+        <section id="antrean-led" data-filter-section="antrean-led"
+            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs {{ $pendingEvidence->isEmpty() ? 'hidden-when-all hidden' : '' }}">
+            <h2 class="border-b border-slate-100 pb-2.5 text-base font-bold text-[#005FAC]">Kejadian LED (Loss Event Database)</h2>
+            <div class="mt-3.5 space-y-3">
+                @forelse ($pendingEvidence as $led)
+                    <article class="rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <strong class="text-slate-900">{{ $led->risiko->bidang?->nama ?? 'Tanpa Bidang' }} · {{ \Illuminate\Support\Str::limit($led->risiko->kejadian_risiko, 85) }}</strong>
+                            <span class="text-xs text-slate-500">{{ $led->terjadi_pada?->format('d/m/Y') }} · {{ $led->user?->name ?? 'PIC Bidang' }}</span>
+                        </div>
+                        @if (! $isKabid && $led->disetujuiKabidOleh)
+                            <p class="mt-1 text-xs text-emerald-700">
+                                Divalidasi Kepala Bidang: {{ $led->disetujuiKabidOleh->name }} ({{ $led->disetujui_kabid_pada?->format('d/m/Y H:i') }})
+                            </p>
+                        @endif
+                        <p class="mt-2 text-slate-800">{{ $led->uraian_kejadian }}</p>
+                        @if ($led->dampak)
+                            <p class="mt-1 text-xs text-slate-600">Dampak: {{ $led->dampak }}</p>
+                        @endif
+                        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
+                            @if ($led->bukti_path)
+                                <a class="{{ $btnBuktiClass }}" href="{{ route('kejadian-led.evidence', $led) }}">Lihat Bukti</a>
+                            @endif
+                            <form method="POST" action="{{ route('kejadian-led.verify', $led) }}">
+                                @csrf
+                                <button name="status_verifikasi" value="approved" class="{{ $btnSetujuClass }}">{{ $btnLabelSetuju }}</button>
+                            </form>
+                            <button type="button" data-reject-trigger
+                                data-reject-action="{{ route('kejadian-led.verify', $led) }}"
+                                data-reject-field="catatan_verifikasi"
+                                data-reject-title="Tolak Kejadian LED"
+                                class="{{ $btnTolakClass }}">
+                                Tolak
+                            </button>
+                        </div>
+                    </article>
+                @empty
+                    <p class="text-sm text-slate-500">Tidak ada kejadian LED yang menunggu validasi.</p>
+                @endforelse
+            </div>
+            <div class="mt-3">{{ $pendingEvidence->links() }}</div>
+        </section>
 
         {{-- 5. Permintaan Ubah / Hapus dengan Detail Perbandingan --}}
         <section id="antrean-permintaan" data-filter-section="antrean-permintaan"
