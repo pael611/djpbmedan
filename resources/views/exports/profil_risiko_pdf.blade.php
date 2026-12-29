@@ -252,7 +252,7 @@
         <tr>
             <td>Periode Penetapan</td>
             <td>:</td>
-            <td>{{ $tahun }} ({{ $modeLabel }})</td>
+            <td>{{ $tahun }}</td>
         </tr>
     </table>
 
