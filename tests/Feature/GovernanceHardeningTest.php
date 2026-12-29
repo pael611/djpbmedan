@@ -21,7 +21,7 @@ class GovernanceHardeningTest extends TestCase
     {
         $bidang = Bidang::factory()->create();
         $risiko = Risiko::factory()->create(['bidang_id' => $bidang->id, 'is_aktif' => true]);
-        $pic = User::factory()->create(['role' => 'UMUM', 'bidang_id' => $bidang->id]);
+        $pic = $this->makeUser('UMUM', $bidang->id);
 
         $formulir = FormulirMitigasi::create([
             'risiko_id' => $risiko->id,
@@ -56,8 +56,8 @@ class GovernanceHardeningTest extends TestCase
     {
         $bidang = Bidang::factory()->create();
         $risiko = Risiko::factory()->create(['bidang_id' => $bidang->id, 'is_aktif' => true]);
-        $pic = User::factory()->create(['role' => 'UMUM', 'bidang_id' => $bidang->id]);
-        $admin = User::factory()->create(['role' => 'ADMIN']);
+        $pic = $this->makeUser('UMUM', $bidang->id);
+        $admin = $this->makeUser('ADMIN');
 
         $formulir = FormulirMitigasi::create([
             'risiko_id' => $risiko->id,
@@ -93,9 +93,9 @@ class GovernanceHardeningTest extends TestCase
     {
         $bidang = Bidang::factory()->create();
         $risiko = Risiko::factory()->create(['bidang_id' => $bidang->id, 'is_aktif' => true]);
-        $pic = User::factory()->create(['role' => 'UMUM', 'bidang_id' => $bidang->id]);
-        $plt = User::factory()->create(['role' => 'PPA_I', 'bidang_id' => $bidang->id]);
-        $admin = User::factory()->create(['role' => 'ADMIN']);
+        $pic = $this->makeUser('UMUM', $bidang->id);
+        $plt = $this->makeUser('PPA_I', $bidang->id);
+        $admin = $this->makeUser('ADMIN');
 
         $rencana = RencanaMitigasi::create([
             'risiko_id' => $risiko->id,
@@ -137,8 +137,8 @@ class GovernanceHardeningTest extends TestCase
     {
         $bidang = Bidang::factory()->create();
         $risiko = Risiko::factory()->create(['bidang_id' => $bidang->id, 'is_aktif' => true]);
-        $pic = User::factory()->create(['role' => 'UMUM', 'bidang_id' => $bidang->id]);
-        $kabid = User::factory()->create(['role' => 'KEPALA_BIDANG', 'bidang_id' => $bidang->id]);
+        $pic = $this->makeUser('UMUM', $bidang->id);
+        $kabid = $this->makeUser('KEPALA_BIDANG', $bidang->id);
 
         $validRencana = RencanaMitigasi::create([
             'risiko_id' => $risiko->id,
@@ -190,5 +190,22 @@ class GovernanceHardeningTest extends TestCase
         $this->assertFalse($admin->canApproveRiskSubstantive());
         $this->assertFalse($skki->canManageSystem());
         $this->assertTrue($skki->canApproveRiskSubstantive());
+    }
+
+    private int $userSeq = 0;
+
+    private function makeUser(string $role, ?int $bidangId = null): User
+    {
+        $this->userSeq++;
+        $slug = strtolower($role)."-gov-{$this->userSeq}";
+
+        return User::create([
+            'name' => "User {$role} {$this->userSeq}",
+            'username' => $slug,
+            'email' => "{$slug}@example.test",
+            'password' => 'password',
+            'role' => $role,
+            'bidang_id' => $bidangId,
+        ]);
     }
 }

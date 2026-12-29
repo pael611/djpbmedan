@@ -419,8 +419,21 @@ class KepalaBidangGovernanceTest extends TestCase
     {
         $bidang = Bidang::factory()->create();
         $risiko = Risiko::factory()->create(['bidang_id' => $bidang->id, 'is_aktif' => true]);
-        $kabid = User::factory()->create(['role' => 'KEPALA_BIDANG', 'bidang_id' => $bidang->id]);
-        $admin = User::factory()->create(['role' => 'ADMIN']);
+        $kabid = User::create([
+            'name' => 'Kabid Self Check',
+            'username' => 'kabid-self-check',
+            'email' => 'kabid-self-check@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $bidang->id,
+        ]);
+        $admin = User::create([
+            'name' => 'Admin Self Check',
+            'username' => 'admin-self-check',
+            'email' => 'admin-self-check@example.test',
+            'password' => 'password',
+            'role' => 'ADMIN',
+        ]);
 
         $formulir = FormulirMitigasi::create([
             'risiko_id' => $risiko->id,

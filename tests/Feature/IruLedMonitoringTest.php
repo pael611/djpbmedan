@@ -196,7 +196,11 @@ class IruLedMonitoringTest extends TestCase
 
         $measurement = $indikator->pemantauanIru()->firstOrFail();
         $this->assertSame('pending_kabid', $measurement->status_verifikasi);
-        $kabid = User::factory()->create([
+        $kabid = User::create([
+            'name' => 'Kepala Bidang 1',
+            'username' => 'waspada-kabid',
+            'email' => 'waspada-kabid@example.test',
+            'password' => 'password',
             'role' => 'KEPALA_BIDANG',
             'bidang_id' => $risiko->bidang_id,
         ]);
@@ -328,7 +332,11 @@ class IruLedMonitoringTest extends TestCase
         $this->assertNull($event->disetujui_kabid_oleh);
         $this->assertNull($event->diverifikasi_oleh);
 
-        $kabid = User::factory()->create([
+        $kabid = User::create([
+            'name' => 'Kepala Bidang 2',
+            'username' => 'led-kabid',
+            'email' => 'led-kabid@example.test',
+            'password' => 'password',
             'role' => 'KEPALA_BIDANG',
             'bidang_id' => $risiko->bidang_id,
         ]);
@@ -564,7 +572,11 @@ class IruLedMonitoringTest extends TestCase
             'password' => 'password',
             'role' => 'SKKI',
         ]);
-        $kabid = User::factory()->create([
+        $kabid = User::create([
+            'name' => 'Kepala Bidang 3',
+            'username' => 'iru-change-kabid',
+            'email' => 'iru-change-kabid@example.test',
+            'password' => 'password',
             'role' => 'KEPALA_BIDANG',
             'bidang_id' => $risiko->bidang_id,
         ]);

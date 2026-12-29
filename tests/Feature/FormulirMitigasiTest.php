@@ -137,10 +137,11 @@ class FormulirMitigasiTest extends TestCase
 
         $this->assertSame('pending_kabid', $fm->fresh()->status_verifikasi);
 
-        // Admin menyetujui
+        // Admin menyetujui (superaccess melompati Kabid wajib alasan tertulis)
         $this->actingAs($admin)
             ->post(route('formulir-mitigasi.verify', $fm), [
                 'status_verifikasi' => 'approved',
+                'catatan_verifikasi' => 'Disetujui langsung oleh Admin saat Kabid berhalangan.',
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -261,10 +262,11 @@ class FormulirMitigasiTest extends TestCase
         $fm = FormulirMitigasi::where('risiko_id', $risiko->id)->firstOrFail();
         $this->assertSame(0, $risiko->rencana()->count());
 
-        // 2. Admin approve Formulir Mitigasi -> 2 poin otomatis masuk ke rencana_mitigasi
+        // 2. Admin approve Formulir Mitigasi (superaccess wajib alasan tertulis) -> 2 poin otomatis masuk ke rencana_mitigasi
         $this->actingAs($admin)
             ->post(route('formulir-mitigasi.verify', $fm), [
                 'status_verifikasi' => 'approved',
+                'catatan_verifikasi' => 'Superaccess approval untuk sinkronisasi awal rencana mitigasi.',
             ])
             ->assertRedirect();
 

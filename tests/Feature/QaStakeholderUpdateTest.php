@@ -225,7 +225,7 @@ class QaStakeholderUpdateTest extends TestCase
         ])->assertRedirect();
 
         $pemantauan = PemantauanIru::firstOrFail();
-        $this->assertSame('pending', $pemantauan->status_verifikasi);
+        $this->assertSame('pending_kabid', $pemantauan->status_verifikasi);
     }
 
     public function test_ketetapan_iru_2026_seeder_populates_ten_risks_and_is_idempotent(): void
@@ -310,7 +310,17 @@ class QaStakeholderUpdateTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $ukur = PemantauanIru::firstOrFail();
-        $this->assertSame('pending', $ukur->status_verifikasi);
+        $this->assertSame('pending_kabid', $ukur->status_verifikasi);
+        $kabid = User::create([
+            'name' => 'Kepala Bidang IRU QA',
+            'username' => 'kabid-iru-qa-update',
+            'email' => 'kabid-iru-qa-update@example.test',
+            'password' => 'password',
+            'role' => 'KEPALA_BIDANG',
+            'bidang_id' => $bidang->id,
+        ]);
+        $this->actingAs($kabid)->post(route('pemantauan-iru.verify', $ukur), ['status_verifikasi' => 'approved'])->assertRedirect();
+        $this->assertSame('pending', $ukur->fresh()->status_verifikasi);
         $this->actingAs($admin)->post(route('pemantauan-iru.verify', $ukur), ['status_verifikasi' => 'approved'])->assertRedirect();
         $this->assertSame('approved', $ukur->fresh()->status_verifikasi);
 
@@ -332,7 +342,7 @@ class QaStakeholderUpdateTest extends TestCase
             'subject_type' => 'pengukuran',
             'subject_id' => $ukur->id,
             'action' => 'update',
-            'status' => 'pending',
+            'status' => 'pending_kabid',
         ]);
 
         // 3. Admin dapat langsung ubah & hapus nilai IRU
